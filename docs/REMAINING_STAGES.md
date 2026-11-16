@@ -195,6 +195,9 @@ package, transport, service, or authority choice is final.
    - Include host-selected driving-only AI opponents on all four tracks in
      online races, sharing the four-racer limit with humans; AI weapon use is
      a later enhancement. Validate mixed human/AI results and rematches.
+     A host-selected race-wide handling model is now source-wired to the
+     shared lobby snapshot and each host-owned human/bot vehicle; it still
+     needs owner-approved compile and two-peer runtime validation.
    - Preserve local split-screen as an independent first-class mode. Public
      matchmaking, accounts, ranked play, and persistent servers are excluded.
    - Before the online beta handoff, provide a Unity Editor workflow for one

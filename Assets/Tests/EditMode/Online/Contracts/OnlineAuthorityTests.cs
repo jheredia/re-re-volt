@@ -49,6 +49,7 @@ namespace ReReVolt.Tests.Online
             lobby.AdmitPeer("friend");
             Assert.That(Apply("friend", new LobbyCommand { Action = LobbyAction.SetBots, BotCount = 1 }), Is.EqualTo(OnlineError.NotHost));
             Assert.That(Apply("friend", new LobbyCommand { Action = LobbyAction.SelectTrack, TrackId = "b" }), Is.EqualTo(OnlineError.NotHost));
+            Assert.That(Apply("friend", new LobbyCommand { Action = LobbyAction.SetHandlingModel, HandlingModel = 3 }), Is.EqualTo(OnlineError.NotHost));
             Assert.That(Apply("friend", new LobbyCommand { Action = LobbyAction.SetReady, RacerId = Id("host"), Ready = true }), Is.EqualTo(OnlineError.NotOwner));
             Assert.That(Apply("friend", new LobbyCommand { Action = LobbyAction.AddHuman, Slot = 1 }), Is.EqualTo(OnlineError.None));
             Assert.That(lobby.OwnsHuman("host", Id("friend", 1)), Is.False);
@@ -63,6 +64,8 @@ namespace ReReVolt.Tests.Online
             Assert.That(Apply("intruder", new LobbyCommand()), Is.EqualTo(OnlineError.UnknownPeer));
             Assert.That(Apply("host", new LobbyCommand { Action = (LobbyAction)99 }), Is.EqualTo(OnlineError.InvalidCommand));
             Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SelectTrack, TrackId = "missing" }), Is.EqualTo(OnlineError.InvalidCommand));
+            Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SetHandlingModel, HandlingModel = -1 }), Is.EqualTo(OnlineError.InvalidCommand));
+            Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SetHandlingModel, HandlingModel = 4 }), Is.EqualTo(OnlineError.InvalidCommand));
             Assert.That(lobby.Revision, Is.EqualTo(revision));
         }
 
@@ -78,6 +81,27 @@ namespace ReReVolt.Tests.Online
             Assert.That(lobby.Phase, Is.EqualTo(OnlinePhase.Countdown));
             Assert.That(lobby.AdmitPeer("late"), Is.EqualTo(OnlineError.Locked));
             Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SetBots, BotCount = 1 }), Is.EqualTo(OnlineError.Locked));
+            Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SetHandlingModel, HandlingModel = 3 }), Is.EqualTo(OnlineError.Locked));
+        }
+
+        [Test] public void HostHandlingChoiceIsSharedAndRequiresRenewedReadiness()
+        {
+            lobby.AdmitPeer("friend");
+            ReadyAll();
+            ulong before = lobby.Revision;
+            Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SetHandlingModel,
+                HandlingModel = 3 }), Is.EqualTo(OnlineError.None));
+            LobbySnapshot snapshot = lobby.Snapshot();
+            Assert.That(snapshot.Revision, Is.GreaterThan(before));
+            Assert.That(snapshot.HandlingModel, Is.EqualTo(3));
+            foreach (LobbyRacer racer in snapshot.Racers)
+                if (!racer.Bot) Assert.That(racer.Ready, Is.False);
+            Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SetHandlingModel,
+                HandlingModel = 3 }), Is.EqualTo(OnlineError.None));
+            Assert.That(lobby.Revision, Is.EqualTo(snapshot.Revision),
+                "Selecting the existing model must not disturb the roster.");
+            Start();
+            Assert.That(lobby.Snapshot().HandlingModel, Is.EqualTo(3));
         }
 
         [Test] public void TrackRosterAndBotEditsInvalidateReadiness()

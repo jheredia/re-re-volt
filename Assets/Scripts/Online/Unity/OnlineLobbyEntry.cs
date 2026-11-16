@@ -10,6 +10,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Vehicle;
 
 namespace ReReVolt.Online.Unity
 {
@@ -283,6 +284,10 @@ namespace ReReVolt.Online.Unity
                     if (protocol.IsHost)
                     {
                         Add("NEXT TRACK", CycleTrack);
+                        Add("RACE HANDLING: " + HandlingModelCatalog.GetPublicLabel(
+                                (HandlingModelId)snapshot.HandlingModel) + " (CYCLE)",
+                            () => Submit(new LobbyCommand { Action = LobbyAction.SetHandlingModel,
+                                HandlingModel = (snapshot.HandlingModel + 1) % 4 }));
                         Add("AI OPPONENTS: " + CountBots(snapshot) + " (CYCLE 0–3)",
                             () => Submit(new LobbyCommand { Action = LobbyAction.SetBots, BotCount = (CountBots(snapshot) + 1) % 4 }));
                         Add("START ONLINE RACE (ALL HUMANS READY)", () => TryStartOnlineRace(snapshot));
@@ -380,6 +385,8 @@ namespace ReReVolt.Online.Unity
                     if (snapshot != null)
                     {
                         content.Append("TRACK: ").Append(TrackCatalog.TryGet(snapshot.TrackId, out var track) ? track.DisplayName : snapshot.TrackId).Append('\n');
+                        content.Append("SHARED HANDLING: ").Append(HandlingModelCatalog.GetPublicLabel(
+                            (HandlingModelId)snapshot.HandlingModel)).Append('\n');
                         if (snapshot.Phase == OnlinePhase.Loading)
                             content.Append("LOADING TRACK ON EVERY PEER — START WAITS FOR MATCHING CONTENT\n");
                         foreach (var racer in snapshot.Racers)

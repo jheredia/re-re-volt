@@ -109,6 +109,8 @@ namespace ReReVolt.Online.Unity
             car.transform.SetParent(content.transform, true);
             var racer = new Racer { Id = identity.Id, Vehicle = car.GetComponent<VehicleController>(), Body = car.GetComponent<Rigidbody>() };
             racers.Add(racer); // Own the object before any later setup can fail.
+            if (!racer.Vehicle.TrySelectHandlingModel((HandlingModelId)roster.HandlingModel))
+                throw new InvalidOperationException("The selected race handling model is unavailable.");
             racer.Vehicle.SetInputEnabled(false);
             PrototypeVehicleFactory.CreatePlayerIdentityMarker(car, gridIndex);
             racer.Recovery = car.AddComponent<VehicleRecovery>();

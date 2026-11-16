@@ -323,6 +323,7 @@ namespace ReReVolt.Online.Unity
                 snapshot.Peers == null || snapshot.Peers.Length < 1 || snapshot.Peers.Length > 4 ||
                 !TrackCatalog.TryGet(snapshot.TrackId, out var track) || !track.IsAvailable ||
                 snapshot.TrackContentRevision != track.ContentRevision ||
+                snapshot.HandlingModel < 0 || snapshot.HandlingModel > 3 ||
                 !Enum.IsDefined(typeof(OnlinePhase), snapshot.Phase)) return false;
             var peers = new HashSet<string>(snapshot.Peers, StringComparer.Ordinal);
             if (peers.Count != snapshot.Peers.Length || !peers.Contains(snapshot.HostPeer)) return false;
@@ -341,7 +342,7 @@ namespace ReReVolt.Online.Unity
         private static string CompatibilityFingerprint()
         {
             // Bump protocol/content revision whenever wire semantics or online gameplay compatibility changes.
-            var text = new StringBuilder("rrv-stage10-lobby-8|").Append(Application.version);
+            var text = new StringBuilder("rrv-stage10-lobby-9|").Append(Application.version);
             foreach (var entry in TrackCatalog.SelectableEntries)
                 text.Append('|').Append(entry.Id).Append(':').Append(entry.LapCount).Append(':')
                     .Append(entry.OrderedCheckpointCount).Append(':').Append(entry.IsAvailable)

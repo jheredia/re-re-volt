@@ -46,16 +46,34 @@ namespace ReReVolt.Tests.Online
             Time.timeScale = priorScale;
             yield return null;
         }
-        private static OnlineLobbyAuthority Lobby(string track, int bots, bool friend = false)
+        private static OnlineLobbyAuthority Lobby(string track, int bots, bool friend = false,
+            HandlingModelId handlingModel = HandlingModelId.A)
         {
             var authority = new OnlineLobbyAuthority("host", 12, new[] { track }, track);
             if (friend) Assert.That(authority.AdmitPeer("friend"), Is.EqualTo(OnlineError.None));
+            Apply(authority, "host", new LobbyCommand { Action = LobbyAction.SetHandlingModel,
+                HandlingModel = (int)handlingModel });
             Apply(authority, "host", new LobbyCommand { Action = LobbyAction.SetBots, BotCount = bots });
             foreach (var racer in authority.Snapshot().Racers)
                 if (!racer.Bot) Apply(authority, racer.Peer,
                     new LobbyCommand { Action = LobbyAction.SetReady, RacerId = racer.Id, Ready = true });
             Apply(authority, "host", new LobbyCommand { Action = LobbyAction.Start });
             return authority;
+        }
+
+        [UnityTest] public IEnumerator HostAppliesOneSelectedModelToHumanAndBots()
+        {
+            var authority = Lobby(TrackCatalog.Default.Id, 2, handlingModel: HandlingModelId.D);
+            world.Initialize(authority);
+            Assert.That(authority.Snapshot().HandlingModel, Is.EqualTo((int)HandlingModelId.D));
+            Assert.That(world.RacerCount, Is.EqualTo(3));
+            foreach (LobbyRacer racer in authority.Snapshot().Racers)
+            {
+                Assert.That(world.TryGetVehicle(racer.Id, out VehicleController vehicle), Is.True);
+                Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.D));
+                Assert.That(vehicle.ActiveHandlingModel, Is.EqualTo(HandlingModelId.D));
+            }
+            yield return null;
         }
         private static void Apply(OnlineLobbyAuthority authority, string actor, LobbyCommand command)
         {

@@ -55,9 +55,11 @@ Offline and private online per-player HUDs now include viewport-local speed
 and virtual engine tachometer dials. Offline values come from the local vehicle;
 online values come from bounded host-published race snapshots. The engine
 readout is presentation-only because the car has no simulated gearbox. Local
-setup now applies one handling model to all human and AI cars; online cars
-already use a common model, with online handling selection still to be added.
-The snapshot wire version and lobby compatibility
+setup applies one handling model to all human and AI cars. The online host now
+has a race-wide A–D handling choice in the lobby; its snapshot carries that
+choice and host composition applies it to every human and bot. A change
+invalidates human ready flags. This online choice is source-only and awaits
+owner-approved Unity and two-peer validation. The snapshot wire version and lobby compatibility
 fingerprint changed, so peers need matching builds. The source was reviewed,
 but Unity compilation, one-to-four-player layout captures, snapshot tests,
 and live Relay behavior remain pending owner-approved validation.

@@ -5,7 +5,7 @@ using Core;
 namespace ReReVolt.Online.Contracts
 {
     public enum OnlinePhase { Lobby, Countdown, Racing, Results, Loading }
-    public enum LobbyAction { AddHuman, RemoveHuman, SetReady, SelectTrack, SetBots, Start, Rematch }
+    public enum LobbyAction { AddHuman, RemoveHuman, SetReady, SelectTrack, SetBots, Start, Rematch, SetHandlingModel }
     public enum OnlineError
     {
         None, WrongEpoch, StaleRevision, UnknownPeer, NotHost, NotOwner, Capacity,
@@ -22,6 +22,7 @@ namespace ReReVolt.Online.Contracts
         public byte Slot;
         public bool Ready;
         public int BotCount;
+        public int HandlingModel;
         public string TrackId;
     }
 
@@ -44,6 +45,7 @@ namespace ReReVolt.Online.Contracts
         public string HostPeer;
         public string TrackId;
         public string TrackContentRevision;
+        public int HandlingModel;
         public OnlinePhase Phase;
         public string[] Peers;
         public LobbyRacer[] Racers;
@@ -60,6 +62,7 @@ namespace ReReVolt.Online.Contracts
         private readonly List<string> peers = new List<string>(4);
         private readonly HashSet<uint> ready = new HashSet<uint>();
         private string track;
+        private int handlingModel;
         public ulong Epoch => roster.Epoch;
         public ulong Revision { get; private set; }
         public uint Round { get; private set; }
@@ -164,6 +167,14 @@ namespace ReReVolt.Online.Contracts
                     if (rosterError != OnlineRosterError.None) return Map(rosterError);
                     if (previous != roster.Revision) Changed();
                     return OnlineError.None;
+                case LobbyAction.SetHandlingModel:
+                    if (authenticatedPeer != host) return OnlineError.NotHost;
+                    if (command.HandlingModel < 0 || command.HandlingModel > 3)
+                        return OnlineError.InvalidCommand;
+                    if (handlingModel == command.HandlingModel) return OnlineError.None;
+                    handlingModel = command.HandlingModel;
+                    Changed();
+                    return OnlineError.None;
                 case LobbyAction.Start:
                     if (authenticatedPeer != host) return OnlineError.NotHost;
                     if (!simulationAvailable) return OnlineError.SimulationUnavailable;
@@ -225,6 +236,7 @@ namespace ReReVolt.Online.Contracts
                     Bot = racers[i].IsBot, Ready = racers[i].IsBot || ready.Contains(racers[i].Id) };
             return new LobbySnapshot { Epoch = Epoch, Revision = Revision, Round = Round,
                 HostPeer = host, TrackId = track, TrackContentRevision = trackRevision(track),
+                HandlingModel = handlingModel,
                 Phase = Phase, Peers = peers.ToArray(), Racers = result };
         }
 
