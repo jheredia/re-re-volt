@@ -117,6 +117,12 @@ source test covers an obstacle-blocked piece and a prop beyond the road edge.
 Unity compile and editor interaction remain pending the owner's validation
 signal.
 
+The editor can also toggle a thin green overlay of the currently baked AI
+guide on a valid closed draft. It uses the same cached lane samples that Test
+Drive attaches to checkpoints, so moving an obstacle updates the preview.
+The overlay is top-down and does not convey height; elevated routes still need
+player inspection. This presentation change is source-only and unvalidated.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio

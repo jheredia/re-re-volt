@@ -57,6 +57,8 @@ namespace Presentation
         private string firstPropIssue;
         private bool laneBlocked;
         private int blockedLanePiece = -1;
+        private Vector3[][] bakedGuide;
+        private bool showAiLine = true;
         private int inspectedPieceIndex = -1;
         private GUIStyle pieceNumberStyle;
 
@@ -323,9 +325,6 @@ namespace Presentation
             for (int i = 0; i < route.Count; i++)
             {
                 TrackPiecePlacement piece = route[i];
-                Vector3 midpoint = InGameTrackRuntimeBuilder.Sample(piece, .5f);
-                Vector2 badge = new(centerX + midpoint.x / InGameTrackRuntimeBuilder.CellSize * scale,
-                    centerY - midpoint.z / InGameTrackRuntimeBuilder.CellSize * scale);
                 bool conflicting = IsOverlappingPiece(i) || problemPieces[i];
                 Color color = piece.Surface switch
                 {
@@ -339,6 +338,16 @@ namespace Presentation
                 DrawPiecePath(piece, centerX, centerY, scale,
                     Mathf.Clamp(scale * draft.RoadWidth / 7f * (conflicting ? 1.9f : 1.4f),
                         8f, 48f), color);
+            }
+            if (showAiLine && bakedGuide != null && roadOverlaps.Count == 0 &&
+                supportOverlaps.Count == 0 && firstPropIssue == null)
+                DrawBakedGuide(bakedGuide, centerX, centerY, scale);
+            for (int i = 0; i < route.Count; i++)
+            {
+                Vector3 midpoint = InGameTrackRuntimeBuilder.Sample(route[i], .5f);
+                Vector2 badge = new(centerX + midpoint.x / InGameTrackRuntimeBuilder.CellSize * scale,
+                    centerY - midpoint.z / InGameTrackRuntimeBuilder.CellSize * scale);
+                bool conflicting = IsOverlappingPiece(i) || problemPieces[i];
                 GUI.color = conflicting ? new Color(.8f, .1f, .08f) :
                     i == inspectedPieceIndex ? new Color(.1f, .5f, .65f) : new Color(.13f, .18f, .2f);
                 GUI.DrawTexture(new Rect(badge.x - 19f, badge.y - 13f, 38f, 26f),
@@ -412,7 +421,10 @@ namespace Presentation
                 Texture2D.whiteTexture);
             GUI.color = Color.white;
             GUI.Label(new Rect(area.x + 18f, area.y + 12f, area.width - 35f, 28f),
-                "CYAN NEXT  •  RED OVERLAP  •  WHEEL ZOOM  •  RIGHT-DRAG PAN  •  CLICK PIECE OR PROP TO INSPECT");
+                "CYAN NEXT  •  RED INVALID  •  GREEN AI LINE  •  WHEEL ZOOM  •  RIGHT-DRAG PAN  •  CLICK TO INSPECT");
+            if (GUI.Button(new Rect(area.xMax - 267f, area.y + 38f, 126f, 28f),
+                    showAiLine ? "AI LINE: ON" : "AI LINE: OFF"))
+                showAiLine = !showAiLine;
             if (GUI.Button(new Rect(area.xMax - 130f, area.y + 38f, 110f, 28f), "RESET VIEW"))
             { mapPan = Vector2.zero; mapZoom = 1f; }
             IReadOnlyList<string> issues = draft.Layout.ValidateTopology();
@@ -474,8 +486,10 @@ namespace Presentation
                 if (piece >= 0 && piece < problemPieces.Length) problemPieces[piece] = true;
                 firstPropIssue ??= $"RED PROP {i + 1} ON PIECE {piece + 1}: {issue}";
             }
+            bakedGuide = null;
+            blockedLanePiece = -1;
             laneBlocked = draft.Layout.IsClosed &&
-                          !InGameTrackRouteValidator.TryBakePassableLine(draft, out _,
+                          !InGameTrackRouteValidator.TryBakePassableLine(draft, out bakedGuide,
                               out blockedLanePiece);
             if (!laneBlocked) return;
             if (blockedLanePiece >= 0 && blockedLanePiece < problemPieces.Length)
@@ -489,6 +503,28 @@ namespace Presentation
                 if (prop.RoutePiece >= 0 && prop.RoutePiece < problemPieces.Length)
                     problemPieces[prop.RoutePiece] = true;
             }
+        }
+
+        private static void DrawBakedGuide(Vector3[][] guide, float centerX, float centerY,
+            float scale)
+        {
+            Vector2 first = default;
+            Vector2 previous = default;
+            bool hasPrevious = false;
+            var color = new Color(.2f, 1f, .48f, .9f);
+            foreach (Vector3[] segment in guide)
+            {
+                foreach (Vector3 point in segment)
+                {
+                    Vector2 next = new(centerX + point.x / InGameTrackRuntimeBuilder.CellSize * scale,
+                        centerY - point.z / InGameTrackRuntimeBuilder.CellSize * scale);
+                    if (!hasPrevious) first = next;
+                    else DrawLine(previous, next, 2.5f, color);
+                    previous = next;
+                    hasPrevious = true;
+                }
+            }
+            if (hasPrevious) DrawLine(previous, first, 2.5f, color);
         }
 
         private bool InspectProp(Vector2 mouse, IReadOnlyList<TrackPiecePlacement> route,

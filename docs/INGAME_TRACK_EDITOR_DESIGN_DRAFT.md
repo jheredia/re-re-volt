@@ -131,6 +131,10 @@ prop anchors, and a fully blocked sampled road piece. The displayed prop and
 piece numbers match the Test Drive validation error. Unity player readability
 and elevated-layout behavior remain unverified.
 
+A toggleable green line now previews the sampled AI guide on a closed, valid
+draft. The top-down overlay does not show elevation; it still awaits player
+readability and driving checks.
+
 1. **Kit and compiler:** author the geometry/config and deterministic layout-to-`ITrackRuntime` compiler; start/grid, checkpoint/recovery, four pickups, style registration, and disposal work on flat and elevated loops. Minimal compile/smoke during implementation.
 2. **Editor controls and persistence:** in-game mouse/keyboard workspace, snap ghost, rotation/levels, palette, camera, undo/redo, draft save/load/rename/duplicate/delete, error messages, and unsaved-change handling.
 3. **Props, validation, and AI:** free surface placement, obstruction/path checks, route guidance adapter, ramp/bridge support clearance, local zero-to-three AI Test Drive. Retain real race authority.
