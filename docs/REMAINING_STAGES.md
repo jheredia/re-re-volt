@@ -244,8 +244,8 @@ package, transport, service, or authority choice is final.
      The editor can now revise a placed non-start piece's grip surface without
      rebuilding the route; saved-draft and driving validation remain pending.
      A top-down ALL/level filter now separates stacked decks for road and prop
-     targeting; ramp targeting follows sampled height. Player readability is
-     pending validation.
+     targeting; ramp targeting follows sampled height. FIND RED centers the
+     first invalid piece. Player readability is pending validation.
    New local drafts now offer a 9 m road width while schema-1 saved drafts
    retain their original 7 m width; the editor exposes a width toggle. This
    source change remains unvalidated in Unity and needs representative local

@@ -148,6 +148,10 @@ switching levels clears the active selection. This changes editor targeting
 only, not the route or its saved format. In-player readability still needs a
 check.
 
+FIND RED now centers and selects the first road piece marked by an overlap,
+support conflict, invalid prop, or blocked lane; it also switches to that
+piece's level. This remains a source-only navigation aid.
+
 1. **Kit and compiler:** author the geometry/config and deterministic layout-to-`ITrackRuntime` compiler; start/grid, checkpoint/recovery, four pickups, style registration, and disposal work on flat and elevated loops. Minimal compile/smoke during implementation.
 2. **Editor controls and persistence:** in-game mouse/keyboard workspace, snap ghost, rotation/levels, palette, camera, undo/redo, draft save/load/rename/duplicate/delete, error messages, and unsaved-change handling.
 3. **Props, validation, and AI:** free surface placement, obstruction/path checks, route guidance adapter, ramp/bridge support clearance, local zero-to-three AI Test Drive. Retain real race authority.

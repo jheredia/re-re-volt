@@ -144,6 +144,11 @@ changing the draft. A focused source test covers flat roads and both ends of a
 ramp with a raised maximum-level setting. Unity compile and in-player editing
 readability remain pending the owner's validation signal.
 
+The map also offers FIND RED when an overlap, invalid prop, or blocked lane
+marks a road piece. It centers the first affected piece, switches to its level,
+and selects it without editing the draft. This navigation control is source-only
+and awaits in-player readability checks.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio

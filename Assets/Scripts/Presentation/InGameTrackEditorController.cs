@@ -458,6 +458,12 @@ namespace Presentation
             GUI.color = Color.white;
             GUI.Label(new Rect(area.x + 18f, area.y + 12f, area.width - 35f, 28f),
                 "CYAN NEXT  •  RED INVALID  •  GREEN AI LINE  •  WHEEL ZOOM  •  RIGHT-DRAG PAN  •  CLICK TO INSPECT");
+            int issuePiece = FirstIssuePiece();
+            bool mapEnabled = GUI.enabled;
+            GUI.enabled = issuePiece >= 0;
+            if (GUI.Button(new Rect(area.xMax - 535f, area.y + 38f, 110f, 28f), "FIND RED"))
+                FocusPiece(issuePiece, route, area, centerX, centerY, scale);
+            GUI.enabled = mapEnabled;
             if (GUI.Button(new Rect(area.xMax - 417f, area.y + 38f, 142f, 28f),
                     mapLevel < 0 ? "VIEW LEVEL: ALL" : $"VIEW LEVEL: {mapLevel}"))
             {
@@ -547,6 +553,31 @@ namespace Presentation
                 if (prop.RoutePiece >= 0 && prop.RoutePiece < problemPieces.Length)
                     problemPieces[prop.RoutePiece] = true;
             }
+        }
+
+        private int FirstIssuePiece()
+        {
+            if (roadOverlaps.Count > 0) return roadOverlaps[0].First;
+            if (supportOverlaps.Count > 0) return supportOverlaps[0].Bridge;
+            for (int i = 0; i < problemPieces.Length; i++)
+                if (problemPieces[i]) return i;
+            return -1;
+        }
+
+        private void FocusPiece(int index, IReadOnlyList<TrackPiecePlacement> route,
+            Rect area, float centerX, float centerY, float scale)
+        {
+            TrackPiecePlacement piece = route[index];
+            Vector3 midpoint = InGameTrackRuntimeBuilder.Sample(piece, .5f);
+            Vector2 point = new(centerX + midpoint.x / InGameTrackRuntimeBuilder.CellSize * scale,
+                centerY - midpoint.z / InGameTrackRuntimeBuilder.CellSize * scale);
+            mapPan += area.center - point;
+            mapLevel = piece.Entry.Level;
+            inspectedPieceIndex = index;
+            inspectedPropIndex = -1;
+            placingProp = false;
+            movingProp = false;
+            message = $"FOCUSED RED PIECE {index + 1} ON LEVEL {mapLevel}.";
         }
 
         private void DrawBakedGuide(Vector3[][] guide, IReadOnlyList<TrackPiecePlacement> route,
