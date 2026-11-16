@@ -62,6 +62,15 @@ fingerprint changed, so peers need matching builds. The source was reviewed,
 but Unity compilation, one-to-four-player layout captures, snapshot tests,
 and live Relay behavior remain pending owner-approved validation.
 
+## In-game editor road-width choice — source-only checkpoint
+
+New drafts now default to 9 m road width and the editor can toggle between
+9 m and legacy 7 m. Schema-1 saved drafts load at 7 m; schema-2 drafts carry
+the selected width, and layout revisions change when it changes. Preview,
+road/bridge geometry, checkpoint gates, prop placement, and clearance checks
+use the same width. Unity compile, saved-draft migration, actual driving and
+AI behavior, and visual usability remain pending owner-approved validation.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio

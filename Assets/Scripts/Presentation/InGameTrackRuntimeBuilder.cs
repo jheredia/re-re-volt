@@ -12,7 +12,6 @@ namespace Presentation
         public const int DrivableLayer = PrototypeCircuitBuilder.DrivableLayer;
         public const float CellSize = 2f;
         public const float LevelHeight = 3.5f;
-        public const float RoadWidth = 7f;
         private const float RoadThickness = .22f;
 
         private sealed class Runtime : ITrackRuntime
@@ -74,11 +73,11 @@ namespace Presentation
             {
                 BuildGround(root.transform, route, materials[0], renderers);
                 for (int i = 0; i < route.Count; i++)
-                    BuildPiece(root.transform, route[i], i, materials, renderers);
+                    BuildPiece(root.transform, route[i], i, draft.RoadWidth, materials, renderers);
                 BuildProps(root.transform, draft, materials, renderers);
                 Transform[] grid = BuildGrid(root.transform, route[0], materials[3], renderers);
                 RaceCheckpoint[] checkpoints = BuildCheckpoints(root.transform, route, race,
-                    materials[3], renderers);
+                    draft.RoadWidth, materials[3], renderers);
                 Vector3[] pickups = BuildPickups(root.transform, route, materials[4], renderers);
                 Renderer[] ownedRenderers = renderers.ToArray();
                 if (style != null)
@@ -117,7 +116,7 @@ namespace Presentation
                 TrackSurfaceKind.WorkbenchWood, renderers);
         }
 
-        private static void BuildPiece(Transform parent, TrackPiecePlacement piece, int index,
+        private static void BuildPiece(Transform parent, TrackPiecePlacement piece, int index, float roadWidth,
             Material[] materials, List<Renderer> renderers)
         {
             int samples = Mathf.Clamp(Mathf.CeilToInt(Vector3.Distance(World(piece.Entry),
@@ -143,7 +142,7 @@ namespace Presentation
                 Vector3 middle = (previous + next) * .5f;
                 Quaternion rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
                 CreateBox(parent, $"Road_{index:000}_{segment:00}", middle, rotation,
-                    new Vector3(RoadWidth, RoadThickness, delta.magnitude + .9f), road, true,
+                    new Vector3(roadWidth, RoadThickness, delta.magnitude + .9f), road, true,
                     DrivableLayer, surfaceKind, renderers, piece.Surface switch
                     {
                         TrackRoadSurface.Slick => .72f,
@@ -162,9 +161,9 @@ namespace Presentation
                 float height = Mathf.Max(1f, middle.y);
                 for (int sign = -1; sign <= 1; sign += 2)
                     CreateBox(parent, $"BridgeSupport_{index:000}_{sign}",
-                        new Vector3(middle.x + side.x * (RoadWidth * .5f + .35f) * sign,
+                        new Vector3(middle.x + side.x * (roadWidth * .5f + .35f) * sign,
                             height * .5f - .08f,
-                            middle.z + side.z * (RoadWidth * .5f + .35f) * sign),
+                            middle.z + side.z * (roadWidth * .5f + .35f) * sign),
                         Quaternion.identity, new Vector3(.45f, height, .45f), materials[2],
                         true, 0, TrackSurfaceKind.Metal, renderers);
             }
@@ -194,7 +193,7 @@ namespace Presentation
         }
 
         private static RaceCheckpoint[] BuildCheckpoints(Transform parent,
-            IReadOnlyList<TrackPiecePlacement> route, RaceManager race, Material marker,
+            IReadOnlyList<TrackPiecePlacement> route, RaceManager race, float roadWidth, Material marker,
             List<Renderer> renderers)
         {
             var checkpoints = new RaceCheckpoint[route.Count];
@@ -213,12 +212,12 @@ namespace Presentation
                 trigger.transform.SetLocalPositionAndRotation(at + Vector3.up * 1.2f, rotation);
                 BoxCollider collider = trigger.AddComponent<BoxCollider>();
                 collider.isTrigger = true;
-                collider.size = new Vector3(RoadWidth - .6f, 2.8f, 1f);
+                collider.size = new Vector3(roadWidth - .6f, 2.8f, 1f);
                 RaceCheckpoint checkpoint = trigger.AddComponent<RaceCheckpoint>();
                 checkpoint.Configure(race, i, recovery.transform);
                 checkpoints[i] = checkpoint;
                 CreateBox(parent, $"GateMark_{i:000}", at + Vector3.up * .15f, rotation,
-                    new Vector3(RoadWidth - .6f, .035f, .24f), marker, false, 0,
+                    new Vector3(roadWidth - .6f, .035f, .24f), marker, false, 0,
                     TrackSurfaceKind.Unclassified, renderers);
             }
             return checkpoints;
@@ -245,7 +244,8 @@ namespace Presentation
         {
             foreach (InGameTrackProp prop in draft.Props)
             {
-                Vector3 road = InGameTrackRouteValidator.PropPosition(draft.Layout.Route[prop.RoutePiece], prop);
+                Vector3 road = InGameTrackRouteValidator.PropPosition(draft.Layout.Route[prop.RoutePiece],
+                    prop, draft.RoadWidth);
                 Vector3 scale = prop.Spec.Id switch
                 {
                     "cardboard-crate" => new Vector3(1.6f, prop.Spec.Height, 1.6f),

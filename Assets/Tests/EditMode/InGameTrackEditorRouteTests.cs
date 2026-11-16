@@ -19,7 +19,7 @@ namespace Tests.EditMode
         [Test]
         public void PreviewAndAutoCloseResolveStartWithoutChangingDraftUntilPlaced()
         {
-            InGameTrackDraft draft = InGameTrackDraft.Create();
+            InGameTrackDraft draft = InGameTrackDraft.Create(roadWidth: InGameTrackDraft.LegacyRoadWidth);
             InGameTrackLayout layout = draft.Layout;
             string[] road =
             {
@@ -68,6 +68,40 @@ namespace Tests.EditMode
                 Assert.That(loaded.Layout.Route[1].Spec.Id, Is.EqualTo("corner-left-tight"));
                 Assert.That(loaded.Layout.Route[1].Exit,
                     Is.EqualTo(draft.Layout.Route[1].Exit));
+                Assert.That(loaded.RoadWidth, Is.EqualTo(InGameTrackDraft.WideRoadWidth));
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
+        public void WidthChoicePersistsAndLegacySchemaKeepsOriginalRoadWidth()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "rc-track-width-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new InGameTrackDraftStore(storageDirectory: folder);
+                InGameTrackDraft draft = InGameTrackDraft.Create();
+                Assert.That(draft.RoadWidth, Is.EqualTo(InGameTrackDraft.WideRoadWidth));
+                string wideRevision = InGameTrackDraftStore.ContentRevision(draft);
+                draft.SetRoadWidth(InGameTrackDraft.LegacyRoadWidth);
+                Assert.That(InGameTrackDraftStore.ContentRevision(draft), Is.Not.EqualTo(wideRevision));
+                Assert.That(store.TrySave(draft, out string error), Is.True, error);
+                Assert.That(store.TryLoad(draft.LocalId, out InGameTrackDraft loaded, out error), Is.True, error);
+                Assert.That(loaded.RoadWidth, Is.EqualTo(InGameTrackDraft.LegacyRoadWidth));
+
+                string path = Path.Combine(folder, draft.LocalId + ".json");
+                draft.SetRoadWidth(InGameTrackDraft.WideRoadWidth);
+                Assert.That(store.TrySave(draft, out error), Is.True, error);
+                string currentSchema = File.ReadAllText(path);
+                string oldSchema = System.Text.RegularExpressions.Regex.Replace(currentSchema,
+                    "\"schemaVersion\"\\s*:\\s*2", "\"schemaVersion\": 1");
+                Assert.That(oldSchema, Is.Not.EqualTo(currentSchema));
+                File.WriteAllText(path, oldSchema);
+                Assert.That(store.TryLoad(draft.LocalId, out loaded, out error), Is.True, error);
+                Assert.That(loaded.RoadWidth, Is.EqualTo(InGameTrackDraft.LegacyRoadWidth));
             }
             finally
             {
@@ -78,7 +112,7 @@ namespace Tests.EditMode
         [Test]
         public void SavedLocalDraftCanBecomePersistedTestDriveSelection()
         {
-            InGameTrackDraft draft = InGameTrackDraft.Create();
+            InGameTrackDraft draft = InGameTrackDraft.Create(roadWidth: InGameTrackDraft.LegacyRoadWidth);
             string[] road =
             {
                 "straight-short", "corner-left-wide", "straight-long", "straight-short",

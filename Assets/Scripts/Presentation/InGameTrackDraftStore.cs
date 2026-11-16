@@ -11,9 +11,14 @@ namespace Presentation
     /// <summary>One local, possibly invalid editor draft. Only the editor may mutate it.</summary>
     public sealed class InGameTrackDraft
     {
-        internal InGameTrackDraft(string localId, string name, string themeId, InGameTrackLayout layout)
+        public const float LegacyRoadWidth = 7f;
+        public const float WideRoadWidth = 9f;
+
+        internal InGameTrackDraft(string localId, string name, string themeId, InGameTrackLayout layout,
+            float roadWidth)
         {
             LocalId = localId; Name = name; ThemeId = themeId; Layout = layout;
+            RoadWidth = CheckedRoadWidth(roadWidth);
             propsView = props.AsReadOnly();
         }
 
@@ -24,6 +29,7 @@ namespace Presentation
         public string Name { get; private set; }
         public string ThemeId { get; private set; }
         public InGameTrackLayout Layout { get; }
+        public float RoadWidth { get; private set; }
         public IReadOnlyList<InGameTrackProp> Props => propsView;
 
         public bool TryAddProp(string propId, int routePiece, float u, float v, float yaw, out string error)
@@ -57,8 +63,19 @@ namespace Presentation
 
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
-        public static InGameTrackDraft Create(string name = "My Club Loop", InGameTrackLimits limits = null) =>
-            new(Guid.NewGuid().ToString("N"), CheckedName(name), "workshop", new InGameTrackLayout(limits));
+        public static InGameTrackDraft Create(string name = "My Club Loop", InGameTrackLimits limits = null,
+            float roadWidth = WideRoadWidth) =>
+            new(Guid.NewGuid().ToString("N"), CheckedName(name), "workshop",
+                new InGameTrackLayout(limits), roadWidth);
+
+        public void SetRoadWidth(float roadWidth) => RoadWidth = CheckedRoadWidth(roadWidth);
+
+        internal static float CheckedRoadWidth(float roadWidth)
+        {
+            if (roadWidth != LegacyRoadWidth && roadWidth != WideRoadWidth)
+                throw new ArgumentOutOfRangeException(nameof(roadWidth));
+            return roadWidth;
+        }
 
         public void Rename(string name) => Name = CheckedName(name);
 
@@ -88,7 +105,7 @@ namespace Presentation
     /// </summary>
     public sealed class InGameTrackDraftStore
     {
-        private const int SchemaVersion = 1;
+        private const int SchemaVersion = 2;
         private const int MaximumFileBytes = 262144;
         private readonly string directory;
         private readonly InGameTrackLimits limits;
@@ -101,6 +118,7 @@ namespace Presentation
             public string localId;
             public string name;
             public string themeId;
+            public float roadWidth;
             public SavedPiece[] route;
             public SavedProp[] props;
         }
@@ -203,13 +221,16 @@ namespace Presentation
                 { error = "Track draft has an invalid file size."; return false; }
                 string json = File.ReadAllText(path, Encoding.UTF8);
                 SavedDraft data = JsonUtility.FromJson<SavedDraft>(json);
-                if (data == null || data.schemaVersion != SchemaVersion ||
+                if (data == null || (data.schemaVersion != 1 && data.schemaVersion != SchemaVersion) ||
                     (data.kitVersion != InGameTrackKit.Version &&
                      data.kitVersion != InGameTrackKit.PreviousVersion) || data.localId != localId ||
                     !InGameTrackDraft.IsTheme(data.themeId) || data.route == null ||
                     data.route.Length < 1 || data.route.Length > limits.MaximumPieces)
                 { error = "Track draft has an incompatible schema, kit, or route."; return false; }
                 string name = InGameTrackDraft.CheckedName(data.name);
+                float roadWidth = data.schemaVersion == 1
+                    ? InGameTrackDraft.LegacyRoadWidth
+                    : InGameTrackDraft.CheckedRoadWidth(data.roadWidth);
                 SavedPiece first = data.route[0];
                 if (first == null || first.id != InGameTrackKit.StartId || first.x != 0 ||
                     first.z != 0 || first.level != 0 || first.heading < 0 || first.heading > 7 ||
@@ -225,7 +246,7 @@ namespace Presentation
                         !layout.TryAppend(piece.id, (TrackRoadSurface)piece.surface, out error))
                     { error = $"Track draft piece {i + 1} is invalid or disconnected."; return false; }
                 }
-                draft = new InGameTrackDraft(localId, name, data.themeId, layout);
+                draft = new InGameTrackDraft(localId, name, data.themeId, layout, roadWidth);
                 if (data.props != null)
                 {
                     if (data.props.Length > 64)
@@ -252,7 +273,7 @@ namespace Presentation
             byte[] canonical = Encoding.UTF8.GetBytes(JsonUtility.ToJson(Encode(draft), false));
             using SHA256 sha = SHA256.Create();
             byte[] hash = sha.ComputeHash(canonical);
-            return "layout-v1-" + BitConverter.ToString(hash).Replace("-", string.Empty)
+            return "layout-v2-" + BitConverter.ToString(hash).Replace("-", string.Empty)
                 .Substring(0, 48).ToLowerInvariant();
         }
 
@@ -308,6 +329,7 @@ namespace Presentation
                 localId = draft.LocalId,
                 name = draft.Name,
                 themeId = draft.ThemeId,
+                roadWidth = draft.RoadWidth,
                 route = new SavedPiece[draft.Layout.Route.Count],
                 props = new SavedProp[draft.Props.Count]
             };

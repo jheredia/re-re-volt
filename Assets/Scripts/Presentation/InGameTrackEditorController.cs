@@ -38,6 +38,7 @@ namespace Presentation
         private bool confirmClose;
         private InGameTrackLayout overlapLayout;
         private int overlapRouteCount = -1;
+        private float overlapRoadWidth = -1f;
         private IReadOnlyList<InGameTrackRouteValidator.RoadOverlap> roadOverlaps =
             Array.Empty<InGameTrackRouteValidator.RoadOverlap>();
         private int inspectedPieceIndex = -1;
@@ -180,8 +181,17 @@ namespace Presentation
                 dirty = true;
             }
             y += 40f;
-            if (GUI.Button(new Rect(x, y, width, 34f), "ROAD SURFACE: " + selectedSurface))
+            if (GUI.Button(new Rect(x, y, width * .55f, 34f), "SURFACE: " + selectedSurface))
                 selectedSurface = (TrackRoadSurface)(((int)selectedSurface + 1) % 3);
+            if (GUI.Button(new Rect(x + width * .57f, y, width * .43f, 34f),
+                    "ROAD WIDTH: " + draft.RoadWidth.ToString("0") + "m"))
+            {
+                draft.SetRoadWidth(draft.RoadWidth == InGameTrackDraft.LegacyRoadWidth
+                    ? InGameTrackDraft.WideRoadWidth : InGameTrackDraft.LegacyRoadWidth);
+                dirty = true;
+                overlapRouteCount = -1;
+                message = "Road width changed. Red overlaps and props will be rechecked before Test Drive.";
+            }
             y += 42f;
             if (GUI.Button(new Rect(x, y, width, 34f),
                     (placingProp ? "PROP PLACEMENT ON" : "PROP PLACEMENT OFF") + " — CLICK ROAD"))
@@ -277,7 +287,8 @@ namespace Presentation
                     color = Color.Lerp(color, Color.magenta, .3f);
                 if (conflicting) color = new Color(1f, .18f, .14f);
                 DrawPiecePath(piece, centerX, centerY, scale,
-                    Mathf.Clamp(scale * (conflicting ? 1.9f : 1.4f), 8f, 36f), color);
+                    Mathf.Clamp(scale * draft.RoadWidth / 7f * (conflicting ? 1.9f : 1.4f),
+                        8f, 48f), color);
                 GUI.color = conflicting ? new Color(.8f, .1f, .08f) :
                     i == inspectedPieceIndex ? new Color(.1f, .5f, .65f) : new Color(.13f, .18f, .2f);
                 GUI.DrawTexture(new Rect(badge.x - 19f, badge.y - 13f, 38f, 26f),
@@ -304,7 +315,8 @@ namespace Presentation
             if (hasPreview)
             {
                 DrawPiecePath(preview, centerX, centerY, scale,
-                    Mathf.Clamp(scale * 1.8f, 10f, 36f), new Color(.3f, .95f, 1f, .72f));
+                    Mathf.Clamp(scale * draft.RoadWidth / 7f * 1.8f, 10f, 48f),
+                    new Color(.3f, .95f, 1f, .72f));
                 Vector2 landing = new(centerX + preview.Exit.X * scale,
                     centerY - preview.Exit.Z * scale);
                 GUI.color = Color.cyan;
@@ -324,7 +336,8 @@ namespace Presentation
                     "PREVIEW UNAVAILABLE: " + previewError);
             foreach (InGameTrackProp prop in draft.Props)
             {
-                Vector3 world = InGameTrackRouteValidator.PropPosition(route[prop.RoutePiece], prop);
+                Vector3 world = InGameTrackRouteValidator.PropPosition(route[prop.RoutePiece], prop,
+                    draft.RoadWidth);
                 Vector2 point = new(centerX + world.x / InGameTrackRuntimeBuilder.CellSize * scale,
                     centerY - world.z / InGameTrackRuntimeBuilder.CellSize * scale);
                 GUI.color = prop.Spec.Collides ? new Color(1f, .36f, .25f) : Color.white;
@@ -371,10 +384,12 @@ namespace Presentation
 
         private void RefreshRoadOverlaps()
         {
-            if (overlapLayout == draft.Layout && overlapRouteCount == draft.Layout.Route.Count) return;
+            if (overlapLayout == draft.Layout && overlapRouteCount == draft.Layout.Route.Count &&
+                overlapRoadWidth == draft.RoadWidth) return;
             overlapLayout = draft.Layout;
             overlapRouteCount = draft.Layout.Route.Count;
-            roadOverlaps = InGameTrackRouteValidator.FindRoadOverlaps(draft.Layout);
+            overlapRoadWidth = draft.RoadWidth;
+            roadOverlaps = InGameTrackRouteValidator.FindRoadOverlaps(draft.Layout, draft.RoadWidth);
             if (inspectedPieceIndex >= overlapRouteCount) inspectedPieceIndex = -1;
         }
 
@@ -461,7 +476,7 @@ namespace Presentation
                     bestPoint = point;
                 }
             }
-            float halfWidthPixels = InGameTrackRuntimeBuilder.RoadWidth * .5f /
+            float halfWidthPixels = draft.RoadWidth * .5f /
                                     InGameTrackRuntimeBuilder.CellSize * scale;
             if (bestPiece < 0 || bestDistance > halfWidthPixels * halfWidthPixels)
             { message = "Click a road surface to place this prop."; return; }

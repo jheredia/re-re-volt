@@ -232,6 +232,10 @@ package, transport, service, or authority choice is final.
      import command can bake exported JSON into a registered `.unity` scene for
      a subsequent player build. None of this source has been compiled or
      validated in Unity.
+   New local drafts now offer a 9 m road width while schema-1 saved drafts
+   retain their original 7 m width; the editor exposes a width toggle. This
+   source change remains unvalidated in Unity and needs representative local
+   driving and AI checks before acceptance.
    - The owner asked to approve validation groups. Before any editor tests or
      builds, list the pending checks and request a signal. Resume the remaining
      fixed-track online beta checks after local editor implementation.
