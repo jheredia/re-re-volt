@@ -257,6 +257,16 @@ namespace Presentation
             return true;
         }
 
+        public bool TrySetSurface(int index, TrackRoadSurface surface)
+        {
+            // The start piece is a reserved standard-grip grid in the saved schema.
+            if (index <= 0 || index >= route.Count ||
+                !Enum.IsDefined(typeof(TrackRoadSurface), surface)) return false;
+            TrackPiecePlacement piece = route[index];
+            route[index] = new TrackPiecePlacement(piece.Spec, piece.Entry, piece.Exit, surface);
+            return true;
+        }
+
         /// <summary>Topology checks for draft feedback; geometry and car clearance are separate blockers.</summary>
         public IReadOnlyList<string> ValidateTopology()
         {

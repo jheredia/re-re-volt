@@ -123,6 +123,16 @@ Drive attaches to checkpoints, so moving an obstacle updates the preview.
 The overlay is top-down and does not convey height; elevated routes still need
 player inspection. This presentation change is source-only and unvalidated.
 
+## In-game editor placed-surface revision — source-only checkpoint
+
+After selecting a numbered road piece, the editor can apply the currently
+chosen Standard, Slick, or High Grip surface to that piece. It keeps sockets,
+topology, and props in place and updates the saved layout revision. The start
+grid remains Standard as required by the existing saved schema. A focused
+source test covers invalid indices, unchanged sockets, save/load, and revision
+change; Unity compile and actual driving/grip checks remain pending the owner's
+validation signal.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio

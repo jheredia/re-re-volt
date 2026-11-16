@@ -212,6 +212,27 @@ namespace Presentation
                 message = "Road width changed. Red overlaps and props will be rechecked before Test Drive.";
             }
             y += 42f;
+            bool canEditSurface = inspectedPieceIndex > 0 &&
+                                  inspectedPieceIndex < draft.Layout.Route.Count;
+            bool surfaceEnabled = GUI.enabled;
+            GUI.enabled = canEditSurface;
+            if (GUI.Button(new Rect(x, y, width, 32f),
+                    canEditSurface
+                        ? $"APPLY {selectedSurface} TO PIECE {inspectedPieceIndex + 1}  " +
+                          $"(NOW {draft.Layout.Route[inspectedPieceIndex].Surface})"
+                        : "CLICK A ROAD PIECE TO EDIT ITS SURFACE"))
+            {
+                if (draft.Layout.Route[inspectedPieceIndex].Surface == selectedSurface)
+                    message = $"Piece {inspectedPieceIndex + 1} already uses {selectedSurface} grip.";
+                else if (draft.Layout.TrySetSurface(inspectedPieceIndex, selectedSurface))
+                {
+                    dirty = true;
+                    confirmClose = false;
+                    message = $"Piece {inspectedPieceIndex + 1} now uses {selectedSurface} grip.";
+                }
+            }
+            GUI.enabled = surfaceEnabled;
+            y += 38f;
             if (GUI.Button(new Rect(x, y, width, 34f),
                     (placingProp ? "PROP PLACEMENT ON" : "PROP PLACEMENT OFF") + " — CLICK ROAD"))
             {
@@ -594,6 +615,7 @@ namespace Presentation
             inspectedPropIndex = -1;
             inspectedPieceIndex = selected;
             TrackPiecePlacement piece = route[selected];
+            selectedSurface = piece.Surface;
             message = $"PIECE {selected + 1}: {PieceLabel(piece.Spec.Id)}  •  LEVEL {piece.Entry.Level} → {piece.Exit.Level}" +
                       (IsOverlappingPiece(selected) ? "  •  RED: ROAD OR SUPPORT OVERLAP" :
                           problemPieces[selected] ? "  •  RED: CHECK ROAD PROPS / LANE CLEARANCE" :
@@ -783,6 +805,7 @@ namespace Presentation
             nameBuffer = draft.Name;
             redo.Clear();
             inspectedPropIndex = -1;
+            inspectedPieceIndex = -1;
             movingProp = false;
             pendingDeleteId = null;
             dirty = false;
@@ -802,6 +825,7 @@ namespace Presentation
             nameBuffer = draft.Name;
             redo.Clear();
             inspectedPropIndex = -1;
+            inspectedPieceIndex = -1;
             movingProp = false;
             pendingDeleteId = null;
             dirty = false;

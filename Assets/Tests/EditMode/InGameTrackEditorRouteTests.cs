@@ -254,6 +254,41 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void ExistingRoadSurfaceCanChangeWithoutMovingSocketsOrStartGrip()
+        {
+            string folder = Path.Combine(Path.GetTempPath(),
+                "rc-track-surface-edit-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new InGameTrackDraftStore(storageDirectory: folder);
+                InGameTrackDraft draft = InGameTrackDraft.Create();
+                Assert.That(draft.Layout.TryAppend("straight-short", TrackRoadSurface.Standard,
+                    out string error), Is.True, error);
+                TrackPiecePlacement placed = draft.Layout.Route[1];
+                string originalRevision = InGameTrackDraftStore.ContentRevision(draft);
+                Assert.That(draft.Layout.TrySetSurface(0, TrackRoadSurface.Slick), Is.False);
+                Assert.That(draft.Layout.TrySetSurface(2, TrackRoadSurface.Slick), Is.False);
+                Assert.That(draft.Layout.TrySetSurface(1, (TrackRoadSurface)99), Is.False);
+                Assert.That(InGameTrackDraftStore.ContentRevision(draft), Is.EqualTo(originalRevision));
+
+                Assert.That(draft.Layout.TrySetSurface(1, TrackRoadSurface.HighGrip), Is.True);
+                Assert.That(draft.Layout.Route[1].Entry, Is.EqualTo(placed.Entry));
+                Assert.That(draft.Layout.Route[1].Exit, Is.EqualTo(placed.Exit));
+                Assert.That(draft.Layout.Route[0].Surface, Is.EqualTo(TrackRoadSurface.Standard));
+                Assert.That(InGameTrackDraftStore.ContentRevision(draft),
+                    Is.Not.EqualTo(originalRevision));
+                Assert.That(store.TrySave(draft, out error), Is.True, error);
+                Assert.That(store.TryLoad(draft.LocalId, out InGameTrackDraft loaded,
+                    out error), Is.True, error);
+                Assert.That(loaded.Layout.Route[1].Surface, Is.EqualTo(TrackRoadSurface.HighGrip));
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
         public void SavedLocalDraftCanBecomePersistedTestDriveSelection()
         {
             InGameTrackDraft draft = InGameTrackDraft.Create(roadWidth: InGameTrackDraft.LegacyRoadWidth);
