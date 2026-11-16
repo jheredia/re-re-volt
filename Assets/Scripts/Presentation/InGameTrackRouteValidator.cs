@@ -19,6 +19,14 @@ namespace Presentation
             public RoadOverlap(int first, int second) { First = first; Second = second; }
         }
 
+        public readonly struct SupportOverlap
+        {
+            public readonly int Bridge;
+            public readonly int Road;
+
+            public SupportOverlap(int bridge, int road) { Bridge = bridge; Road = road; }
+        }
+
         public static IReadOnlyList<RoadOverlap> FindRoadOverlaps(InGameTrackLayout layout,
             float roadWidth = InGameTrackDraft.LegacyRoadWidth)
         {
@@ -36,22 +44,12 @@ namespace Presentation
             return overlaps;
         }
 
-        public static IReadOnlyList<string> Validate(InGameTrackLayout layout) =>
-            Validate(layout, InGameTrackDraft.LegacyRoadWidth);
-
-        private static IReadOnlyList<string> Validate(InGameTrackLayout layout, float roadWidth)
+        public static IReadOnlyList<SupportOverlap> FindSupportOverlaps(InGameTrackLayout layout,
+            float roadWidth = InGameTrackDraft.LegacyRoadWidth)
         {
             if (layout == null) throw new ArgumentNullException(nameof(layout));
-            var errors = new List<string>(layout.ValidateTopology());
-            if (errors.Count != 0) return errors;
             IReadOnlyList<TrackPiecePlacement> route = layout.Route;
-            // Road slabs overlap at joined sockets by design. Every other pair must be
-            // separated in plan or by enough vertical space for the toy car and camera.
-            foreach (RoadOverlap overlap in FindRoadOverlaps(layout, roadWidth))
-            {
-                errors.Add($"Road pieces {overlap.First + 1} and {overlap.Second + 1} overlap without safe height clearance (at least {MinimumDeckClearance:0.0} m).");
-                if (errors.Count >= 8) return errors;
-            }
+            var overlaps = new List<SupportOverlap>();
             for (int bridge = 0; bridge < route.Count; bridge++)
             {
                 TrackPiecePlacement piece = route[bridge];
@@ -66,13 +64,34 @@ namespace Presentation
                     {
                         if (road == bridge || road == (bridge + 1) % route.Count ||
                             road == (bridge - 1 + route.Count) % route.Count) continue;
-                        if (SupportBlocksRoad(support, route[road], roadWidth))
-                        {
-                            errors.Add($"Bridge piece {bridge + 1} has a support in road piece {road + 1}.");
-                            return errors;
-                        }
+                        if (!SupportBlocksRoad(support, route[road], roadWidth)) continue;
+                        overlaps.Add(new SupportOverlap(bridge, road));
+                        if (overlaps.Count >= 8) return overlaps;
                     }
                 }
+            }
+            return overlaps;
+        }
+
+        public static IReadOnlyList<string> Validate(InGameTrackLayout layout) =>
+            Validate(layout, InGameTrackDraft.LegacyRoadWidth);
+
+        private static IReadOnlyList<string> Validate(InGameTrackLayout layout, float roadWidth)
+        {
+            if (layout == null) throw new ArgumentNullException(nameof(layout));
+            var errors = new List<string>(layout.ValidateTopology());
+            if (errors.Count != 0) return errors;
+            // Road slabs overlap at joined sockets by design. Every other pair must be
+            // separated in plan or by enough vertical space for the toy car and camera.
+            foreach (RoadOverlap overlap in FindRoadOverlaps(layout, roadWidth))
+            {
+                errors.Add($"Road pieces {overlap.First + 1} and {overlap.Second + 1} overlap without safe height clearance (at least {MinimumDeckClearance:0.0} m).");
+                if (errors.Count >= 8) return errors;
+            }
+            foreach (SupportOverlap overlap in FindSupportOverlaps(layout, roadWidth))
+            {
+                errors.Add($"Bridge piece {overlap.Bridge + 1} has a support in road piece {overlap.Road + 1}.");
+                return errors;
             }
             return errors;
         }
@@ -82,42 +101,59 @@ namespace Presentation
             if (draft == null) throw new ArgumentNullException(nameof(draft));
             var errors = new List<string>(Validate(draft.Layout, draft.RoadWidth));
             if (errors.Count != 0) return errors;
-            IReadOnlyList<TrackPiecePlacement> route = draft.Layout.Route;
-            foreach (InGameTrackProp prop in draft.Props)
+            for (int index = 0; index < draft.Props.Count; index++)
             {
-                if (prop.RoutePiece < 0 || prop.RoutePiece >= route.Count)
-                { errors.Add("A prop is anchored to a removed road piece."); return errors; }
-                if (!prop.Spec.Collides) continue;
-                float edge = Mathf.Abs(prop.V) * draft.RoadWidth * .5f + prop.Spec.Radius;
-                if (edge > draft.RoadWidth * .5f)
-                { errors.Add("A collidable prop extends beyond its road surface."); return errors; }
-                if (prop.RoutePiece == 0 || prop.U < .11f || prop.U > .89f)
-                { errors.Add("Keep the start grid and checkpoint approaches clear of obstacles."); return errors; }
-                for (int pickup = 0; pickup < 4; pickup++)
-                {
-                    int padPiece = Mathf.Min(route.Count - 1,
-                        (pickup * route.Count + route.Count / 2) / 4);
-                    if (prop.RoutePiece == padPiece && Mathf.Abs(prop.U - .5f) < .15f &&
-                        Mathf.Abs(prop.V) < .45f)
-                    { errors.Add("Move the obstacle clear of a pickup pad and its approach."); return errors; }
-                }
+                string issue = GetPropIssue(draft, index);
+                if (issue == null) continue;
+                errors.Add($"Prop {index + 1}: {issue}");
+                return errors;
             }
-            if (!HasPassableLaneLoop(draft))
-                errors.Add("Obstacles block every continuous car-width lane around the loop.");
+            if (!TryBakePassableLine(draft, out _, out int blockedPiece))
+                errors.Add(blockedPiece >= 0
+                    ? $"Road piece {blockedPiece + 1} has no car-width path around its obstacles."
+                    : "Obstacles block every continuous car-width lane around the loop.");
             return errors;
         }
 
-        private static bool HasPassableLaneLoop(InGameTrackDraft draft) =>
-            TryBakePassableLine(draft, out _);
+        public static string GetPropIssue(InGameTrackDraft draft, int index)
+        {
+            if (draft == null) throw new ArgumentNullException(nameof(draft));
+            if (index < 0 || index >= draft.Props.Count)
+                throw new ArgumentOutOfRangeException(nameof(index));
+            InGameTrackProp prop = draft.Props[index];
+            IReadOnlyList<TrackPiecePlacement> route = draft.Layout.Route;
+            if (prop.RoutePiece < 0 || prop.RoutePiece >= route.Count)
+                return "Anchored to a removed road piece.";
+            if (!prop.Spec.Collides) return null;
+            float edge = Mathf.Abs(prop.V) * draft.RoadWidth * .5f + prop.Spec.Radius;
+            if (edge > draft.RoadWidth * .5f)
+                return "Extends beyond its road surface.";
+            if (prop.RoutePiece == 0 || prop.U < .11f || prop.U > .89f)
+                return "Keep the start grid and checkpoint approaches clear of obstacles.";
+            for (int pickup = 0; pickup < 4; pickup++)
+            {
+                int padPiece = Mathf.Min(route.Count - 1,
+                    (pickup * route.Count + route.Count / 2) / 4);
+                if (prop.RoutePiece == padPiece && Mathf.Abs(prop.U - .5f) < .15f &&
+                    Mathf.Abs(prop.V) < .45f)
+                    return "Move the obstacle clear of a pickup pad and its approach.";
+            }
+            return null;
+        }
 
         /// <summary>
         /// Selects one continuous, obstacle-clear sampled lane around the closed route.
         /// The result guides AI only and never creates or advances a checkpoint.
         /// </summary>
         public static bool TryBakePassableLine(InGameTrackDraft draft, out Vector3[][] segments)
+            => TryBakePassableLine(draft, out segments, out _);
+
+        public static bool TryBakePassableLine(InGameTrackDraft draft, out Vector3[][] segments,
+            out int blockedPiece)
         {
             if (draft == null) throw new ArgumentNullException(nameof(draft));
             segments = null;
+            blockedPiece = -1;
             IReadOnlyList<TrackPiecePlacement> route = draft.Layout.Route;
             if (route.Count == 0 || !draft.Layout.IsClosed) return false;
             int samplesPerSegment = SamplesPerPiece + 1;
@@ -155,7 +191,8 @@ namespace Presentation
                         if (!blocked) free |= 1 << lane;
                     }
                     masks[index] = free;
-                    if (free == 0) return false;
+                    if (free == 0)
+                    { blockedPiece = pieceIndex; return false; }
                 }
             }
 

@@ -87,6 +87,23 @@ namespace Tests.EditMode
                 "The guide must leave the blocked center lane.");
             Assert.That(draft.Layout.Route.Count, Is.EqualTo(first.Length),
                 "Baking guidance must not alter the authoritative checkpoint order.");
+
+            Assert.That(InGameTrackRouteValidator.GetPropIssue(draft, 0), Is.Null);
+            Assert.That(draft.TryAddProp("cardboard-crate", 3, .5f, -.6f, 0f,
+                out propError), Is.True, propError);
+            Assert.That(draft.TryAddProp("cardboard-crate", 3, .5f, .6f, 0f,
+                out propError), Is.True, propError);
+            Assert.That(InGameTrackRouteValidator.TryBakePassableLine(draft, out _,
+                out int blockedPiece), Is.False);
+            Assert.That(blockedPiece, Is.EqualTo(3));
+            Assert.That(InGameTrackRouteValidator.Validate(draft)[0],
+                Does.Contain("Road piece 4"));
+            Assert.That(draft.TryAddProp("cardboard-crate", 3, .5f, 1f, 0f,
+                out propError), Is.True, propError);
+            Assert.That(InGameTrackRouteValidator.GetPropIssue(draft, 3),
+                Does.Contain("Extends beyond"));
+            Assert.That(InGameTrackRouteValidator.Validate(draft)[0],
+                Does.Contain("Prop 4"));
         }
 
         [Test]

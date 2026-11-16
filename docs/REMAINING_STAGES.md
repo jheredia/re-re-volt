@@ -239,6 +239,8 @@ package, transport, service, or authority choice is final.
      remain source-only, pending owner-approved Unity validation.
      Saved draft Copy and second-click Delete are also source-wired and pending
      player validation.
+     Map diagnostics now mark support conflicts, invalid props, and a fully
+     blocked road piece red before Test Drive; this remains source-only.
    New local drafts now offer a 9 m road width while schema-1 saved drafts
    retain their original 7 m width; the editor exposes a width toggle. This
    source change remains unvalidated in Unity and needs representative local

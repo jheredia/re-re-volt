@@ -45,6 +45,18 @@ namespace Presentation
         private float overlapRoadWidth = -1f;
         private IReadOnlyList<InGameTrackRouteValidator.RoadOverlap> roadOverlaps =
             Array.Empty<InGameTrackRouteValidator.RoadOverlap>();
+        private IReadOnlyList<InGameTrackRouteValidator.SupportOverlap> supportOverlaps =
+            Array.Empty<InGameTrackRouteValidator.SupportOverlap>();
+        private InGameTrackDraft diagnosticDraft;
+        private int diagnosticRouteCount = -1;
+        private int diagnosticPropCount = -1;
+        private float diagnosticRoadWidth = -1f;
+        private bool diagnosticsDirty = true;
+        private bool[] problemPieces = Array.Empty<bool>();
+        private bool[] problemProps = Array.Empty<bool>();
+        private string firstPropIssue;
+        private bool laneBlocked;
+        private int blockedLanePiece = -1;
         private int inspectedPieceIndex = -1;
         private GUIStyle pieceNumberStyle;
 
@@ -194,6 +206,7 @@ namespace Presentation
                     ? InGameTrackDraft.WideRoadWidth : InGameTrackDraft.LegacyRoadWidth);
                 dirty = true;
                 overlapRouteCount = -1;
+                diagnosticsDirty = true;
                 message = "Road width changed. Red overlaps and props will be rechecked before Test Drive.";
             }
             y += 42f;
@@ -228,6 +241,7 @@ namespace Presentation
                     inspectedPropIndex = -1;
                     movingProp = false;
                     dirty = true;
+                    diagnosticsDirty = true;
                     message = "Selected prop removed.";
                 }
             }
@@ -283,7 +297,7 @@ namespace Presentation
         {
             GUI.Box(area, string.Empty);
             IReadOnlyList<TrackPiecePlacement> route = draft.Layout.Route;
-            RefreshRoadOverlaps();
+            RefreshMapDiagnostics();
             bool hasPreview = draft.Layout.TryPreview(selectedPieceId, selectedSurface,
                 out TrackPiecePlacement preview, out string previewError);
             int minX = 0, maxX = 0, minZ = 0, maxZ = 0;
@@ -312,7 +326,7 @@ namespace Presentation
                 Vector3 midpoint = InGameTrackRuntimeBuilder.Sample(piece, .5f);
                 Vector2 badge = new(centerX + midpoint.x / InGameTrackRuntimeBuilder.CellSize * scale,
                     centerY - midpoint.z / InGameTrackRuntimeBuilder.CellSize * scale);
-                bool conflicting = IsOverlappingPiece(i);
+                bool conflicting = IsOverlappingPiece(i) || problemPieces[i];
                 Color color = piece.Surface switch
                 {
                     TrackRoadSurface.Slick => new Color(.55f, .78f, 1f),
@@ -379,9 +393,15 @@ namespace Presentation
                     centerY - world.z / InGameTrackRuntimeBuilder.CellSize * scale);
                 bool selected = propIndex == inspectedPropIndex;
                 float radius = selected ? 9f : 5f;
-                GUI.color = selected ? Color.cyan :
+                if (selected) GUI.color = Color.cyan;
+                else GUI.color = Color.white;
+                if (selected)
+                    GUI.DrawTexture(new Rect(point.x - radius, point.y - radius,
+                        radius * 2f, radius * 2f), Texture2D.whiteTexture);
+                GUI.color = problemProps[propIndex] ? new Color(1f, .18f, .14f) :
                     prop.Spec.Collides ? new Color(1f, .36f, .25f) : Color.white;
-                GUI.DrawTexture(new Rect(point.x - radius, point.y - radius, radius * 2f, radius * 2f),
+                float inner = selected ? 5f : radius;
+                GUI.DrawTexture(new Rect(point.x - inner, point.y - inner, inner * 2f, inner * 2f),
                     Texture2D.whiteTexture);
                 GUI.color = Color.white;
             }
@@ -399,6 +419,12 @@ namespace Presentation
             string status = issues.Count > 0 ? issues[0] : roadOverlaps.Count > 0
                 ? $"RED PIECES {roadOverlaps[0].First + 1} + {roadOverlaps[0].Second + 1} OVERLAP: " +
                   $"NEED {InGameTrackRouteValidator.MinimumDeckClearance:0.0} m HEIGHT GAP OR A REROUTE."
+                : supportOverlaps.Count > 0
+                    ? $"RED PIECES {supportOverlaps[0].Bridge + 1} + {supportOverlaps[0].Road + 1}: BRIDGE SUPPORT BLOCKS ROAD."
+                : firstPropIssue != null ? firstPropIssue
+                : laneBlocked ? blockedLanePiece >= 0
+                    ? $"RED PIECE {blockedLanePiece + 1}: NO CAR-WIDTH PATH THROUGH ITS OBSTACLES."
+                    : "RED OBSTACLES: NO CONTINUOUS CAR-WIDTH LANE AROUND THE LOOP."
                 : "ROAD CLEARANCE PASSES. PREPARE LOCAL TEST DRIVE TO CHECK PROPS AND LOAD.";
             GUI.Label(new Rect(area.x + 18f, area.yMax - 37f, area.width - 245f, 30f), status);
             bool previousEnabled = GUI.enabled;
@@ -421,6 +447,47 @@ namespace Presentation
                 else if (!InspectProp(input.mousePosition, route, centerX, centerY, scale))
                     InspectPiece(input.mousePosition, route, centerX, centerY, scale);
                 input.Use();
+            }
+        }
+
+        private void RefreshMapDiagnostics()
+        {
+            RefreshRoadOverlaps();
+            if (!diagnosticsDirty && diagnosticDraft == draft &&
+                diagnosticRouteCount == draft.Layout.Route.Count &&
+                diagnosticPropCount == draft.Props.Count &&
+                diagnosticRoadWidth == draft.RoadWidth) return;
+            diagnosticsDirty = false;
+            diagnosticDraft = draft;
+            diagnosticRouteCount = draft.Layout.Route.Count;
+            diagnosticPropCount = draft.Props.Count;
+            diagnosticRoadWidth = draft.RoadWidth;
+            problemPieces = new bool[diagnosticRouteCount];
+            problemProps = new bool[diagnosticPropCount];
+            firstPropIssue = null;
+            for (int i = 0; i < diagnosticPropCount; i++)
+            {
+                string issue = InGameTrackRouteValidator.GetPropIssue(draft, i);
+                if (issue == null) continue;
+                problemProps[i] = true;
+                int piece = draft.Props[i].RoutePiece;
+                if (piece >= 0 && piece < problemPieces.Length) problemPieces[piece] = true;
+                firstPropIssue ??= $"RED PROP {i + 1} ON PIECE {piece + 1}: {issue}";
+            }
+            laneBlocked = draft.Layout.IsClosed &&
+                          !InGameTrackRouteValidator.TryBakePassableLine(draft, out _,
+                              out blockedLanePiece);
+            if (!laneBlocked) return;
+            if (blockedLanePiece >= 0 && blockedLanePiece < problemPieces.Length)
+                problemPieces[blockedLanePiece] = true;
+            for (int i = 0; i < draft.Props.Count; i++)
+            {
+                InGameTrackProp prop = draft.Props[i];
+                if (!prop.Spec.Collides || blockedLanePiece >= 0 &&
+                    prop.RoutePiece != blockedLanePiece) continue;
+                problemProps[i] = true;
+                if (prop.RoutePiece >= 0 && prop.RoutePiece < problemPieces.Length)
+                    problemPieces[prop.RoutePiece] = true;
             }
         }
 
@@ -458,6 +525,7 @@ namespace Presentation
             overlapRouteCount = draft.Layout.Route.Count;
             overlapRoadWidth = draft.RoadWidth;
             roadOverlaps = InGameTrackRouteValidator.FindRoadOverlaps(draft.Layout, draft.RoadWidth);
+            supportOverlaps = InGameTrackRouteValidator.FindSupportOverlaps(draft.Layout, draft.RoadWidth);
             if (inspectedPieceIndex >= overlapRouteCount) inspectedPieceIndex = -1;
         }
 
@@ -465,6 +533,8 @@ namespace Presentation
         {
             foreach (InGameTrackRouteValidator.RoadOverlap overlap in roadOverlaps)
                 if (overlap.First == index || overlap.Second == index) return true;
+            foreach (InGameTrackRouteValidator.SupportOverlap overlap in supportOverlaps)
+                if (overlap.Bridge == index || overlap.Road == index) return true;
             return false;
         }
 
@@ -489,7 +559,9 @@ namespace Presentation
             inspectedPieceIndex = selected;
             TrackPiecePlacement piece = route[selected];
             message = $"PIECE {selected + 1}: {PieceLabel(piece.Spec.Id)}  •  LEVEL {piece.Entry.Level} → {piece.Exit.Level}" +
-                      (IsOverlappingPiece(selected) ? "  •  RED: OVERLAPS ANOTHER ROAD PIECE" : string.Empty);
+                      (IsOverlappingPiece(selected) ? "  •  RED: ROAD OR SUPPORT OVERLAP" :
+                          problemPieces[selected] ? "  •  RED: CHECK ROAD PROPS / LANE CLEARANCE" :
+                          string.Empty);
         }
 
         private static void DrawPiecePath(TrackPiecePlacement piece, float centerX,
@@ -562,6 +634,7 @@ namespace Presentation
             if (!success)
             { message = error; return; }
             dirty = true;
+            diagnosticsDirty = true;
             if (moved) movingProp = false;
             else inspectedPropIndex = draft.Props.Count - 1;
             message = moved ? "Prop moved. Test Drive will check route clearance." :
@@ -587,6 +660,8 @@ namespace Presentation
             { message = error; return; }
             redo.Clear();
             dirty = true;
+            diagnosticsDirty = true;
+            overlapRouteCount = -1;
             confirmClose = false;
             message = "Piece snapped to the open end. Close the loop to prepare a Test Drive.";
         }
@@ -602,6 +677,8 @@ namespace Presentation
             if (!draft.Layout.TryRemoveLast()) return;
             redo.Push((last.Spec.Id, last.Surface));
             dirty = true;
+            diagnosticsDirty = true;
+            overlapRouteCount = -1;
             message = "Removed the last road piece.";
         }
 
@@ -613,6 +690,8 @@ namespace Presentation
             { message = error; return; }
             redo.Pop();
             dirty = true;
+            diagnosticsDirty = true;
+            overlapRouteCount = -1;
             message = "Road piece restored.";
         }
 

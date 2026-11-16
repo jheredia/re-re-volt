@@ -126,6 +126,11 @@ drafts. Copy keeps the original intact under a new local ID. Delete removes a
 local save and backup while leaving an explicitly exported JSON copy alone.
 These controls still need player interaction checks.
 
+The map now has source-only red diagnostics for support collisions, invalid
+prop anchors, and a fully blocked sampled road piece. The displayed prop and
+piece numbers match the Test Drive validation error. Unity player readability
+and elevated-layout behavior remain unverified.
+
 1. **Kit and compiler:** author the geometry/config and deterministic layout-to-`ITrackRuntime` compiler; start/grid, checkpoint/recovery, four pickups, style registration, and disposal work on flat and elevated loops. Minimal compile/smoke during implementation.
 2. **Editor controls and persistence:** in-game mouse/keyboard workspace, snap ghost, rotation/levels, palette, camera, undo/redo, draft save/load/rename/duplicate/delete, error messages, and unsaved-change handling.
 3. **Props, validation, and AI:** free surface placement, obstruction/path checks, route guidance adapter, ramp/bridge support clearance, local zero-to-three AI Test Drive. Retain real race authority.

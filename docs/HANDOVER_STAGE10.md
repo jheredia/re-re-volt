@@ -106,6 +106,17 @@ operations when current unsaved edits would be lost. Focused draft-store tests
 were authored but not run. Unity compile, controls, and persistence still await
 the owner's validation signal.
 
+## In-game editor map diagnostics — source-only checkpoint
+
+The map now paints invalid road/support pairs, individually invalid props, and
+the first road piece with no car-width lane in red before Test Drive. The
+validator returns the same indexed prop and lane errors used by the existing
+Test Drive gate; its checkpoint, road, and obstacle rules are unchanged. Route
+diagnostics are cached until a piece, prop, or road width changes. A focused
+source test covers an obstacle-blocked piece and a prop beyond the road edge.
+Unity compile and editor interaction remain pending the owner's validation
+signal.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio
