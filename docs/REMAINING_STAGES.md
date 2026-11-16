@@ -281,6 +281,11 @@ package, transport, service, or authority choice is final.
 
 ## Other ideas already discussed — not counted above
 
+- A later in-game track editor should approach Unity scene-authoring capability:
+  place and revise scenery, assemble richer props, and attach a curated set of
+  safe prop behaviors. This is not required for the current prototype. Until
+  then, exported JSON is the editable road source and the baked Unity scene is
+  the place for detailed scenery and custom prop work.
 - One lore-driven modular/randomized exhibition track; fixed tracks remain the norm.
 - Cosmetic car customization, club paint, and decals.
 - More vehicle families and original special/novelty cars.
