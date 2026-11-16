@@ -1,5 +1,24 @@
 # Stage 10 handover — Relay foundation in progress
 
+## 2026-11-16 validation group 1 — recent in-game editor and handling source
+
+At `ce0f38c`, Unity 6000.6.0f1 imported and compiled a clean `git archive`
+copy of the committed branch. The batch command exited 0 with no C# errors.
+`VehicleManager.cs:55` emitted the previously documented obsolete-API warning;
+the licensing service also logged an unavailable refresh token, but the Editor
+completed import and tests. The focused EditMode run passed **63/63** with no
+failures, skips, or inconclusive cases: tachometer 3, demo preferences 15,
+in-game editor route 10, AI driving policy 10, online lobby 10, and online
+driving snapshot 15. The duplicate-local test declaration discovered before
+the run was corrected and committed at `ce0f38c`. Evidence:
+`/private/tmp/rc-group1-20261116.5VfhSJ/compile.log`,
+`focused-editmode.xml`, and `focused-editmode-run.log` beside it. No Unity
+process ran against the user's working project, and its pre-existing changes
+were untouched. This proves compilation and those focused source contracts;
+local editor interaction/driving, two-peer behavior, split-screen/style
+readability, macOS/WebGL Relay builds, and the integrated suite remain pending
+separate owner-approved validation groups.
+
 ## 2026-11-12 validation group 1 — Editor authoring
 
 At commit `65fc5a5`, an isolated Unity 6000.6.0f1 batch project completed a
