@@ -96,6 +96,16 @@ storage format and Test Drive validation are unchanged. Focused source tests
 were added, while Unity compile and player interaction remain pending the
 owner's validation signal.
 
+## In-game editor draft library — source-only checkpoint
+
+The in-game library now offers Copy and a five-second second-click Delete for
+saved drafts. Copy creates a new local ID with the same route, surfaces, props,
+theme, and road width; Delete removes the local save and its recovery backup
+without touching a portable export or another copy. The editor refuses these
+operations when current unsaved edits would be lost. Focused draft-store tests
+were authored but not run. Unity compile, controls, and persistence still await
+the owner's validation signal.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio

@@ -237,6 +237,8 @@ package, transport, service, or authority choice is final.
      import command can bake exported JSON into a registered `.unity` scene for
      a subsequent player build. New AI guidance and individual prop revision
      remain source-only, pending owner-approved Unity validation.
+     Saved draft Copy and second-click Delete are also source-wired and pending
+     player validation.
    New local drafts now offer a 9 m road width while schema-1 saved drafts
    retain their original 7 m width; the editor exposes a width toggle. This
    source change remains unvalidated in Unity and needs representative local

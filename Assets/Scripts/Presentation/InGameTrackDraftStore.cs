@@ -289,6 +289,53 @@ namespace Presentation
             }
         }
 
+        public bool TryDuplicate(string localId, out InGameTrackDraft copy, out string error)
+        {
+            copy = null;
+            if (!TryLoad(localId, out InGameTrackDraft source, out error)) return false;
+            string suffix = " Copy";
+            string name = source.Name.Length + suffix.Length > 48
+                ? source.Name.Substring(0, 48 - suffix.Length) + suffix
+                : source.Name + suffix;
+            var layout = new InGameTrackLayout(limits, source.Layout.Route[0].Entry.Heading);
+            for (int i = 1; i < source.Layout.Route.Count; i++)
+            {
+                TrackPiecePlacement piece = source.Layout.Route[i];
+                if (!layout.TryAppend(piece.Spec.Id, piece.Surface, out error))
+                { error = "The saved route could not be duplicated: " + error; return false; }
+            }
+            copy = new InGameTrackDraft(Guid.NewGuid().ToString("N"), name,
+                source.ThemeId, layout, source.RoadWidth);
+            foreach (InGameTrackProp prop in source.Props)
+                if (!copy.TryAddProp(prop.Spec.Id, prop.RoutePiece, prop.U, prop.V,
+                        prop.Yaw, out error))
+                { copy = null; return false; }
+            if (TrySave(copy, out error)) return true;
+            copy = null;
+            return false;
+        }
+
+        public bool TryDelete(string localId, out string error)
+        {
+            if (!IsValidLocalId(localId))
+            { error = "The track draft ID is invalid."; return false; }
+            string path = Path.Combine(directory, localId + ".json");
+            try
+            {
+                if (!File.Exists(path) && !File.Exists(path + ".bak"))
+                { error = "Track draft was not found."; return false; }
+                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path + ".bak")) File.Delete(path + ".bak");
+                error = null;
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                error = "Track draft could not be deleted: " + exception.Message;
+                return false;
+            }
+        }
+
         public static string ContentRevision(InGameTrackDraft draft)
         {
             if (draft == null) throw new ArgumentNullException(nameof(draft));

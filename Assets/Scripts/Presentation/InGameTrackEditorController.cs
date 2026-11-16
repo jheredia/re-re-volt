@@ -16,6 +16,8 @@ namespace Presentation
     {
         private readonly Stack<(string id, TrackRoadSurface surface)> redo = new();
         private readonly List<(string id, string name)> saved = new();
+        private string pendingDeleteId;
+        private double deleteConfirmUntil;
         private RaceManager race;
         private VehicleManager vehicles;
         private Stage3RacePresentation presentation;
@@ -261,7 +263,16 @@ namespace Presentation
             for (int i = 0; i < saved.Count; i++)
             {
                 (string id, string name) entry = saved[i];
-                if (GUI.Button(new Rect(0f, i * 32f, width - 20f, 30f), entry.name)) Load(entry.id);
+                float row = i * 32f;
+                if (GUI.Button(new Rect(0f, row, (width - 20f) * .62f, 30f), entry.name))
+                    Load(entry.id);
+                if (GUI.Button(new Rect((width - 20f) * .63f, row,
+                        (width - 20f) * .16f, 30f), "COPY")) DuplicateSaved(entry.id);
+                bool pending = pendingDeleteId == entry.id &&
+                               Time.realtimeSinceStartupAsDouble < deleteConfirmUntil;
+                if (GUI.Button(new Rect((width - 20f) * .80f, row,
+                        (width - 20f) * .20f, 30f), pending ? "SURE?" : "DEL"))
+                    DeleteSaved(entry.id);
             }
             GUI.EndScrollView();
             if (GUI.Button(new Rect(x, side.yMax - 43f, width, 32f), "PREPARE LOCAL TEST DRIVE"))
@@ -658,6 +669,7 @@ namespace Presentation
             redo.Clear();
             inspectedPropIndex = -1;
             movingProp = false;
+            pendingDeleteId = null;
             dirty = false;
             confirmClose = false;
             mapZoom = 1f;
@@ -676,11 +688,45 @@ namespace Presentation
             redo.Clear();
             inspectedPropIndex = -1;
             movingProp = false;
+            pendingDeleteId = null;
             dirty = false;
             confirmClose = false;
             mapPan = Vector2.zero;
             mapZoom = 1f;
             message = "Local track draft loaded.";
+        }
+
+        private void DuplicateSaved(string id)
+        {
+            pendingDeleteId = null;
+            if (dirty)
+            { message = "Save or discard current edits before duplicating a saved draft."; return; }
+            if (!store.TryDuplicate(id, out InGameTrackDraft copy, out string error))
+            { message = error; return; }
+            RefreshLibrary();
+            Load(copy.LocalId);
+            message = "Saved draft copied. The copy has its own local ID.";
+            catalogChanged();
+        }
+
+        private void DeleteSaved(string id)
+        {
+            if (draft?.LocalId == id && dirty)
+            { message = "Save or discard current edits before deleting this draft."; return; }
+            if (pendingDeleteId != id || Time.realtimeSinceStartupAsDouble >= deleteConfirmUntil)
+            {
+                pendingDeleteId = id;
+                deleteConfirmUntil = Time.realtimeSinceStartupAsDouble + 5d;
+                message = "Click SURE? on this draft within five seconds to delete its local save.";
+                return;
+            }
+            pendingDeleteId = null;
+            if (!store.TryDelete(id, out string error))
+            { message = error; return; }
+            if (draft?.LocalId == id) NewDraft();
+            RefreshLibrary();
+            catalogChanged();
+            message = "Local draft deleted. Portable exports are unchanged.";
         }
 
         private void RefreshLibrary()

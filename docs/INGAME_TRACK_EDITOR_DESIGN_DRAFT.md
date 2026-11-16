@@ -101,7 +101,7 @@ workspace is reachable from the title with F9 or its Create Track button;
 players can select and preview curved pieces before placement, use a bounded
 auto-close connector, see the remaining start gap, switch visual theme and road
 surface, place and individually select/move/remove road props, undo road pieces,
-name, save, and load local
+name, save, load, copy, and delete local
 drafts. A preliminary overlap/support and passable-lane check gates the
 **Prepare Local Test Drive** command, which saves and selects the layout using
 the existing local race authority. The geometry validator is deliberately
@@ -120,6 +120,11 @@ Prop revision is source-wired but awaits Unity player interaction: with prop
 placement off, click a prop marker to select it, then Move Selected and click
 a new road position or Remove Selected. Test Drive still validates the full
 draft after edits.
+
+The library now has source-only Copy and confirmed Delete controls for saved
+drafts. Copy keeps the original intact under a new local ID. Delete removes a
+local save and backup while leaving an explicitly exported JSON copy alone.
+These controls still need player interaction checks.
 
 1. **Kit and compiler:** author the geometry/config and deterministic layout-to-`ITrackRuntime` compiler; start/grid, checkpoint/recovery, four pickups, style registration, and disposal work on flat and elevated loops. Minimal compile/smoke during implementation.
 2. **Editor controls and persistence:** in-game mouse/keyboard workspace, snap ghost, rotation/levels, palette, camera, undo/redo, draft save/load/rename/duplicate/delete, error messages, and unsaved-change handling.

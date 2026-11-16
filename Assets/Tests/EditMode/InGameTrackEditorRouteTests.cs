@@ -134,6 +134,47 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void SavedDraftCanBeCopiedAndDeletedWithoutAffectingTheCopy()
+        {
+            string folder = Path.Combine(Path.GetTempPath(),
+                "rc-track-library-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new InGameTrackDraftStore(storageDirectory: folder);
+                InGameTrackDraft original = InGameTrackDraft.Create("Practice Loop",
+                    roadWidth: InGameTrackDraft.LegacyRoadWidth);
+                original.SetTheme("patio");
+                Assert.That(original.Layout.TryAppend("straight-short", TrackRoadSurface.Slick,
+                    out string error), Is.True, error);
+                Assert.That(original.TryAddProp("club-flag", 1, .5f, .7f, 15f,
+                    out error), Is.True, error);
+                Assert.That(store.TrySave(original, out error), Is.True, error);
+
+                Assert.That(store.TryDuplicate(original.LocalId, out InGameTrackDraft copy,
+                    out error), Is.True, error);
+                Assert.That(copy.LocalId, Is.Not.EqualTo(original.LocalId));
+                Assert.That(copy.Name, Is.EqualTo("Practice Loop Copy"));
+                Assert.That(copy.ThemeId, Is.EqualTo("patio"));
+                Assert.That(copy.RoadWidth, Is.EqualTo(InGameTrackDraft.LegacyRoadWidth));
+                Assert.That(copy.Layout.Route[1].Surface, Is.EqualTo(TrackRoadSurface.Slick));
+                Assert.That(copy.Props[0].Spec.Id, Is.EqualTo("club-flag"));
+                Assert.That(copy.Props[0].Yaw, Is.EqualTo(15f));
+
+                Assert.That(store.TryDelete(original.LocalId, out error), Is.True, error);
+                Assert.That(store.TryLoad(original.LocalId, out _, out error), Is.False);
+                Assert.That(store.TryLoad(copy.LocalId, out InGameTrackDraft reloaded,
+                    out error), Is.True, error);
+                Assert.That(reloaded.Name, Is.EqualTo(copy.Name));
+                Assert.That(store.ListLocalIds(), Is.EqualTo(new[] { copy.LocalId }));
+                Assert.That(store.TryDelete("../escape", out error), Is.False);
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
         public void ExistingKitOneDraftLoadsWithoutChangingItsPieces()
         {
             string folder = Path.Combine(Path.GetTempPath(), "rc-track-kit-migration-" + Guid.NewGuid().ToString("N"));
