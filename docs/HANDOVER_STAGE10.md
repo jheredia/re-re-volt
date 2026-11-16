@@ -1,5 +1,29 @@
 # Stage 10 handover — Relay foundation in progress
 
+## 2026-11-16 validation group 2 — saved local track and AI driving
+
+The owner approved the focused local-driving group after group 1. An isolated
+Unity 6000.6.0f1 project compiled the new PlayMode fixture. It saves and
+reloads a 9 m closed-loop draft with a collidable crate, then builds the real
+generated runtime. Grid support, ordered checkpoints, four pickup supports,
+human keyboard driving, AI recovery, and physical ordered AI crossings were
+checked. The first AI run passed the support case but stalled at lap 2/3 after
+17 crossings: 1/2 PlayMode. The generated racing line's one-to-two-sample
+preview did not give the bot enough distance to steer around the obstacle.
+
+`AIBakedRacingLine.LookAhead` now projects onto the nearest guide segment and
+previews a bounded 3.5–8 m distance toward the next gate. The focused AI
+EditMode fixture passes **10/10** and the saved-track PlayMode fixture passes
+**2/2**. The three-lap AI case took 84.166 s, leaving a narrow margin under
+its unchanged 90 s deadline; this is one layout and one run, not a broader AI
+reliability claim. Evidence: `/private/tmp/rc-group2-20261116.GDHT6J/`
+(`ai-guide-editmode.xml`, `local-drive.xml`, `local-drive-guidance.xml`, and
+matching logs). The isolated run did not open the working Unity project or
+change any user draft. The fixture builds the saved draft through the runtime
+API; it does not exercise the editor button or visual editor interaction.
+Two-peer online loading, split-screen/style readability, macOS/WebGL Relay
+builds, and the integrated suite remain separate owner-approved groups.
+
 ## 2026-11-16 validation group 1 — recent in-game editor and handling source
 
 At `ce0f38c`, Unity 6000.6.0f1 imported and compiled a clean `git archive`

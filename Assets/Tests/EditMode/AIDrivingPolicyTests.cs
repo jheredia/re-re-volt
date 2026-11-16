@@ -91,11 +91,14 @@ namespace Tests.EditMode
             try
             {
                 AIBakedRacingLine line = checkpoint.AddComponent<AIBakedRacingLine>();
-                line.Configure(new[] { Vector3.zero, Vector3.forward, Vector3.forward * 2f });
-                Assert.That(line.LookAhead(Vector3.zero, 10f), Is.EqualTo(Vector3.forward));
-                Assert.That(line.LookAhead(Vector3.zero, 40f), Is.EqualTo(Vector3.forward * 2f));
-                Assert.That(line.LookAhead(Vector3.forward * 2f, 40f),
-                    Is.EqualTo(Vector3.forward * 2f));
+                var points = new Vector3[11];
+                for (int i = 0; i < points.Length; i++) points[i] = Vector3.forward * i;
+                line.Configure(points);
+                Assert.That(line.LookAhead(Vector3.zero, 10f).z, Is.EqualTo(4.5f).Within(.001f));
+                Assert.That(line.LookAhead(Vector3.forward * 2.5f, 40f).z,
+                    Is.EqualTo(10f).Within(.001f), "Preview must stop at the gate.");
+                Assert.That(line.LookAhead(Vector3.forward * 10f, 40f),
+                    Is.EqualTo(Vector3.forward * 10f));
             }
             finally
             {

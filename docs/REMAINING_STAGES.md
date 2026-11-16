@@ -232,29 +232,36 @@ package, transport, service, or authority choice is final.
      preparation command is wired to the existing race composition, but
      a deterministic prop-aware AI guide is now source-wired to generated
      checkpoints for local and host-owned AI; group-1 Unity compilation and
-     focused EditMode contracts pass, while actual AI laps still need
-     owner-approved validation. Explicit road grip
+     focused EditMode contracts pass. Group-2 focused validation passed saved
+     draft reload, human driving, recovery, collidable prop, and ordered AI
+     three-lap completion on one generated 9 m loop (2/2 PlayMode). The AI
+     guide preview was corrected after the first run stalled. The successful
+     AI case took 84.166 s under its unchanged 90 s deadline, so other layouts
+     and the editor-button path remain unverified. Explicit road grip
      markers are now source-wired independently of visual themes. An Editor-only
      import command can bake exported JSON into a registered `.unity` scene for
      a subsequent player build. New AI guidance and individual prop revision
-     have group-1 compile/EditMode evidence; player behavior remains pending.
+     have group-1 compile/EditMode evidence; the focused generated-track run
+     covers one physical AI route, while broader player behavior remains pending.
      Saved draft Copy and second-click Delete are also source-wired and pending
      player validation.
      Map diagnostics now mark support conflicts, invalid props, and a fully
      blocked road piece red before Test Drive; player readability remains pending.
      The editor can now revise a placed non-start piece's grip surface without
-     rebuilding the route; saved-draft and driving validation remain pending.
+     rebuilding the route; that specific editor interaction remains pending.
      A top-down ALL/level filter now separates stacked decks for road and prop
      targeting; ramp targeting follows sampled height. FIND RED centers the
      first invalid piece. Player readability is pending validation.
    New local drafts now offer a 9 m road width while schema-1 saved drafts
    retain their original 7 m width; the editor exposes a width toggle. This
-   choice compiled and its focused route tests pass; representative local
-   driving and AI checks remain before acceptance.
+   choice compiled, its focused route tests pass, and one saved wide-loop
+   driving and AI fixture passes; representative variety remains unchecked.
    - The owner approved validation group 1 on 2026-11-16: Unity compilation and
-     six focused EditMode fixtures pass 63/63. Ask before starting each remaining
-     group: local editor driving/AI, two-peer online loading, HUD/style readability,
-     macOS/WebGL Relay builds, and the integrated suite. Resume the remaining
+     six focused EditMode fixtures pass 63/63. Group 2 focused saved-track
+     driving/AI validation passes 2/2 PlayMode and AI policy passes 10/10
+     EditMode. Ask before starting each remaining group: two-peer online
+     loading, HUD/style readability, macOS/WebGL Relay builds, and the
+     integrated suite. Resume the remaining
      fixed-track online beta checks after local editor implementation.
 
 8. **Final integrated prototype acceptance**
