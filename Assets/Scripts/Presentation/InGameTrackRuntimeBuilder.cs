@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AI;
 using Core;
 using UnityEngine;
 using Vehicle;
@@ -61,6 +62,8 @@ namespace Presentation
             if (issues.Count != 0)
                 throw new InvalidOperationException("Track route is not closed: " + string.Join("; ", issues));
             IReadOnlyList<TrackPiecePlacement> route = draft.Layout.Route;
+            if (!InGameTrackRouteValidator.TryBakePassableLine(draft, out Vector3[][] racingLine))
+                throw new InvalidOperationException("Track route has no continuous AI racing line.");
 
             Material template = Resources.Load<Material>("VehicleOpaqueMaterial");
             if (template == null)
@@ -77,7 +80,7 @@ namespace Presentation
                 BuildProps(root.transform, draft, materials, renderers);
                 Transform[] grid = BuildGrid(root.transform, route[0], materials[3], renderers);
                 RaceCheckpoint[] checkpoints = BuildCheckpoints(root.transform, route, race,
-                    draft.RoadWidth, materials[3], renderers);
+                    draft.RoadWidth, racingLine, materials[3], renderers);
                 Vector3[] pickups = BuildPickups(root.transform, route, materials[4], renderers);
                 Renderer[] ownedRenderers = renderers.ToArray();
                 if (style != null)
@@ -193,7 +196,8 @@ namespace Presentation
         }
 
         private static RaceCheckpoint[] BuildCheckpoints(Transform parent,
-            IReadOnlyList<TrackPiecePlacement> route, RaceManager race, float roadWidth, Material marker,
+            IReadOnlyList<TrackPiecePlacement> route, RaceManager race, float roadWidth,
+            Vector3[][] racingLine, Material marker,
             List<Renderer> renderers)
         {
             var checkpoints = new RaceCheckpoint[route.Count];
@@ -215,6 +219,7 @@ namespace Presentation
                 collider.size = new Vector3(roadWidth - .6f, 2.8f, 1f);
                 RaceCheckpoint checkpoint = trigger.AddComponent<RaceCheckpoint>();
                 checkpoint.Configure(race, i, recovery.transform);
+                trigger.AddComponent<AIBakedRacingLine>().Configure(racingLine[i]);
                 checkpoints[i] = checkpoint;
                 CreateBox(parent, $"GateMark_{i:000}", at + Vector3.up * .15f, rotation,
                     new Vector3(roadWidth - .6f, .035f, .24f), marker, false, 0,

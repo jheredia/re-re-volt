@@ -107,6 +107,7 @@ namespace AI
         private RaceManager race;
         private RacerState racer;
         private Transform[] checkpoints;
+        private AIBakedRacingLine[] bakedLines;
         private LayerMask drivableMask;
         private float laneOffset;
         private float stuckSeconds;
@@ -150,6 +151,9 @@ namespace AI
             race = raceManager;
             racer = racerState;
             checkpoints = (Transform[])orderedCheckpoints.Clone();
+            bakedLines = new AIBakedRacingLine[checkpoints.Length];
+            for (int i = 0; i < checkpoints.Length; i++)
+                bakedLines[i] = checkpoints[i].GetComponent<AIBakedRacingLine>();
             recovery = vehicleRecovery != null ? vehicleRecovery : GetComponent<VehicleRecovery>();
             drivableMask = roadMask;
             laneOffset = Mathf.Clamp(deterministicLaneOffset, -1.1f, 1.1f);
@@ -196,6 +200,13 @@ namespace AI
 
         private Vector3 ResolveGuidancePosition(int targetIndex, Vector3 targetPosition)
         {
+            AIBakedRacingLine baked = bakedLines[targetIndex];
+            if (baked != null && baked.Count >= 2)
+            {
+                Vector3 lookAhead = baked.LookAhead(transform.position, vehicle.CurrentSpeed);
+                return (lookAhead - baked.Point(baked.Count - 1)).sqrMagnitude < .0001f
+                    ? targetPosition : lookAhead;
+            }
             if (guidanceTargetIndex != targetIndex)
             {
                 guidanceTargetIndex = targetIndex;

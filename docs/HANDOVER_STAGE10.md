@@ -71,6 +71,20 @@ road/bridge geometry, checkpoint gates, prop placement, and clearance checks
 use the same width. Unity compile, saved-draft migration, actual driving and
 AI behavior, and visual usability remain pending owner-approved validation.
 
+## In-game editor AI guide — source-only checkpoint
+
+The closed-loop draft validator now selects a deterministic, continuous
+three-lane sampled route around collidable road props. A prepared Test Drive
+attaches each piece's guide to its exit checkpoint. Local and host-owned online
+AI drivers can steer toward that guide while the existing checkpoint triggers,
+lap rules, recovery, and vehicle physics remain authoritative. Fixed tracks
+without a baked guide keep their previous steering path. Focused source tests
+cover deterministic baking, an obstructed center lane, and bounded look-ahead;
+Unity compilation and actual AI laps on flat, elevated, and obstacle courses
+remain pending the owner's validation signal. This is for the current single
+loop; reconnecting branches and manual checkpoint milestones remain future
+editor work.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio

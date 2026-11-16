@@ -107,23 +107,40 @@ namespace Presentation
             return errors;
         }
 
-        private static bool HasPassableLaneLoop(InGameTrackDraft draft)
+        private static bool HasPassableLaneLoop(InGameTrackDraft draft) =>
+            TryBakePassableLine(draft, out _);
+
+        /// <summary>
+        /// Selects one continuous, obstacle-clear sampled lane around the closed route.
+        /// The result guides AI only and never creates or advances a checkpoint.
+        /// </summary>
+        public static bool TryBakePassableLine(InGameTrackDraft draft, out Vector3[][] segments)
         {
+            if (draft == null) throw new ArgumentNullException(nameof(draft));
+            segments = null;
             IReadOnlyList<TrackPiecePlacement> route = draft.Layout.Route;
-            var masks = new List<int>(route.Count * (SamplesPerPiece + 1));
+            if (route.Count == 0 || !draft.Layout.IsClosed) return false;
+            int samplesPerSegment = SamplesPerPiece + 1;
+            int sampleCount = route.Count * samplesPerSegment;
+            var masks = new int[sampleCount];
+            var centers = new Vector3[sampleCount];
+            var rights = new Vector3[sampleCount];
             for (int pieceIndex = 0; pieceIndex < route.Count; pieceIndex++)
             {
                 TrackPiecePlacement piece = route[pieceIndex];
                 for (int sample = 0; sample <= SamplesPerPiece; sample++)
                 {
+                    int index = pieceIndex * samplesPerSegment + sample;
                     float u = sample / (float)SamplesPerPiece;
                     Vector3 center = InGameTrackRuntimeBuilder.Sample(piece, u);
                     Vector3 tangent = InGameTrackRuntimeBuilder.Tangent(piece, u).normalized;
                     Vector3 right = new(tangent.z, 0f, -tangent.x);
+                    centers[index] = center;
+                    rights[index] = right;
                     int free = 0;
                     for (int lane = 0; lane < 3; lane++)
                     {
-                            Vector3 point = center + right * ((lane - 1) * draft.RoadWidth * .3f);
+                        Vector3 point = center + right * ((lane - 1) * draft.RoadWidth * .3f);
                         bool blocked = false;
                         foreach (InGameTrackProp prop in draft.Props)
                         {
@@ -137,22 +154,63 @@ namespace Presentation
                         }
                         if (!blocked) free |= 1 << lane;
                     }
-                    masks.Add(free);
+                    masks[index] = free;
                     if (free == 0) return false;
                 }
             }
+
+            float bestCost = float.PositiveInfinity;
+            int[] bestPath = null;
             for (int startLane = 0; startLane < 3; startLane++)
             {
-                int reachable = (1 << startLane) & masks[0];
-                for (int index = 1; index < masks.Count && reachable != 0; index++)
+                if ((masks[0] & (1 << startLane)) == 0) continue;
+                var cost = new float[sampleCount, 3];
+                var previous = new int[sampleCount, 3];
+                for (int index = 0; index < sampleCount; index++)
+                    for (int lane = 0; lane < 3; lane++)
+                    { cost[index, lane] = float.PositiveInfinity; previous[index, lane] = -1; }
+                cost[0, startLane] = Mathf.Abs(startLane - 1) * .05f;
+                for (int index = 1; index < sampleCount; index++)
                 {
-                    int transitions = reachable | (reachable << 1) | (reachable >> 1);
-                    reachable = transitions & masks[index] & 7;
+                    bool joinedSocket = index % samplesPerSegment == 0;
+                    for (int lane = 0; lane < 3; lane++)
+                    {
+                        if ((masks[index] & (1 << lane)) == 0) continue;
+                        for (int prior = 0; prior < 3; prior++)
+                        {
+                            if (Mathf.Abs(lane - prior) > 1 || joinedSocket && lane != prior) continue;
+                            float candidate = cost[index - 1, prior] +
+                                (lane == prior ? 0f : 1.5f) + Mathf.Abs(lane - 1) * .05f;
+                            if (candidate >= cost[index, lane]) continue;
+                            cost[index, lane] = candidate;
+                            previous[index, lane] = prior;
+                        }
+                    }
                 }
-                if (((reachable | reachable << 1 | reachable >> 1) & (1 << startLane)) != 0)
-                    return true;
+                if (cost[sampleCount - 1, startLane] >= bestCost) continue;
+                bestCost = cost[sampleCount - 1, startLane];
+                bestPath = new int[sampleCount];
+                int cursor = startLane;
+                for (int index = sampleCount - 1; index >= 0; index--)
+                {
+                    bestPath[index] = cursor;
+                    cursor = previous[index, cursor];
+                }
             }
-            return false;
+            if (bestPath == null) return false;
+            segments = new Vector3[route.Count][];
+            for (int pieceIndex = 0; pieceIndex < route.Count; pieceIndex++)
+            {
+                var points = new Vector3[samplesPerSegment];
+                for (int sample = 0; sample < samplesPerSegment; sample++)
+                {
+                    int index = pieceIndex * samplesPerSegment + sample;
+                    points[sample] = centers[index] + rights[index] *
+                        ((bestPath[index] - 1) * draft.RoadWidth * .3f);
+                }
+                segments[pieceIndex] = points;
+            }
+            return true;
         }
 
         internal static Vector3 PropPosition(TrackPiecePlacement piece, InGameTrackProp prop,

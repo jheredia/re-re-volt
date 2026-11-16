@@ -48,6 +48,48 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void ClosedDraftBakesDeterministicObstacleClearGuidanceWithoutChangingCheckpoints()
+        {
+            InGameTrackDraft draft = InGameTrackDraft.Create(roadWidth: InGameTrackDraft.LegacyRoadWidth);
+            string[] road =
+            {
+                "straight-short", "corner-left-wide", "straight-long", "straight-short",
+                "corner-left-wide", "straight-long", "straight-short", "straight-short",
+                "corner-left-wide", "straight-long", "straight-short", "corner-left-wide"
+            };
+            foreach (string id in road)
+                Assert.That(draft.Layout.TryAppend(id, TrackRoadSurface.Standard, out string error),
+                    Is.True, id + ": " + error);
+            Assert.That(draft.Layout.TryAppend(InGameTrackKit.CloseId, TrackRoadSurface.Standard,
+                out string closeError), Is.True, closeError);
+            Assert.That(draft.TryAddProp("cardboard-crate", 3, .5f, 0f, 0f,
+                out string propError), Is.True, propError);
+            Assert.That(InGameTrackRouteValidator.Validate(draft), Is.Empty);
+
+            Assert.That(InGameTrackRouteValidator.TryBakePassableLine(draft, out Vector3[][] first),
+                Is.True);
+            Assert.That(InGameTrackRouteValidator.TryBakePassableLine(draft, out Vector3[][] second),
+                Is.True);
+            Assert.That(first.Length, Is.EqualTo(draft.Layout.Route.Count));
+            for (int piece = 0; piece < first.Length; piece++)
+            {
+                Assert.That(first[piece].Length, Is.EqualTo(11));
+                for (int sample = 0; sample < first[piece].Length; sample++)
+                    Assert.That(Vector3.Distance(first[piece][sample], second[piece][sample]),
+                        Is.LessThan(.0001f), $"Piece {piece}, sample {sample}");
+            }
+            TrackPiecePlacement blockedPiece = draft.Layout.Route[3];
+            Vector3 obstacleCenter = new(
+                (blockedPiece.Entry.X + blockedPiece.Exit.X) * InGameTrackRuntimeBuilder.CellSize * .5f,
+                .11f + blockedPiece.Entry.Level * InGameTrackRuntimeBuilder.LevelHeight,
+                (blockedPiece.Entry.Z + blockedPiece.Exit.Z) * InGameTrackRuntimeBuilder.CellSize * .5f);
+            Assert.That(Vector3.Distance(first[3][5], obstacleCenter), Is.GreaterThan(1.9f),
+                "The guide must leave the blocked center lane.");
+            Assert.That(draft.Layout.Route.Count, Is.EqualTo(first.Length),
+                "Baking guidance must not alter the authoritative checkpoint order.");
+        }
+
+        [Test]
         public void ExistingKitOneDraftLoadsWithoutChangingItsPieces()
         {
             string folder = Path.Combine(Path.GetTempPath(), "rc-track-kit-migration-" + Guid.NewGuid().ToString("N"));

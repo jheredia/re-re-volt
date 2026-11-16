@@ -104,8 +104,9 @@ surface, place small road props, undo road pieces, name, save, and load local
 drafts. A preliminary overlap/support and passable-lane check gates the
 **Prepare Local Test Drive** command, which saves and selects the layout using
 the existing local race authority. The geometry validator is deliberately
-conservative, prop-aware AI guidance is still pending, and no playable course
-is claimed. Explicit slick/high-grip road
+conservative, prop-aware AI guidance is source-wired through a baked lane path,
+but Unity compilation and AI laps on representative courses are still pending;
+no playable course is claimed. Explicit slick/high-grip road
 colliders now carry grip multipliers independently of theme. A native player
 can export a JSON copy, including a browser download on WebGL, and an Editor-only
 import command can bake it as an editable, registered scene for a later build.

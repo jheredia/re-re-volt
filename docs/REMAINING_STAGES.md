@@ -227,7 +227,9 @@ package, transport, service, or authority choice is final.
      persistence, an initial runtime compiler, conservative clearance and prop
      checks, and a title-accessible editing workspace. A local Test Drive
      preparation command is wired to the existing race composition, but
-     prop-aware AI guidance is pending. Explicit road grip
+     a deterministic prop-aware AI guide is now source-wired to generated
+     checkpoints for local and host-owned AI; Unity compilation and actual
+     AI lap behavior still need owner-approved validation. Explicit road grip
      markers are now source-wired independently of visual themes. An Editor-only
      import command can bake exported JSON into a registered `.unity` scene for
      a subsequent player build. None of this source has been compiled or

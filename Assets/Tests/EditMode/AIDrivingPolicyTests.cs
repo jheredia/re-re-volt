@@ -83,5 +83,24 @@ namespace Tests.EditMode
             Assert.That(decision.Steer, Is.Zero);
             Assert.That(decision.Brake, Is.EqualTo(.65f));
         }
+
+        [Test]
+        public void BakedLineLookAheadRemainsWithinItsCheckpointSegment()
+        {
+            GameObject checkpoint = new("BakedLineTestCheckpoint");
+            try
+            {
+                AIBakedRacingLine line = checkpoint.AddComponent<AIBakedRacingLine>();
+                line.Configure(new[] { Vector3.zero, Vector3.forward, Vector3.forward * 2f });
+                Assert.That(line.LookAhead(Vector3.zero, 10f), Is.EqualTo(Vector3.forward));
+                Assert.That(line.LookAhead(Vector3.zero, 40f), Is.EqualTo(Vector3.forward * 2f));
+                Assert.That(line.LookAhead(Vector3.forward * 2f, 40f),
+                    Is.EqualTo(Vector3.forward * 2f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(checkpoint);
+            }
+        }
     }
 }
