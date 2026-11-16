@@ -163,7 +163,7 @@ namespace ReReVolt.Online.Unity
     public static class OnlineRaceWireCodec
     {
         private const int InputVersion = 4;
-        private const int SnapshotVersion = 5;
+        private const int SnapshotVersion = 6;
         private const int MaximumInputBytes = 2048;
         private const int MaximumSnapshotBytes = 8192;
 

@@ -131,6 +131,7 @@ namespace AI
             race.RaceStateChanged += OnRaceStateChanged;
             humans.PlayerJoined += OnHumanRosterChanged;
             humans.PlayerLeft += OnHumanLeft;
+            humans.HandlingModelChanged += OnRaceHandlingModelChanged;
             subscribed = true;
         }
 
@@ -142,6 +143,7 @@ namespace AI
             {
                 humans.PlayerJoined -= OnHumanRosterChanged;
                 humans.PlayerLeft -= OnHumanLeft;
+                humans.HandlingModelChanged -= OnRaceHandlingModelChanged;
             }
             subscribed = false;
         }
@@ -266,7 +268,7 @@ namespace AI
                 car.name = $"AIVehicle_{botIndex + 1}";
                 VehicleController vehicle = car.GetComponent<VehicleController>();
                 vehicle.SetInputEnabled(false);
-                vehicle.TrySelectHandlingModel(HandlingModelId.A);
+                vehicle.TrySelectHandlingModel(humans.RaceHandlingModel);
                 VehicleRecovery recovery = car.AddComponent<VehicleRecovery>();
                 recovery.ConfigureGroundMask(drivableMask);
                 recovery.Initialize(pose, race);
@@ -332,6 +334,14 @@ namespace AI
 
         private void OnHumanRosterChanged(LocalPlayer player) => ClampSelectionToCapacity();
         private void OnHumanLeft(int playerIndex) => ClampSelectionToCapacity();
+
+        private void OnRaceHandlingModelChanged(LocalPlayer player)
+        {
+            if (race == null || race.CurrentState != RaceManager.RaceState.Idle) return;
+            for (int i = 0; i < bots.Count; i++)
+                if (bots[i].Vehicle != null)
+                    bots[i].Vehicle.TrySelectHandlingModel(humans.RaceHandlingModel);
+        }
 
         private void ClampSelectionToCapacity()
         {

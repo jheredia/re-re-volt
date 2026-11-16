@@ -78,7 +78,8 @@ namespace Tests.PlayMode
                 pads[i] = InputSystem.AddDevice<Gamepad>();
                 Assert.That(roster.TryJoinGamepad(pads[i], out LocalPlayer player), Is.True);
                 Assert.That(player.PlayerIndex, Is.EqualTo(i));
-                Assert.That(player.Vehicle.SelectedHandlingModel, Is.EqualTo(models[i]));
+                Assert.That(player.Vehicle.SelectedHandlingModel, Is.EqualTo(models[0]),
+                    "The first saved slot supplies the shared race handling model.");
                 Assert.That(player.FamilyVisual.FamilyId, Is.EqualTo(families[i]));
             }
             yield return Frames();

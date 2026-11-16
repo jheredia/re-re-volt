@@ -263,11 +263,17 @@ package, transport, service, or authority choice is final.
 - Demo → Early Access → Full release packaging and later Steam-readiness work.
 - Reproducible step-by-step implementation tutorial.
 - Broader car, character, track, music, and club-content production.
-- Race HUD flair: source-only speed and driven rear-wheel RPM dials are
-  implemented for one to four split-screen views and private online play;
+- Race HUD flair: the speed dial is measured and the engine tachometer is a
+  presentation-only virtual rev display because no gearbox is simulated.
+  Both are wired for one to four split-screen views and private online play;
   Unity compilation and visual readability still need owner-approved checks.
   Keep essential lap, position, and held-item information legible. Further
   motion/audio polish remains optional.
+- The local setup now selects one handling model for all humans and driving
+  bots in a race. Models C and D remain candidates for high-speed/drift tuning;
+  Models A and B remain available until that comparison is complete. Future
+  editor routes may branch and reconnect, with manual checkpoint milestones,
+  no dead ends, and baked AI racing lines for every passable branch.
 
 ## Current implementation boundary
 

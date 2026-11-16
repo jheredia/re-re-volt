@@ -72,8 +72,9 @@ namespace Tests.PlayMode
         {
             Assert.That(roster.TryJoinKeyboard(keyboard, out LocalPlayer keyboardPlayer), Is.True);
             Assert.That(roster.TryJoinGamepad(gamepad, out LocalPlayer gamepadPlayer), Is.True);
-            Assert.That(roster.TryCycleHandlingModel(keyboardPlayer.PlayerIndex, 1), Is.True);
-            Assert.That(roster.TryCycleHandlingModel(gamepadPlayer.PlayerIndex, -1), Is.True);
+            Assert.That(roster.TryCycleHandlingModel(keyboardPlayer.PlayerIndex, -1), Is.True);
+            Assert.That(keyboardPlayer.Vehicle.SelectedHandlingModel,
+                Is.EqualTo(gamepadPlayer.Vehicle.SelectedHandlingModel));
 
             Assert.That(race.StartRace(), Is.True);
             yield return WaitForRacing();
@@ -91,7 +92,7 @@ namespace Tests.PlayMode
 
             HandlingBakeOffReport first = sink.Reports[0];
             Assert.That(first.Rows.Count, Is.EqualTo(2));
-            AssertRow(first.Rows[0], 1, "KEYBOARD", "MODEL B");
+            AssertRow(first.Rows[0], 1, "KEYBOARD", "MODEL D");
             AssertRow(first.Rows[1], 2, "GAMEPAD", "MODEL D");
             Assert.That(first.Rows[0].Metrics.ActiveSampleCount, Is.GreaterThan(0));
             int firstRunSamples = first.Rows[0].Metrics.ActiveSampleCount;
@@ -110,7 +111,7 @@ namespace Tests.PlayMode
             Assert.That(second.RunId, Is.Not.EqualTo(first.RunId));
             Assert.That(second.Rows[0].Metrics.ActiveSampleCount, Is.LessThan(firstRunSamples),
                 "Rematch metrics must begin from an empty accumulator.");
-            AssertRow(second.Rows[0], 1, "KEYBOARD", "MODEL B");
+            AssertRow(second.Rows[0], 1, "KEYBOARD", "MODEL D");
             AssertRow(second.Rows[1], 2, "GAMEPAD", "MODEL D");
         }
 

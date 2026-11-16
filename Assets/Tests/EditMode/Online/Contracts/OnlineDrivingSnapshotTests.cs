@@ -100,6 +100,14 @@ namespace ReReVolt.Tests.Online
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
             candidate = Snapshot(); candidate.Racers[0].Rotation.W = invalid;
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
+            candidate = Snapshot(); candidate.Racers[0].EngineRpm = invalid;
+            Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
+        }
+        [Test] public void RejectsEngineTelemetryBeyondVirtualRedline()
+        {
+            var candidate = Snapshot();
+            candidate.Racers[0].EngineRpm = DrivingRacerState.MaximumEngineRpm + 1f;
+            Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
         }
         [Test] public void RejectsBadRotationProgressAndStandings()
         {

@@ -52,9 +52,12 @@ Patio override; no production override has been switched.
 ## Race telemetry dials — source-only checkpoint
 
 Offline and private online per-player HUDs now include viewport-local speed
-and driven rear-wheel RPM dials. Offline values come from the local vehicle;
-online values come from bounded host-published race snapshots. This is wheel
-spin, not motor-shaft RPM. The snapshot wire version and lobby compatibility
+and virtual engine tachometer dials. Offline values come from the local vehicle;
+online values come from bounded host-published race snapshots. The engine
+readout is presentation-only because the car has no simulated gearbox. Local
+setup now applies one handling model to all human and AI cars; online cars
+already use a common model, with online handling selection still to be added.
+The snapshot wire version and lobby compatibility
 fingerprint changed, so peers need matching builds. The source was reviewed,
 but Unity compilation, one-to-four-player layout captures, snapshot tests,
 and live Relay behavior remain pending owner-approved validation.

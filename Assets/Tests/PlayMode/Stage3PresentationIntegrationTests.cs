@@ -220,7 +220,7 @@ namespace Tests.PlayMode
             Assert.That(setup.text, Does.Contain(expectedAiCount));
             Assert.That(setup.text, Does.Contain("VISUAL STYLE  CLEAN 3D  [V / R3]"));
             Assert.That(setup.text, Does.Contain("LOBBY CAR: UP/DOWN OR W/S"));
-            Assert.That(setup.text, Does.Contain("LOBBY MODEL: LEFT/RIGHT OR Q/E"));
+            Assert.That(setup.text, Does.Contain("RACE MODEL: LEFT/RIGHT OR Q/E"));
             Assert.That(setup.text, Does.Contain("DRIVE: WASD/ARROWS"));
             Assert.That(setup.text, Does.Contain("FIRE: SPACE / X"));
             Assert.That(setup.isTextOverflowing, Is.False,

@@ -30,6 +30,7 @@ namespace Vehicle
         private VisualStyleController visualStyle;
         private PresentationResponseLevel cameraMotionLevel = PresentationResponseLevel.Full;
         private PresentationResponseLevel vehicleMotionLevel = PresentationResponseLevel.Full;
+        private HandlingModelId raceHandlingModel = HandlingModelId.A;
 
         public IReadOnlyList<LocalPlayer> Players => playersView ??= players.AsReadOnly();
         public IReadOnlyList<VehicleController> AllVehicles => vehiclesView ??= allVehicles.AsReadOnly();
@@ -37,6 +38,7 @@ namespace Vehicle
         public bool AllowControllerJoining { get => allowControllerJoining; set => allowControllerJoining = value; }
         public PresentationResponseLevel CameraMotionLevel => cameraMotionLevel;
         public PresentationResponseLevel VehicleMotionLevel => vehicleMotionLevel;
+        public HandlingModelId RaceHandlingModel => raceHandlingModel;
         public event Action<LocalPlayer> PlayerJoined;
         public event Action<int> PlayerLeft;
         public event Action<LocalPlayer> ControllerConnectionChanged;
@@ -167,6 +169,7 @@ namespace Vehicle
                 return false;
             }
             vehicle.SetInputEnabled(false);
+            vehicle.TrySelectHandlingModel(raceHandlingModel);
             RacerState racer = raceManager.RegisterRacer($"player-{index + 1}", car, $"Player {index + 1}", true, index);
             if (racer == null)
             {
@@ -248,7 +251,7 @@ namespace Vehicle
             return true;
         }
 
-        /// <summary>Cycles one player's authoritative vehicle model while the lobby is idle.</summary>
+        /// <summary>Cycles the race-wide handling model while the lobby is idle.</summary>
         public bool TryCycleHandlingModel(int playerIndex, int direction)
         {
             if (raceManager == null || raceManager.CurrentState != RaceManager.RaceState.Idle || direction == 0)
@@ -259,9 +262,12 @@ namespace Vehicle
             int first = (int)HandlingModelId.A;
             int count = (int)HandlingModelId.D - first + 1;
             int step = direction < 0 ? -1 : 1;
-            int current = (int)player.Vehicle.SelectedHandlingModel - first;
+            int current = (int)raceHandlingModel - first;
             int wrapped = (current + step + count) % count;
-            if (!player.Vehicle.TrySelectHandlingModel((HandlingModelId)(first + wrapped))) return false;
+            HandlingModelId next = (HandlingModelId)(first + wrapped);
+            for (int i = 0; i < players.Count; i++)
+                if (!players[i].Vehicle.TrySelectHandlingModel(next)) return false;
+            raceHandlingModel = next;
             HandlingModelChanged?.Invoke(player);
             return true;
         }

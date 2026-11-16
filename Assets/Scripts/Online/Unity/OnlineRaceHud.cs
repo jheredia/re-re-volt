@@ -118,7 +118,7 @@ namespace ReReVolt.Online.Unity
                         label.Text.text = next;
                         label.LastText = next;
                     }
-                    label.Telemetry.SetTelemetry(state.SpeedKph, state.RearWheelRpm);
+                    label.Telemetry.SetTelemetry(state.SpeedKph, state.EngineRpm);
                     break;
                 }
             }

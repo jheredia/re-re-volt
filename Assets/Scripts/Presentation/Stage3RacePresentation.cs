@@ -360,7 +360,8 @@ namespace Presentation
 
         private void OnHandlingModelChanged(LocalPlayer player)
         {
-            SavePlayerPreferences(player);
+            if (!applyingPreferences && preferences != null)
+                preferences.SetRaceHandlingModel(vehicles.RaceHandlingModel);
             RefreshLobbyText();
             RefreshHudText();
         }
@@ -707,7 +708,7 @@ namespace Presentation
                              $"{persona.Callsign}   LAP {racer.CurrentLap}/{race.TotalLaps}{status}\n" +
                              $"{FormatTime(race.ElapsedTime)}   WPN [{weapon}]";
                 if (telemetryDials.TryGetValue(player.PlayerIndex, out RaceTelemetryDial dial))
-                    dial.SetTelemetry(player.Vehicle.CurrentSpeed, player.Vehicle.RearWheelRpm);
+                    dial.SetTelemetry(player.Vehicle.CurrentSpeed, player.Vehicle.EngineRpm);
             }
         }
 
@@ -794,7 +795,7 @@ namespace Presentation
             lobbyTitle.text = titlePage ? "AFTER-HOURS RC CLUB" : "SET UP YOUR TEST RUN";
             lobbySubtitle.text = titlePage
                 ? $"{(tracks?.SelectedTrack.DisplayName ?? "WORKBENCH CIRCUIT")}  /  1–4 LOCAL DRIVERS"
-                : $"CHOOSE CAR, HANDLING, AND TRACK  /  {(tracks?.SelectedTrack.LapCount ?? race.TotalLaps)} LAPS";
+                : $"CHOOSE CAR, SHARED HANDLING, AND TRACK  /  {(tracks?.SelectedTrack.LapCount ?? race.TotalLaps)} LAPS";
             StringBuilder builder = new StringBuilder(240);
             if (!string.IsNullOrEmpty(PreferenceRecoveryMessage))
                 builder.Append("NOTICE: ").AppendLine(PreferenceRecoveryMessage).AppendLine();
@@ -859,7 +860,7 @@ namespace Presentation
                 .Append(GetResponseLabel(VehicleMotionSetting)).Append("   VFX ")
                 .Append(GetVfxDensityLabel(VfxDensitySetting)).AppendLine("  [PAUSE MENU]");
             builder.Append("LOBBY CAR: UP/DOWN OR W/S   GAMEPAD DPAD UP/DOWN\n" +
-                           "LOBBY MODEL: LEFT/RIGHT OR Q/E   GAMEPAD DPAD OR LB/RB\n" +
+                           "RACE MODEL: LEFT/RIGHT OR Q/E   PAD DPAD OR LB/RB\n" +
                            "AI TEST CARS: B / L3   STYLE: V / R3   LEAVE LOBBY: ESC / VIEW\n" +
                            "DRIVE: WASD/ARROWS, SHIFT BRAKE   GAMEPAD RT/LT, STICK, A BRAKE\n" +
                            "FIRE: SPACE / X   RECOVER: R / Y   PAUSE: ESC / MENU");
@@ -1139,7 +1140,7 @@ namespace Presentation
             applyingPreferences = true;
             try
             {
-                HandlingModelId desiredHandling = preferences.GetHandlingModel(player.PlayerIndex);
+                HandlingModelId desiredHandling = preferences.RaceHandlingModel;
                 for (int attempt = 0; attempt < 4 && player.Vehicle.SelectedHandlingModel != desiredHandling; attempt++)
                     if (!vehicles.TryCycleHandlingModel(player.PlayerIndex, 1)) break;
 

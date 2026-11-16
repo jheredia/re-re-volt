@@ -117,6 +117,8 @@ namespace Tests.PlayMode
         {
             Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
             Assert.That(humans.TryJoinKeyboard(keyboard, out LocalPlayer human), Is.True);
+            Assert.That(humans.TryCycleHandlingModel(human.PlayerIndex, -1), Is.True);
+            Assert.That(human.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.D));
             Assert.That(ai.TrySetSelectedBotCount(3), Is.True);
             Assert.That(ai.PrepareRaceRoster(), Is.True, ai.LastRosterError);
 
@@ -125,10 +127,15 @@ namespace Tests.PlayMode
             Assert.That(humans.Players, Has.Count.EqualTo(1));
             Assert.That(presentation.HudCount, Is.EqualTo(1));
             Assert.That(human.Camera.rect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+            Assert.That(humans.TryCycleHandlingModel(human.PlayerIndex, -1), Is.True);
+            for (int i = 0; i < ai.Drivers.Count; i++)
+                Assert.That(ai.Drivers[i].Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.C));
+            Assert.That(humans.TryCycleHandlingModel(human.PlayerIndex, 1), Is.True);
             Collider humanCollider = human.Vehicle.GetComponent<Collider>();
             for (int i = 0; i < ai.Drivers.Count; i++)
             {
                 AIDriverController driver = ai.Drivers[i];
+                Assert.That(driver.Vehicle.SelectedHandlingModel, Is.EqualTo(human.Vehicle.SelectedHandlingModel));
                 Assert.That(driver.Racer.RacerId, Is.EqualTo($"bot-{i + 1}"));
                 Assert.That(driver.Racer.IsHuman, Is.False);
                 Assert.That(driver.Racer.PlayerIndex, Is.EqualTo(-1));

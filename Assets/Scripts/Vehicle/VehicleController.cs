@@ -140,6 +140,8 @@ namespace Vehicle
         /// <summary>Measured spin of the two driven WheelColliders; this is wheel RPM, not motor shaft RPM.</summary>
         public float RearWheelRpm => wheelRL != null && wheelRR != null
             ? (Mathf.Abs(wheelRL.rpm) + Mathf.Abs(wheelRR.rpm)) * .5f : 0f;
+        /// <summary>Presentation-only virtual engine revs; no gearbox or motor torque depends on this value.</summary>
+        public float EngineRpm { get; private set; } = ArcadeEngineTachometer.IdleRpm;
         public bool IsDrifting { get; private set; } // True when the car is drifting, determined by brake input and speed
         public bool IsConfigured => wheelFL != null && wheelFR != null && wheelRL != null && wheelRR != null;
         #endregion
@@ -167,6 +169,7 @@ namespace Vehicle
             {
                 wheelRL.motorTorque = wheelRR.motorTorque = 0f;
                 ApplyBrake(maxBrakeTorque); // Apply brakes to stop the car if input is disabled
+                EngineRpm = ArcadeEngineTachometer.Step(EngineRpm, 0f, 0f, false, Time.fixedDeltaTime);
                 return;
             }
 
@@ -177,6 +180,8 @@ namespace Vehicle
             ApplyForwardRoadGrip(wheelRL, rearLeftForwardBaseline, surfaceRearLeft);
             ApplyForwardRoadGrip(wheelRR, rearRightForwardBaseline, surfaceRearRight);
             RecordHandlingSample();
+            EngineRpm = ArcadeEngineTachometer.Step(EngineRpm, CurrentSpeed, ThrottleInput,
+                IsDrifting, Time.fixedDeltaTime);
         }
 
         internal void FixedStepBaselineHandling()
@@ -473,6 +478,7 @@ namespace Vehicle
             transform.SetPositionAndRotation(pose.position, pose.rotation);
             ThrottleInput = SteerInput = BrakeInput = currentSteerAngle = 0f;
             IsDrifting = false;
+            EngineRpm = ArcadeEngineTachometer.IdleRpm;
             directionChangeTimer.Cancel();
             CurrentHandlingSample = default;
             GetHandlingModelRuntime().Reset(this);

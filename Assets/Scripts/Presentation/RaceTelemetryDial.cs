@@ -1,31 +1,32 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Vehicle;
 
 namespace Presentation
 {
-    /// <summary>Viewport-local, presentation-only dials fed by measured vehicle telemetry.</summary>
+    /// <summary>Viewport-local speed and presentation-only virtual engine tachometer.</summary>
     public sealed class RaceTelemetryDial
     {
         public const float MaximumSpeedKph = 320f;
-        public const float MaximumRearWheelRpm = 12000f;
+        public const float MaximumEngineRpm = 9000f;
         private const float SpeedDialFullScaleKph = 120f;
-        private const float RearWheelDialFullScaleRpm = 1500f;
+        private const float EngineDialFullScaleRpm = MaximumEngineRpm;
 
         private readonly RectTransform speedNeedle;
-        private readonly RectTransform wheelNeedle;
+        private readonly RectTransform engineNeedle;
         private readonly TextMeshProUGUI speedValue;
-        private readonly TextMeshProUGUI wheelValue;
+        private readonly TextMeshProUGUI engineValue;
         private int lastSpeed = -1;
-        private int lastWheelRpm = -1;
+        private int lastEngineRpm = -1;
 
-        private RaceTelemetryDial(RectTransform speedNeedle, RectTransform wheelNeedle,
-            TextMeshProUGUI speedValue, TextMeshProUGUI wheelValue)
+        private RaceTelemetryDial(RectTransform speedNeedle, RectTransform engineNeedle,
+            TextMeshProUGUI speedValue, TextMeshProUGUI engineValue)
         {
             this.speedNeedle = speedNeedle;
-            this.wheelNeedle = wheelNeedle;
+            this.engineNeedle = engineNeedle;
             this.speedValue = speedValue;
-            this.wheelValue = wheelValue;
+            this.engineValue = engineValue;
         }
 
         public static RaceTelemetryDial Create(Transform viewport, int localCount)
@@ -47,23 +48,23 @@ namespace Presentation
                 "SPEED", "km/h", "120+", compact, new Color(.98f, .68f, .14f),
                 out RectTransform speedHand, out TextMeshProUGUI speedText);
             CreateGauge(panel.transform, new Vector2(width * .73f, centerY), radius,
-                "REAR WHEEL", "RPM", "1.5k+", compact, new Color(.28f, .83f, .79f),
-                out RectTransform wheelHand, out TextMeshProUGUI wheelText);
-            var dial = new RaceTelemetryDial(speedHand, wheelHand, speedText, wheelText);
-            dial.SetTelemetry(0f, 0f);
+                "ENGINE", "RPM", "9k", compact, new Color(.28f, .83f, .79f),
+                out RectTransform engineHand, out TextMeshProUGUI engineText);
+            var dial = new RaceTelemetryDial(speedHand, engineHand, speedText, engineText);
+            dial.SetTelemetry(0f, ArcadeEngineTachometer.IdleRpm);
             return dial;
         }
 
-        public void SetTelemetry(float speedKph, float rearWheelRpm)
+        public void SetTelemetry(float speedKph, float engineRpm)
         {
             float speed = Bounded(speedKph, MaximumSpeedKph);
-            float rpm = Bounded(rearWheelRpm, MaximumRearWheelRpm);
+            float rpm = Bounded(engineRpm, MaximumEngineRpm);
             speedNeedle.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(135f, -135f, speed / SpeedDialFullScaleKph));
-            wheelNeedle.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(135f, -135f, rpm / RearWheelDialFullScaleRpm));
+            engineNeedle.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(135f, -135f, rpm / EngineDialFullScaleRpm));
             int speedRounded = Mathf.RoundToInt(speed);
             int rpmRounded = Mathf.RoundToInt(rpm);
             if (speedRounded != lastSpeed) { speedValue.text = speedRounded.ToString(); lastSpeed = speedRounded; }
-            if (rpmRounded != lastWheelRpm) { wheelValue.text = rpmRounded.ToString(); lastWheelRpm = rpmRounded; }
+            if (rpmRounded != lastEngineRpm) { engineValue.text = rpmRounded.ToString(); lastEngineRpm = rpmRounded; }
         }
 
         public static float Bounded(float value, float maximum) =>

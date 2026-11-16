@@ -188,7 +188,7 @@ namespace ReReVolt.Online.Unity
                     RacerId = racer.Id, Position = Vector(p), Velocity = Vector(v), AngularVelocity = Vector(a),
                     Rotation = new WorldRotation { X = q.x, Y = q.y, Z = q.z, W = q.w },
                     SpeedKph = BoundedTelemetry(racer.Vehicle.CurrentSpeed, DrivingRacerState.MaximumSpeedKph),
-                    RearWheelRpm = BoundedTelemetry(racer.Vehicle.RearWheelRpm, DrivingRacerState.MaximumRearWheelRpm),
+                    EngineRpm = BoundedTelemetry(racer.Vehicle.EngineRpm, DrivingRacerState.MaximumEngineRpm),
                     CompletedLaps = racer.Progress.CompletedLaps, NextCheckpoint = racer.Progress.NextCheckpointIndex,
                     PositionInRace = racer.Progress.CurrentPosition, FinishPosition = racer.Progress.FinishPosition,
                     FinishTime = racer.Progress.FinishTime, AcknowledgedInput = racer.AcknowledgedInput,

@@ -166,6 +166,24 @@ namespace Presentation
             return handlingModels[playerIndex];
         }
 
+        /// <summary>The first slot is the canonical selection for a shared local race.</summary>
+        public HandlingModelId RaceHandlingModel => handlingModels[0];
+
+        public bool SetRaceHandlingModel(HandlingModelId handlingModel)
+        {
+            if (!HandlingModelCatalog.IsDefined(handlingModel))
+                throw new ArgumentOutOfRangeException(nameof(handlingModel));
+            bool changed = false;
+            for (int i = 0; i < handlingModels.Length; i++)
+            {
+                if (handlingModels[i] == handlingModel) continue;
+                handlingModels[i] = handlingModel;
+                changed = true;
+            }
+            if (changed) dirty = true;
+            return !dirty || Save();
+        }
+
         public VehicleFamilyId GetVehicleFamily(int playerIndex)
         {
             ValidatePlayerIndex(playerIndex);

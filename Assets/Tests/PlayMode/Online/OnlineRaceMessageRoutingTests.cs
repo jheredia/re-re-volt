@@ -40,7 +40,7 @@ namespace ReReVolt.Tests.Online
                 {
                     new DrivingRacerState
                     {
-                        RacerId = lobby.Racers[0].Id, Position = new WorldVector(1, 2, 3), Velocity = new WorldVector(), AngularVelocity = new WorldVector(),
+                        RacerId = lobby.Racers[0].Id, Position = new WorldVector(1, 2, 3), Velocity = new WorldVector(), AngularVelocity = new WorldVector(), EngineRpm = 5400f,
                         Rotation = new WorldRotation { W = 1 }, CompletedLaps = 0, NextCheckpoint = 0, PositionInRace = 1,
                         FinishPosition = 0, FinishTime = -1, AcknowledgedInput = 2, RecoveryRevision = 0
                     }
@@ -66,6 +66,7 @@ namespace ReReVolt.Tests.Online
             var receiver = new OnlineDrivingSnapshotReceiver(lobby, 3, 8);
             Assert.That(receiver.Accept(decoded), Is.EqualTo(SnapshotError.None));
             Assert.That(receiver.Latest.Racers[0].Position.X, Is.EqualTo(1));
+            Assert.That(receiver.Latest.Racers[0].EngineRpm, Is.EqualTo(5400f));
             Assert.That(receiver.Latest.Weapons[0].Id, Is.EqualTo(1));
             Assert.That(receiver.Latest.CombatEvents[0].Kind, Is.EqualTo(DrivingCombatEventKind.WorldImpact));
         }

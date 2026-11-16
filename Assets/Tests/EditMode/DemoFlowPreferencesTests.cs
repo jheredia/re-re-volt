@@ -72,6 +72,22 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void RaceHandlingSelectionAppliesToEverySavedSlotWithoutChangingFamilies()
+        {
+            MemoryStore store = new();
+            DemoFlowPreferences writer = new(store);
+            Assert.That(writer.SetPlayerSelection(3, HandlingModelId.B, VehicleFamilyId.RcTruck), Is.True);
+            Assert.That(writer.SetRaceHandlingModel(HandlingModelId.D), Is.True);
+
+            DemoFlowPreferences reader = new(store);
+            reader.Load();
+            Assert.That(reader.RaceHandlingModel, Is.EqualTo(HandlingModelId.D));
+            for (int i = 0; i < 4; i++)
+                Assert.That(reader.GetHandlingModel(i), Is.EqualTo(HandlingModelId.D));
+            Assert.That(reader.GetVehicleFamily(3), Is.EqualTo(VehicleFamilyId.RcTruck));
+        }
+
+        [Test]
         public void AvailableTrackIdentityRoundTripsAndUnknownIdentityFallsBackSafely()
         {
             MemoryStore store = new();
