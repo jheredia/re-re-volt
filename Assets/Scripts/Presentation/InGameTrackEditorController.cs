@@ -29,6 +29,8 @@ namespace Presentation
         private string selectedPieceId = "straight-short";
         private int selectedPropIndex;
         private bool placingProp;
+        private bool movingProp;
+        private int inspectedPropIndex = -1;
         private Vector2 paletteScroll;
         private Vector2 libraryScroll;
         private Vector2 mapPan;
@@ -195,16 +197,39 @@ namespace Presentation
             y += 42f;
             if (GUI.Button(new Rect(x, y, width, 34f),
                     (placingProp ? "PROP PLACEMENT ON" : "PROP PLACEMENT OFF") + " — CLICK ROAD"))
+            {
                 placingProp = !placingProp;
+                movingProp = false;
+            }
             y += 39f;
             if (GUI.Button(new Rect(x, y, width * .66f, 32f),
                     "PROP: " + InGameTrackPropKit.All[selectedPropIndex].Id.ToUpperInvariant()))
                 selectedPropIndex = (selectedPropIndex + 1) % InGameTrackPropKit.All.Count;
-            if (GUI.Button(new Rect(x + width * .68f, y, width * .32f, 32f), "REMOVE"))
+            if (GUI.Button(new Rect(x + width * .68f, y, width * .32f, 32f), "ADD MODE"))
+            { placingProp = true; movingProp = false; }
+            y += 38f;
+            string propLabel = inspectedPropIndex >= 0 && inspectedPropIndex < draft.Props.Count
+                ? $"PROP {inspectedPropIndex + 1}: {draft.Props[inspectedPropIndex].Spec.Id}"
+                : "CLICK A PROP TO SELECT IT";
+            GUI.Label(new Rect(x, y, width, 22f), propLabel);
+            y += 25f;
+            bool canEditProp = inspectedPropIndex >= 0 && inspectedPropIndex < draft.Props.Count;
+            bool priorEnabled = GUI.enabled;
+            GUI.enabled = canEditProp;
+            if (GUI.Button(new Rect(x, y, width * .48f, 32f),
+                    movingProp ? "CLICK ROAD TO MOVE" : "MOVE SELECTED"))
+            { movingProp = true; placingProp = false; }
+            if (GUI.Button(new Rect(x + width * .52f, y, width * .48f, 32f), "REMOVE SELECTED"))
             {
-                if (draft.TryRemoveLastProp())
-                { dirty = true; message = "Last prop removed."; }
+                if (draft.TryRemoveProp(inspectedPropIndex))
+                {
+                    inspectedPropIndex = -1;
+                    movingProp = false;
+                    dirty = true;
+                    message = "Selected prop removed.";
+                }
             }
+            GUI.enabled = priorEnabled;
             y += 40f;
 
             GUI.Label(new Rect(x, y, width, 25f), "SELECT A PIECE, PREVIEW, THEN PLACE");
@@ -334,14 +359,18 @@ namespace Presentation
             else if (!draft.Layout.IsClosed)
                 GUI.Label(new Rect(area.x + 18f, area.y + 40f, area.width - 35f, 28f),
                     "PREVIEW UNAVAILABLE: " + previewError);
-            foreach (InGameTrackProp prop in draft.Props)
+            for (int propIndex = 0; propIndex < draft.Props.Count; propIndex++)
             {
+                InGameTrackProp prop = draft.Props[propIndex];
                 Vector3 world = InGameTrackRouteValidator.PropPosition(route[prop.RoutePiece], prop,
                     draft.RoadWidth);
                 Vector2 point = new(centerX + world.x / InGameTrackRuntimeBuilder.CellSize * scale,
                     centerY - world.z / InGameTrackRuntimeBuilder.CellSize * scale);
-                GUI.color = prop.Spec.Collides ? new Color(1f, .36f, .25f) : Color.white;
-                GUI.DrawTexture(new Rect(point.x - 5f, point.y - 5f, 10f, 10f),
+                bool selected = propIndex == inspectedPropIndex;
+                float radius = selected ? 9f : 5f;
+                GUI.color = selected ? Color.cyan :
+                    prop.Spec.Collides ? new Color(1f, .36f, .25f) : Color.white;
+                GUI.DrawTexture(new Rect(point.x - radius, point.y - radius, radius * 2f, radius * 2f),
                     Texture2D.whiteTexture);
                 GUI.color = Color.white;
             }
@@ -352,7 +381,7 @@ namespace Presentation
                 Texture2D.whiteTexture);
             GUI.color = Color.white;
             GUI.Label(new Rect(area.x + 18f, area.y + 12f, area.width - 35f, 28f),
-                "CYAN NEXT  •  RED OVERLAP  •  WHEEL ZOOM  •  RIGHT-DRAG PAN  •  CLICK ROAD TO INSPECT");
+                "CYAN NEXT  •  RED OVERLAP  •  WHEEL ZOOM  •  RIGHT-DRAG PAN  •  CLICK PIECE OR PROP TO INSPECT");
             if (GUI.Button(new Rect(area.xMax - 130f, area.y + 38f, 110f, 28f), "RESET VIEW"))
             { mapPan = Vector2.zero; mapZoom = 1f; }
             IReadOnlyList<string> issues = draft.Layout.ValidateTopology();
@@ -376,10 +405,38 @@ namespace Presentation
             if (input.type == EventType.MouseDown && input.button == 0 &&
                 area.Contains(input.mousePosition) && input.mousePosition.y < area.yMax - 60f)
             {
-                if (placingProp) PlacePropOnMap(input.mousePosition, centerX, centerY, scale);
-                else InspectPiece(input.mousePosition, route, centerX, centerY, scale);
+                if (placingProp || movingProp)
+                    PlacePropOnMap(input.mousePosition, centerX, centerY, scale);
+                else if (!InspectProp(input.mousePosition, route, centerX, centerY, scale))
+                    InspectPiece(input.mousePosition, route, centerX, centerY, scale);
                 input.Use();
             }
+        }
+
+        private bool InspectProp(Vector2 mouse, IReadOnlyList<TrackPiecePlacement> route,
+            float centerX, float centerY, float scale)
+        {
+            float nearest = 15f * 15f;
+            int selected = -1;
+            for (int i = 0; i < draft.Props.Count; i++)
+            {
+                InGameTrackProp prop = draft.Props[i];
+                Vector3 world = InGameTrackRouteValidator.PropPosition(route[prop.RoutePiece], prop,
+                    draft.RoadWidth);
+                Vector2 point = new(centerX + world.x / InGameTrackRuntimeBuilder.CellSize * scale,
+                    centerY - world.z / InGameTrackRuntimeBuilder.CellSize * scale);
+                float distance = (point - mouse).sqrMagnitude;
+                if (distance >= nearest) continue;
+                nearest = distance;
+                selected = i;
+            }
+            if (selected < 0) return false;
+            inspectedPropIndex = selected;
+            inspectedPieceIndex = -1;
+            InGameTrackProp chosen = draft.Props[selected];
+            message = $"PROP {selected + 1}: {chosen.Spec.Id} ON PIECE {chosen.RoutePiece + 1}. " +
+                      "Move it or remove it with the side controls.";
+            return true;
         }
 
         private void RefreshRoadOverlaps()
@@ -417,6 +474,7 @@ namespace Presentation
                     selected = i;
                 }
             if (selected < 0) return;
+            inspectedPropIndex = -1;
             inspectedPieceIndex = selected;
             TrackPiecePlacement piece = route[selected];
             message = $"PIECE {selected + 1}: {PieceLabel(piece.Spec.Id)}  •  LEVEL {piece.Entry.Level} → {piece.Exit.Level}" +
@@ -483,11 +541,20 @@ namespace Presentation
             Vector3 tangent = InGameTrackRuntimeBuilder.Tangent(route[bestPiece], bestU).normalized;
             Vector2 right = new(tangent.z, tangent.x);
             float v = Mathf.Clamp(Vector2.Dot(mouse - bestPoint, right) / halfWidthPixels, -1f, 1f);
-            if (!draft.TryAddProp(InGameTrackPropKit.All[selectedPropIndex].Id,
-                    bestPiece, bestU, v, 0f, out string error))
+            bool moved = movingProp;
+            string error;
+            bool success = moved
+                ? draft.TryMoveProp(inspectedPropIndex, bestPiece, bestU, v,
+                    draft.Props[inspectedPropIndex].Yaw, out error)
+                : draft.TryAddProp(InGameTrackPropKit.All[selectedPropIndex].Id,
+                    bestPiece, bestU, v, 0f, out error);
+            if (!success)
             { message = error; return; }
             dirty = true;
-            message = "Prop placed. Test Drive will check route clearance.";
+            if (moved) movingProp = false;
+            else inspectedPropIndex = draft.Props.Count - 1;
+            message = moved ? "Prop moved. Test Drive will check route clearance." :
+                "Prop placed. Test Drive will check route clearance.";
         }
 
         private static void DrawLine(Vector2 a, Vector2 b, float thickness, Color color)
@@ -589,6 +656,8 @@ namespace Presentation
             draft = InGameTrackDraft.Create();
             nameBuffer = draft.Name;
             redo.Clear();
+            inspectedPropIndex = -1;
+            movingProp = false;
             dirty = false;
             confirmClose = false;
             mapZoom = 1f;
@@ -605,6 +674,8 @@ namespace Presentation
             draft = loaded;
             nameBuffer = draft.Name;
             redo.Clear();
+            inspectedPropIndex = -1;
+            movingProp = false;
             dirty = false;
             confirmClose = false;
             mapPan = Vector2.zero;

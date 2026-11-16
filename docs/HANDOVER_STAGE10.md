@@ -87,6 +87,15 @@ remain pending the owner's validation signal. This is for the current single
 loop; reconnecting branches and manual checkpoint milestones remain future
 editor work.
 
+## In-game editor prop revision — source-only checkpoint
+
+The map now supports selecting an existing prop, moving it to another road
+anchor, and removing that specific prop. Failed moves leave the original
+placement intact; a successful edit changes the saved layout revision. Draft
+storage format and Test Drive validation are unchanged. Focused source tests
+were added, while Unity compile and player interaction remain pending the
+owner's validation signal.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio

@@ -38,9 +38,7 @@ namespace Presentation
             { error = "Choose an allowlisted prop."; return false; }
             if (props.Count >= 64 || spec.Collides && CountCollidableProps() >= 24)
             { error = "Prop limit reached."; return false; }
-            if (routePiece < 0 || routePiece >= Layout.Route.Count || !IsFinite(u) ||
-                !IsFinite(v) || !IsFinite(yaw) || u < 0f || u > 1f || v < -1f || v > 1f ||
-                yaw < -360f || yaw > 360f)
+            if (!ValidPropAnchor(routePiece, u, v, yaw))
             { error = "Place the prop on a supported road surface."; return false; }
             props.Add(new InGameTrackProp(spec, routePiece, u, v, yaw));
             error = null;
@@ -53,6 +51,30 @@ namespace Presentation
             props.RemoveAt(props.Count - 1);
             return true;
         }
+
+        public bool TryMoveProp(int index, int routePiece, float u, float v, float yaw,
+            out string error)
+        {
+            if (index < 0 || index >= props.Count)
+            { error = "Select a placed prop first."; return false; }
+            if (!ValidPropAnchor(routePiece, u, v, yaw))
+            { error = "Place the prop on a supported road surface."; return false; }
+            props[index] = new InGameTrackProp(props[index].Spec, routePiece, u, v, yaw);
+            error = null;
+            return true;
+        }
+
+        public bool TryRemoveProp(int index)
+        {
+            if (index < 0 || index >= props.Count) return false;
+            props.RemoveAt(index);
+            return true;
+        }
+
+        private bool ValidPropAnchor(int routePiece, float u, float v, float yaw) =>
+            routePiece >= 0 && routePiece < Layout.Route.Count && IsFinite(u) &&
+            IsFinite(v) && IsFinite(yaw) && u >= 0f && u <= 1f && v >= -1f &&
+            v <= 1f && yaw >= -360f && yaw <= 360f;
 
         private int CountCollidableProps()
         {

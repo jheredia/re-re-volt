@@ -90,6 +90,50 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void SelectedPropCanMoveOrBeRemovedWithoutChangingOtherProps()
+        {
+            InGameTrackDraft draft = InGameTrackDraft.Create();
+            Assert.That(draft.Layout.TryAppend("straight-short", TrackRoadSurface.Standard,
+                out string roadError), Is.True, roadError);
+            Assert.That(draft.TryAddProp("cardboard-crate", 1, .3f, -.4f, 30f,
+                out string error), Is.True, error);
+            Assert.That(draft.TryAddProp("club-flag", 1, .7f, .6f, 0f,
+                out error), Is.True, error);
+            string before = InGameTrackDraftStore.ContentRevision(draft);
+            Assert.That(draft.TryMoveProp(0, 1, .6f, -.2f, 30f, out error), Is.True, error);
+            Assert.That(InGameTrackDraftStore.ContentRevision(draft), Is.Not.EqualTo(before));
+            Assert.That(draft.Props[0].U, Is.EqualTo(.6f));
+            Assert.That(draft.Props[0].V, Is.EqualTo(-.2f));
+            Assert.That(draft.Props[0].Yaw, Is.EqualTo(30f));
+            Assert.That(draft.Props[1].Spec.Id, Is.EqualTo("club-flag"));
+            Assert.That(draft.Props[1].U, Is.EqualTo(.7f));
+
+            string folder = Path.Combine(Path.GetTempPath(),
+                "rc-track-prop-edit-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new InGameTrackDraftStore(storageDirectory: folder);
+                Assert.That(store.TrySave(draft, out error), Is.True, error);
+                Assert.That(store.TryLoad(draft.LocalId, out InGameTrackDraft loaded,
+                    out error), Is.True, error);
+                Assert.That(loaded.Props[0].U, Is.EqualTo(.6f));
+                Assert.That(loaded.Props[0].V, Is.EqualTo(-.2f));
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+
+            Assert.That(draft.TryMoveProp(0, 99, .5f, 0f, 0f, out error), Is.False);
+            Assert.That(draft.TryMoveProp(0, 1, float.NaN, 0f, 0f, out error), Is.False);
+            Assert.That(draft.Props[0].U, Is.EqualTo(.6f), "Invalid moves must be atomic.");
+            Assert.That(draft.TryRemoveProp(9), Is.False);
+            Assert.That(draft.TryRemoveProp(0), Is.True);
+            Assert.That(draft.Props.Count, Is.EqualTo(1));
+            Assert.That(draft.Props[0].Spec.Id, Is.EqualTo("club-flag"));
+        }
+
+        [Test]
         public void ExistingKitOneDraftLoadsWithoutChangingItsPieces()
         {
             string folder = Path.Combine(Path.GetTempPath(), "rc-track-kit-migration-" + Guid.NewGuid().ToString("N"));
