@@ -167,6 +167,12 @@ namespace Presentation
         public TrackSocket Entry { get; }
         public TrackSocket Exit { get; }
         public TrackRoadSurface Surface { get; }
+        public bool TouchesLevel(int level) =>
+            level >= Math.Min(Entry.Level, Exit.Level) &&
+            level <= Math.Max(Entry.Level, Exit.Level);
+        public bool SampleOnLevel(float u, int level) =>
+            (int)Math.Floor(Entry.Level + (Exit.Level - Entry.Level) *
+                Math.Max(0f, Math.Min(1f, u)) + .5f) == level;
     }
 
     /// <summary>
@@ -190,6 +196,7 @@ namespace Presentation
         }
 
         public IReadOnlyList<TrackPiecePlacement> Route => routeView;
+        public int MaximumLevel => limits.MaximumLevel;
         public TrackSocket OpenEnd => route[route.Count - 1].Exit;
         public bool IsClosed => route.Count > 1 && OpenEnd == route[0].Entry;
 

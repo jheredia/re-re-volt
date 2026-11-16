@@ -37,6 +37,7 @@ namespace Presentation
         private Vector2 libraryScroll;
         private Vector2 mapPan;
         private float mapZoom = 1f;
+        private int mapLevel = -1;
         private bool open;
         private bool dirty;
         private bool confirmClose;
@@ -343,28 +344,36 @@ namespace Presentation
             float scale = Mathf.Min((area.width - 60f) / spanX, (area.height - 60f) / spanZ) * mapZoom;
             float centerX = area.center.x - (minX + maxX) * .5f * scale + mapPan.x;
             float centerY = area.center.y + (minZ + maxZ) * .5f * scale + mapPan.y;
-            for (int i = 0; i < route.Count; i++)
+            // Draw other decks first so a dim upper road cannot cover the selected deck.
+            for (int pass = 0; pass < (mapLevel < 0 ? 1 : 2); pass++)
             {
-                TrackPiecePlacement piece = route[i];
-                bool conflicting = IsOverlappingPiece(i) || problemPieces[i];
-                Color color = piece.Surface switch
+                for (int i = 0; i < route.Count; i++)
                 {
-                    TrackRoadSurface.Slick => new Color(.55f, .78f, 1f),
-                    TrackRoadSurface.HighGrip => new Color(.85f, .95f, .5f),
-                    _ => new Color(.98f, .74f, .23f)
-                };
-                if (piece.Exit.Level > 0 || piece.Entry.Level > 0)
-                    color = Color.Lerp(color, Color.magenta, .3f);
-                if (conflicting) color = new Color(1f, .18f, .14f);
-                DrawPiecePath(piece, centerX, centerY, scale,
-                    Mathf.Clamp(scale * draft.RoadWidth / 7f * (conflicting ? 1.9f : 1.4f),
-                        8f, 48f), color);
+                    TrackPiecePlacement piece = route[i];
+                    bool onLevel = mapLevel < 0 || piece.TouchesLevel(mapLevel);
+                    if (mapLevel >= 0 && onLevel != (pass == 1)) continue;
+                    bool conflicting = IsOverlappingPiece(i) || problemPieces[i];
+                    Color color = piece.Surface switch
+                    {
+                        TrackRoadSurface.Slick => new Color(.55f, .78f, 1f),
+                        TrackRoadSurface.HighGrip => new Color(.85f, .95f, .5f),
+                        _ => new Color(.98f, .74f, .23f)
+                    };
+                    if (piece.Exit.Level > 0 || piece.Entry.Level > 0)
+                        color = Color.Lerp(color, Color.magenta, .3f);
+                    if (conflicting) color = new Color(1f, .18f, .14f);
+                    if (!onLevel) color.a = .14f;
+                    DrawPiecePath(piece, centerX, centerY, scale,
+                        Mathf.Clamp(scale * draft.RoadWidth / 7f * (conflicting ? 1.9f : 1.4f),
+                            8f, 48f), color);
+                }
             }
             if (showAiLine && bakedGuide != null && roadOverlaps.Count == 0 &&
                 supportOverlaps.Count == 0 && firstPropIssue == null)
-                DrawBakedGuide(bakedGuide, centerX, centerY, scale);
+                DrawBakedGuide(bakedGuide, route, centerX, centerY, scale);
             for (int i = 0; i < route.Count; i++)
             {
+                if (mapLevel >= 0 && !route[i].TouchesLevel(mapLevel)) continue;
                 Vector3 midpoint = InGameTrackRuntimeBuilder.Sample(route[i], .5f);
                 Vector2 badge = new(centerX + midpoint.x / InGameTrackRuntimeBuilder.CellSize * scale,
                     centerY - midpoint.z / InGameTrackRuntimeBuilder.CellSize * scale);
@@ -387,11 +396,13 @@ namespace Presentation
             }
             TrackSocket start = route[0].Entry;
             Vector2 startPoint = new(centerX + start.X * scale, centerY - start.Z * scale);
-            GUI.color = Color.green;
+            GUI.color = mapLevel < 0 || mapLevel == start.Level
+                ? Color.green : new Color(0f, 1f, 0f, .22f);
             GUI.DrawTexture(new Rect(startPoint.x - 8f, startPoint.y - 8f, 16f, 16f),
                 Texture2D.whiteTexture);
             GUI.color = Color.white;
-            GUI.Label(new Rect(startPoint.x + 10f, startPoint.y - 18f, 80f, 25f), "START");
+            if (mapLevel < 0 || mapLevel == start.Level)
+                GUI.Label(new Rect(startPoint.x + 10f, startPoint.y - 18f, 80f, 25f), "START");
             if (hasPreview)
             {
                 DrawPiecePath(preview, centerX, centerY, scale,
@@ -417,6 +428,8 @@ namespace Presentation
             for (int propIndex = 0; propIndex < draft.Props.Count; propIndex++)
             {
                 InGameTrackProp prop = draft.Props[propIndex];
+                if (mapLevel >= 0 && !route[prop.RoutePiece].SampleOnLevel(prop.U, mapLevel))
+                    continue;
                 Vector3 world = InGameTrackRouteValidator.PropPosition(route[prop.RoutePiece], prop,
                     draft.RoadWidth);
                 Vector2 point = new(centerX + world.x / InGameTrackRuntimeBuilder.CellSize * scale,
@@ -437,12 +450,22 @@ namespace Presentation
             }
             TrackSocket end = draft.Layout.OpenEnd;
             Vector2 openPoint = new(centerX + end.X * scale, centerY - end.Z * scale);
-            GUI.color = draft.Layout.IsClosed ? Color.green : Color.cyan;
+            Color endColor = draft.Layout.IsClosed ? Color.green : Color.cyan;
+            if (mapLevel >= 0 && mapLevel != end.Level) endColor.a = .22f;
+            GUI.color = endColor;
             GUI.DrawTexture(new Rect(openPoint.x - 8f, openPoint.y - 8f, 16f, 16f),
                 Texture2D.whiteTexture);
             GUI.color = Color.white;
             GUI.Label(new Rect(area.x + 18f, area.y + 12f, area.width - 35f, 28f),
                 "CYAN NEXT  •  RED INVALID  •  GREEN AI LINE  •  WHEEL ZOOM  •  RIGHT-DRAG PAN  •  CLICK TO INSPECT");
+            if (GUI.Button(new Rect(area.xMax - 417f, area.y + 38f, 142f, 28f),
+                    mapLevel < 0 ? "VIEW LEVEL: ALL" : $"VIEW LEVEL: {mapLevel}"))
+            {
+                mapLevel = mapLevel >= draft.Layout.MaximumLevel ? -1 : mapLevel + 1;
+                inspectedPieceIndex = -1;
+                inspectedPropIndex = -1;
+                movingProp = false;
+            }
             if (GUI.Button(new Rect(area.xMax - 267f, area.y + 38f, 126f, 28f),
                     showAiLine ? "AI LINE: ON" : "AI LINE: OFF"))
                 showAiLine = !showAiLine;
@@ -526,16 +549,18 @@ namespace Presentation
             }
         }
 
-        private static void DrawBakedGuide(Vector3[][] guide, float centerX, float centerY,
-            float scale)
+        private void DrawBakedGuide(Vector3[][] guide, IReadOnlyList<TrackPiecePlacement> route,
+            float centerX, float centerY, float scale)
         {
             Vector2 first = default;
             Vector2 previous = default;
             bool hasPrevious = false;
             var color = new Color(.2f, 1f, .48f, .9f);
-            foreach (Vector3[] segment in guide)
+            for (int i = 0; i < guide.Length; i++)
             {
-                foreach (Vector3 point in segment)
+                if (mapLevel >= 0 && !route[i].TouchesLevel(mapLevel))
+                { hasPrevious = false; continue; }
+                foreach (Vector3 point in guide[i])
                 {
                     Vector2 next = new(centerX + point.x / InGameTrackRuntimeBuilder.CellSize * scale,
                         centerY - point.z / InGameTrackRuntimeBuilder.CellSize * scale);
@@ -545,7 +570,7 @@ namespace Presentation
                     hasPrevious = true;
                 }
             }
-            if (hasPrevious) DrawLine(previous, first, 2.5f, color);
+            if (mapLevel < 0 && hasPrevious) DrawLine(previous, first, 2.5f, color);
         }
 
         private bool InspectProp(Vector2 mouse, IReadOnlyList<TrackPiecePlacement> route,
@@ -556,6 +581,8 @@ namespace Presentation
             for (int i = 0; i < draft.Props.Count; i++)
             {
                 InGameTrackProp prop = draft.Props[i];
+                if (mapLevel >= 0 && !route[prop.RoutePiece].SampleOnLevel(prop.U, mapLevel))
+                    continue;
                 Vector3 world = InGameTrackRouteValidator.PropPosition(route[prop.RoutePiece], prop,
                     draft.RoadWidth);
                 Vector2 point = new(centerX + world.x / InGameTrackRuntimeBuilder.CellSize * scale,
@@ -601,8 +628,12 @@ namespace Presentation
             float nearest = 25f * 25f;
             int selected = -1;
             for (int i = 0; i < route.Count; i++)
+            {
+                if (mapLevel >= 0 && !route[i].TouchesLevel(mapLevel)) continue;
                 for (int sample = 0; sample <= 16; sample++)
                 {
+                    if (mapLevel >= 0 && !route[i].SampleOnLevel(sample / 16f, mapLevel))
+                        continue;
                     Vector3 world = InGameTrackRuntimeBuilder.Sample(route[i], sample / 16f);
                     Vector2 point = new(centerX + world.x / InGameTrackRuntimeBuilder.CellSize * scale,
                         centerY - world.z / InGameTrackRuntimeBuilder.CellSize * scale);
@@ -611,6 +642,7 @@ namespace Presentation
                     nearest = distance;
                     selected = i;
                 }
+            }
             if (selected < 0) return;
             inspectedPropIndex = -1;
             inspectedPieceIndex = selected;
@@ -661,9 +693,12 @@ namespace Presentation
             Vector2 bestPoint = default;
             for (int pieceIndex = 0; pieceIndex < route.Count; pieceIndex++)
             {
+                if (mapLevel >= 0 && !route[pieceIndex].TouchesLevel(mapLevel)) continue;
                 for (int sample = 0; sample <= 20; sample++)
                 {
                     float u = sample / 20f;
+                    if (mapLevel >= 0 && !route[pieceIndex].SampleOnLevel(u, mapLevel))
+                        continue;
                     Vector3 world = InGameTrackRuntimeBuilder.Sample(route[pieceIndex], u);
                     Vector2 point = new(centerX + world.x / InGameTrackRuntimeBuilder.CellSize * scale,
                         centerY - world.z / InGameTrackRuntimeBuilder.CellSize * scale);
@@ -678,7 +713,7 @@ namespace Presentation
             float halfWidthPixels = draft.RoadWidth * .5f /
                                     InGameTrackRuntimeBuilder.CellSize * scale;
             if (bestPiece < 0 || bestDistance > halfWidthPixels * halfWidthPixels)
-            { message = "Click a road surface to place this prop."; return; }
+            { message = "Click a road surface on the selected level, or switch to ALL."; return; }
             Vector3 tangent = InGameTrackRuntimeBuilder.Tangent(route[bestPiece], bestU).normalized;
             Vector2 right = new(tangent.z, tangent.x);
             float v = Mathf.Clamp(Vector2.Dot(mouse - bestPoint, right) / halfWidthPixels, -1f, 1f);

@@ -17,6 +17,29 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void LevelFilterDistinguishesFlatRoadAndBothEndsOfARamp()
+        {
+            var layout = new InGameTrackLayout(new InGameTrackLimits(maximumLevel: 5));
+            Assert.That(layout.MaximumLevel, Is.EqualTo(5));
+            Assert.That(layout.TryAppend("ramp-up", TrackRoadSurface.Standard,
+                out string error), Is.True, error);
+            Assert.That(layout.TryAppend("straight-short", TrackRoadSurface.Standard,
+                out error), Is.True, error);
+
+            TrackPiecePlacement ground = layout.Route[0];
+            TrackPiecePlacement ramp = layout.Route[1];
+            TrackPiecePlacement raised = layout.Route[2];
+            Assert.That(ground.TouchesLevel(0), Is.True);
+            Assert.That(ground.TouchesLevel(1), Is.False);
+            Assert.That(ramp.TouchesLevel(0) && ramp.TouchesLevel(1), Is.True);
+            Assert.That(ramp.SampleOnLevel(.2f, 0), Is.True);
+            Assert.That(ramp.SampleOnLevel(.8f, 0), Is.False);
+            Assert.That(ramp.SampleOnLevel(.8f, 1), Is.True);
+            Assert.That(raised.SampleOnLevel(.5f, 1), Is.True);
+            Assert.That(raised.SampleOnLevel(.5f, 0), Is.False);
+        }
+
+        [Test]
         public void PreviewAndAutoCloseResolveStartWithoutChangingDraftUntilPlaced()
         {
             InGameTrackDraft draft = InGameTrackDraft.Create(roadWidth: InGameTrackDraft.LegacyRoadWidth);

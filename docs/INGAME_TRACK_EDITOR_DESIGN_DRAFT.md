@@ -141,6 +141,13 @@ without moving the route or changing the visual theme. The start grid keeps
 its Standard surface for saved-draft compatibility. Unity player checks are
 still pending.
 
+The top-down map now has a source-only ALL/level filter for stacked roads.
+Other decks fade, while numbers, props, and AI guide segments are restricted to
+the viewed deck. Ramp clicks and prop placement use the sampled road height;
+switching levels clears the active selection. This changes editor targeting
+only, not the route or its saved format. In-player readability still needs a
+check.
+
 1. **Kit and compiler:** author the geometry/config and deterministic layout-to-`ITrackRuntime` compiler; start/grid, checkpoint/recovery, four pickups, style registration, and disposal work on flat and elevated loops. Minimal compile/smoke during implementation.
 2. **Editor controls and persistence:** in-game mouse/keyboard workspace, snap ghost, rotation/levels, palette, camera, undo/redo, draft save/load/rename/duplicate/delete, error messages, and unsaved-change handling.
 3. **Props, validation, and AI:** free surface placement, obstruction/path checks, route guidance adapter, ramp/bridge support clearance, local zero-to-three AI Test Drive. Retain real race authority.

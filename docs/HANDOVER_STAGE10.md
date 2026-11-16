@@ -133,6 +133,17 @@ source test covers invalid indices, unchanged sockets, save/load, and revision
 change; Unity compile and actual driving/grip checks remain pending the owner's
 validation signal.
 
+## In-game editor raised-road map filter — source-only checkpoint
+
+The map can cycle through ALL and each configured road level. Other decks fade
+behind the selected deck; road numbers, props, and the green AI guide show only
+on that level. Clicking a ramp or placing a prop uses the sample's height, so
+the lower and upper halves select with their respective decks. Changing levels
+clears the current piece/prop selection and cancels a pending prop move without
+changing the draft. A focused source test covers flat roads and both ends of a
+ramp with a raised maximum-level setting. Unity compile and in-player editing
+readability remain pending the owner's validation signal.
+
 ## Stage 9C generated-to-scene bake — implementation checkpoint
 
 Editor commands now prepare durable editable RC Club Workshop, Sunset Patio
