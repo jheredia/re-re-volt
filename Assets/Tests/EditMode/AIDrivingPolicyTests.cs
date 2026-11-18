@@ -85,6 +85,44 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void SharpBakedTurnBrakesOnlyAtSpeedWhileFixedTrackPolicyStaysUnchanged()
+        {
+            Vector3 straightAhead = Vector3.forward * 8f;
+            AIDrivingDecision fixedTrack = AIDrivingPolicy.Evaluate(straightAhead, 35f);
+            AIDrivingDecision bakedSharp = AIDrivingPolicy.Evaluate(straightAhead, 35f,
+                bakedTurnDegrees: 90f);
+            AIDrivingDecision bakedSlow = AIDrivingPolicy.Evaluate(straightAhead, 20f,
+                bakedTurnDegrees: 90f);
+
+            Assert.That(fixedTrack.Throttle, Is.EqualTo(.92f));
+            Assert.That(fixedTrack.Brake, Is.Zero);
+            Assert.That(bakedSharp.Throttle, Is.EqualTo(.52f));
+            Assert.That(bakedSharp.Brake, Is.EqualTo(.65f));
+            Assert.That(bakedSlow.Throttle, Is.EqualTo(.92f));
+            Assert.That(bakedSlow.Brake, Is.Zero);
+        }
+
+        [Test]
+        public void BakedTurnAnticipationUsesOnlyCornersInsideExistingPreview()
+        {
+            GameObject checkpoint = new("BakedTurnTestCheckpoint");
+            try
+            {
+                AIBakedRacingLine line = checkpoint.AddComponent<AIBakedRacingLine>();
+                line.Configure(new[] { Vector3.zero, Vector3.forward * 10f,
+                    Vector3.forward * 10f + Vector3.right * 5f });
+                Assert.That(line.UpcomingTurnDegrees(Vector3.zero, 40f), Is.Zero);
+                Assert.That(line.UpcomingTurnDegrees(Vector3.forward * 4f, 40f),
+                    Is.EqualTo(90f).Within(.001f));
+                Assert.That(line.UpcomingTurnDegrees(Vector3.forward * 4f, 5f), Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(checkpoint);
+            }
+        }
+
+        [Test]
         public void BakedLineLookAheadRemainsWithinItsCheckpointSegment()
         {
             GameObject checkpoint = new("BakedLineTestCheckpoint");

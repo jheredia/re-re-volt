@@ -35,6 +35,21 @@ loading/cleanup, split-screen/style readability, matched macOS/WebGL Relay
 builds, and the integrated suite. Do not claim a playable beta from this
 source checkpoint.
 
+## 2026-11-18 baked-route AI turn anticipation — source checkpoint
+
+Generated-track AI now measures the sharpest horizontal bend within its
+existing 3.5–8 m baked-line preview. At 28 km/h or less its command is
+unchanged; above that speed, a bend of at least 65 degrees caps throttle and
+requests braking before the steering target itself turns sharply. Fixed tracks
+without a baked line keep the accepted checkpoint policy. This is guidance
+only: ordered checkpoint triggers, lap progress, recovery, and the race-wide
+handling model remain authoritative. Two focused EditMode assertions were
+authored for the preview bound and conditional response, but **no Unity check
+was run**. The single previously accepted generated-track AI case completed
+in 84.166 s under a 90 s limit, so even this bounded extra braking must pass
+the unchanged case and representative obstacle/elevated routes before any AI
+reliability claim.
+
 ## 2026-11-16 validation group 2 — saved local track and AI driving
 
 The owner approved the focused local-driving group after group 1. An isolated

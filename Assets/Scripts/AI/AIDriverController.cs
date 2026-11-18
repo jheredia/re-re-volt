@@ -26,7 +26,7 @@ namespace AI
         private const float LaneOffset = .65f;
 
         public static AIDrivingDecision Evaluate(Vector3 localTarget, float speedKilometresPerHour,
-            bool prepareForUpcomingTurn = false)
+            bool prepareForUpcomingTurn = false, float bakedTurnDegrees = 0f)
         {
             float targetAngle = Mathf.Atan2(localTarget.x, localTarget.z) * Mathf.Rad2Deg;
             float absoluteAngle = Mathf.Abs(targetAngle);
@@ -37,6 +37,13 @@ namespace AI
             {
                 throttle = Mathf.Min(throttle, .52f);
                 if (speedKilometresPerHour > 20f) brake = Mathf.Max(brake, .65f);
+            }
+            // A sharp bend visible in a baked line needs preparation even while its look-ahead point
+            // is almost straight ahead. Fixed tracks retain their established checkpoint policy.
+            if (bakedTurnDegrees >= 65f && speedKilometresPerHour > 28f)
+            {
+                throttle = Mathf.Min(throttle, .52f);
+                brake = Mathf.Max(brake, .65f);
             }
             return new AIDrivingDecision(throttle, steer, brake);
         }
@@ -187,8 +194,11 @@ namespace AI
             Vector3 targetPosition = target.position + target.right * laneOffset;
             Vector3 guidancePosition = ResolveGuidancePosition(targetIndex, targetPosition);
             Vector3 localTarget = transform.InverseTransformPoint(guidancePosition);
+            AIBakedRacingLine baked = bakedLines[targetIndex];
+            float upcomingBend = baked != null && baked.Count >= 3
+                ? baked.UpcomingTurnDegrees(transform.position, vehicle.CurrentSpeed) : 0f;
             LastDecision = AIDrivingPolicy.Evaluate(localTarget, vehicle.CurrentSpeed,
-                HasUpcomingPerpendicularTurn(targetIndex, targetPosition));
+                HasUpcomingPerpendicularTurn(targetIndex, targetPosition), upcomingBend);
             vehicle.SetInputEnabled(true);
             vehicle.ThrottleInput = LastDecision.Throttle;
             vehicle.SteerInput = LastDecision.Steer;
