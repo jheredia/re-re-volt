@@ -117,6 +117,35 @@ namespace ReReVolt.Tests.Online
             combat.Shutdown();
         }
 
+        [UnityTest]
+        public IEnumerator FinishedLocalRacerFollowsTheLeadingUnfinishedProxyInTheSameViewport()
+        {
+            LobbySnapshot roster = LockedRoster();
+            presentation.Initialize(roster, "host");
+            yield return null;
+            DrivingWorldSnapshot snapshot = Snapshot(roster);
+            snapshot.Phase = DrivingPhase.Racing;
+            snapshot.Countdown = 0;
+            snapshot.Racers[0].FinishPosition = 1;
+            snapshot.Racers[0].PositionInRace = 1;
+            snapshot.Racers[1].PositionInRace = 2;
+            snapshot.Racers[2].PositionInRace = 3;
+            presentation.ApplyAcceptedSnapshot(snapshot);
+            Assert.That(presentation.TryGetLocalCamera(roster.Racers[0].Id, out Camera first), Is.True);
+            Assert.That(presentation.TryGetLocalCamera(roster.Racers[1].Id, out Camera second), Is.True);
+            Assert.That(presentation.TryGetProxy(roster.Racers[1].Id, out Transform secondProxy), Is.True);
+            Assert.That(first.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(secondProxy));
+            Assert.That(second.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(secondProxy));
+            Assert.That(presentation.LocalCameraCount, Is.EqualTo(2));
+
+            snapshot.Racers[1].FinishPosition = 2;
+            Assert.That(presentation.TryGetProxy(roster.Racers[2].Id, out Transform botProxy), Is.True);
+            presentation.ApplyAcceptedSnapshot(snapshot);
+            Assert.That(first.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(botProxy));
+            Assert.That(second.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(botProxy));
+            Assert.That(holder.GetComponentsInChildren<Rigidbody>(true), Is.Empty);
+        }
+
         private static LobbySnapshot LockedRoster()
         {
             var authority = new OnlineLobbyAuthority("host", 81,

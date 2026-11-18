@@ -233,7 +233,8 @@ namespace ReReVolt.Online.Unity
             if (weapon.Kind == WeaponKind.Bolt)
             {
                 target.ImpactUntil = SimulationTime + ImpactDuration;
-                target.Body.AddForce(weapon.Direction * 3f, ForceMode.VelocityChange);
+                target.Body.linearVelocity = BoltImpactResponse.VelocityAfterHit(
+                    target.Body.linearVelocity, 3f);
             }
             else target.OilUntil = SimulationTime + OilDuration;
             ApplyModifiers(target);

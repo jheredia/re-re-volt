@@ -1,0 +1,39 @@
+using NUnit.Framework;
+using UnityEngine;
+using Vehicle;
+
+namespace Tests.EditMode
+{
+    public sealed class ArcadeGlancingCollisionTests
+    {
+        [Test]
+        public void ShallowWallContactRetainsBoundedAlongWallSpeed()
+        {
+            Vector3 before = new Vector3(2f, 0f, 10f);
+            bool changed = ArcadeGlancingCollision.TryRestore(before, Vector3.zero,
+                Vector3.left, out Vector3 after);
+            Assert.That(changed, Is.True);
+            Assert.That(after.z, Is.GreaterThan(7f));
+            Assert.That(after.magnitude, Is.LessThanOrEqualTo(before.magnitude + .001f));
+            Assert.That(after.x, Is.EqualTo(0f).Within(.001f));
+        }
+
+        [Test]
+        public void HeadOnWallAndRoadLandingKeepPhysicalResult()
+        {
+            Assert.That(ArcadeGlancingCollision.TryRestore(Vector3.right * 10f,
+                Vector3.zero, Vector3.left, out _), Is.False);
+            Assert.That(ArcadeGlancingCollision.TryRestore(Vector3.forward * 10f,
+                Vector3.zero, Vector3.up, out _), Is.False);
+        }
+
+        [Test]
+        public void ExistingAlongWallSpeedIsNeverBoosted()
+        {
+            Vector3 after = new Vector3(0f, 1f, 9f);
+            Assert.That(ArcadeGlancingCollision.TryRestore(new Vector3(2f, 0f, 10f),
+                after, Vector3.left, out Vector3 result), Is.False);
+            Assert.That(result, Is.EqualTo(after));
+        }
+    }
+}

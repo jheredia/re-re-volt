@@ -55,6 +55,25 @@ namespace ReReVolt.Tests.Online
                 Assert.That(hud.TryGetLocalStatus(12, out second), Is.True);
                 Assert.That(second, Does.Contain("P2"));
 
+                racing.CombatEvents = new[] { new DrivingCombatEvent
+                {
+                    Id = 1, ShooterId = 11, TargetId = 12, Weapon = WeaponKind.Bolt,
+                    Kind = DrivingCombatEventKind.Hit
+                } };
+                hud.ApplySnapshot(racing);
+                Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
+                Assert.That(first, Does.Contain("HIT!"));
+                Assert.That(hud.TryGetLocalStatus(12, out second), Is.True);
+                Assert.That(second, Does.Contain("BOLT HIT"));
+                racing.CombatEvents = new[] { new DrivingCombatEvent
+                {
+                    Id = 2, ShooterId = 11, Weapon = WeaponKind.Bolt,
+                    Kind = DrivingCombatEventKind.WorldImpact
+                } };
+                hud.ApplySnapshot(racing);
+                Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
+                Assert.That(first, Does.Contain("BLOCKED"));
+
                 string accepted = first;
                 racing.Epoch++;
                 hud.ApplySnapshot(racing);

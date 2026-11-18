@@ -85,6 +85,7 @@ namespace Tests.PlayMode
             Assert.That(ai.TrySetSelectedBotCount(1), Is.True);
             Assert.That(ai.PrepareRaceRoster(), Is.True, ai.LastRosterError);
             AIDriverController bot = ai.Drivers[0];
+            root.AddComponent<LocalRaceSpectator>().Configure(race, humans, ai);
             Assert.That(bot.Vehicle.SelectedHandlingModel,
                 Is.EqualTo(human.Vehicle.SelectedHandlingModel));
             var accepted = new List<int>(race.CheckpointCount * race.TotalLaps);
@@ -115,6 +116,8 @@ namespace Tests.PlayMode
             while (!human.Racer.IsFinished && humanGuard-- > 0)
                 Assert.That(race.ReportCheckpoint(human.Racer.RacerId,
                     human.Racer.NextCheckpointIndex), Is.True);
+            Assert.That(human.ChaseCamera.FollowTarget, Is.EqualTo(bot.transform),
+                "A finished local player keeps their own viewport and follows an unfinished bot.");
 
             bot.Vehicle.Teleport(new Pose(new Vector3(-500f, 3f, -500f), Quaternion.identity));
             Physics.SyncTransforms();
@@ -138,6 +141,9 @@ namespace Tests.PlayMode
                 Assert.That(accepted[i], Is.EqualTo(i % race.CheckpointCount),
                     $"Generated-track bot skipped crossing {i}.");
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Finished));
+            race.ResetRace();
+            Assert.That(human.ChaseCamera.FollowTarget, Is.EqualTo(human.Vehicle.transform),
+                "Lobby return restores the player's own chase target.");
         }
 
         private InGameTrackDraft SaveAndReloadWideLoop()

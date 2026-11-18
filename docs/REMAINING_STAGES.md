@@ -200,6 +200,11 @@ package, transport, service, or authority choice is final.
      needs owner-approved compile and two-peer runtime validation.
    - Preserve local split-screen as an independent first-class mode. Public
      matchmaking, accounts, ranked play, and persistent servers are excluded.
+   - A source-only gameplay pass now adds bounded Bolt hit slowdown and hit/
+     blocked-shot HUD cues, forgiving shallow static-wall glances for human
+     and AI cars, and automatic per-viewport finish spectating. See the
+     [Stage 10 handover](HANDOVER_STAGE10.md). Unity and live driving checks
+     are still pending owner approval; AI stall reliability is not yet proven.
    - Before the online beta handoff, provide a Unity Editor workflow for one
      hand-authored track that local and Relay sessions can select. Use the same
      track identity/runtime contract for the existing four tracks, then migrate

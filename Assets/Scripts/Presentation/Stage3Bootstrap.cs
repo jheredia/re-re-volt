@@ -119,6 +119,8 @@ namespace Presentation
                 Debug.LogError("[Stage3] AIManager could not accept the generated grid and checkpoint guidance.", this);
                 return false;
             }
+            gameObject.AddComponent<LocalRaceSpectator>()
+                .Configure(RaceManager, VehicleManager, AIManager);
             Presentation = gameObject.AddComponent<Stage3RacePresentation>();
             Presentation.Configure(RaceManager, VehicleManager, VisualStyle, DriverPortraitAtlas.Runtime,
                 DemoPreferences, AIManager, TrackSession, TryCycleTrack,

@@ -11,6 +11,8 @@ namespace ReReVolt.Online.Unity
     public sealed class OnlineHostLocalPresentation : MonoBehaviour
     {
         private readonly List<Camera> cameras = new List<Camera>(4);
+        private readonly Dictionary<uint, ChaseCamera> localChases = new Dictionary<uint, ChaseCamera>(4);
+        private OnlineRaceHostWorld world;
         private GameObject content;
 
         public int LocalCameraCount => cameras.Count;
@@ -30,6 +32,7 @@ namespace ReReVolt.Online.Unity
 
             try
             {
+                this.world = world;
                 content = new GameObject("Online Host Local Views " + roster.Round);
                 content.transform.SetParent(transform, false);
                 for (int i = 0; i < owned.Count; i++)
@@ -45,9 +48,12 @@ namespace ReReVolt.Online.Unity
                     camera.depth = 10 + i;
                     Viewport viewport = LocalPlayerRules.GetViewport(owned.Count, i);
                     camera.rect = new Rect(viewport.X, viewport.Y, viewport.Width, viewport.Height);
-                    cameraObject.AddComponent<ChaseCamera>().Initialize(vehicle.transform);
+                    ChaseCamera chase = cameraObject.AddComponent<ChaseCamera>();
+                    chase.Initialize(vehicle.transform);
+                    localChases.Add(owned[i].Id, chase);
                     cameras.Add(camera);
                 }
+                world.Race.RacerFinished += OnRacerFinished;
             }
             catch
             {
@@ -58,11 +64,23 @@ namespace ReReVolt.Online.Unity
 
         public void Shutdown()
         {
+            if (world != null && world.Race != null) world.Race.RacerFinished -= OnRacerFinished;
+            world = null;
+            localChases.Clear();
             cameras.Clear();
             if (content == null) return;
             content.SetActive(false);
             if (Application.isPlaying) Destroy(content); else DestroyImmediate(content);
             content = null;
+        }
+
+        private void OnRacerFinished(RacerState _)
+        {
+            if (world == null) return;
+            foreach (KeyValuePair<uint, ChaseCamera> view in localChases)
+                if (view.Value != null && world.TryGetSpectatorTarget(view.Key, out VehicleController target) &&
+                    view.Value.FollowTarget != target.transform)
+                    view.Value.Initialize(target.transform);
         }
 
         private void OnDisable() => Shutdown();

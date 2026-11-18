@@ -81,6 +81,40 @@ namespace ReReVolt.Tests.Online
             Assert.That(authority.Apply(actor, command, true), Is.EqualTo(OnlineError.None));
         }
 
+        [UnityTest] public IEnumerator FinishedHostViewportFollowsOnlyUnfinishedRacers()
+        {
+            var authority = Lobby(TrackCatalog.Default.Id, 1, friend: true);
+            LobbyRacer[] roster = authority.Snapshot().Racers;
+            world.Initialize(authority);
+            var views = holder.AddComponent<OnlineHostLocalPresentation>();
+            views.Initialize(authority.Snapshot(), "host", world);
+            float deadline = Time.realtimeSinceStartup + 6f;
+            while (!world.Race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(world.Race.RaceRunning, Is.True);
+            Assert.That(world.TryGetSpectatorTarget(roster[0].Id, out _), Is.False);
+            Finish(roster[0].Id);
+            Assert.That(world.TryGetVehicle(roster[1].Id, out VehicleController friend), Is.True);
+            ChaseCamera chase = holder.GetComponentInChildren<ChaseCamera>(true);
+            Assert.That(chase.FollowTarget, Is.EqualTo(friend.transform));
+            Finish(roster[1].Id);
+            Assert.That(world.TryGetVehicle(roster[2].Id, out VehicleController bot), Is.True);
+            Assert.That(chase.FollowTarget, Is.EqualTo(bot.transform));
+            Assert.That(views.LocalCameraCount, Is.EqualTo(1));
+
+            void Finish(uint id)
+            {
+                string racerId = "online-" + id;
+                for (int i = 0; i < world.Race.TotalLaps * world.Race.CheckpointCount; i++)
+                {
+                    RacerState state = null;
+                    foreach (RacerState racer in world.Race.Racers)
+                        if (racer.RacerId == racerId) { state = racer; break; }
+                    Assert.That(state, Is.Not.Null);
+                    Assert.That(world.Race.ReportCheckpoint(racerId, state.NextCheckpointIndex), Is.True);
+                }
+            }
+        }
+
         [UnityTest] public IEnumerator HostBuildsAllTracksWithThreeBotsAndNoLocalDevicesOrCameras()
         {
             RaceManager offline = global.RaceManager;

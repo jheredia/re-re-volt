@@ -1,5 +1,36 @@
 # Stage 10 handover — Relay foundation in progress
 
+## 2026-11-18 combat, collisions, and finish spectating — source checkpoint
+
+The local Bolt and host-authoritative online Bolt now share a bounded hit response:
+an accepted hit sheds up to 3 m/s of horizontal speed without reversing the
+target or changing its vertical motion. The existing one-second motor/steering
+disruption, fire cooldown, projectile physics, pickup slot, and ownership remain
+authoritative. Local and online HUDs briefly identify a hit to the shooter and
+target, and mark a Bolt stopped by world geometry as `BLOCKED`. This addresses
+the owner's report that a fired Bolt/rocket appears to do nothing; live hit
+registration and the perceived strength of the response still need play checks.
+
+Static-wall grazes now retain a bounded portion of along-wall momentum for
+both human and AI cars. Head-on strikes, road landings, dynamic car collisions,
+recovery, and handling remain governed by their existing systems. This is a
+first pass at less punitive crashes, not proof that AI no longer stalls.
+
+When a local or online racer finishes, that player's existing chase viewport
+automatically follows the leading unfinished racer, including a bot. Local
+presentation motion is suspended for the finished owner's car, and returning
+to the local lobby restores their own camera. The implementation adds no
+spectator input, free camera, new viewport, or race authority.
+
+Focused EditMode and PlayMode regression checks were authored but **not run**.
+The owner requested notification before validation. Pending checks for this
+slice are Unity compile, the two pure response test fixtures, local/online
+combat-hit and spectator fixtures, and a driving check of wall grazes and
+head-on impacts. The previously pending Stage 10 groups remain two-peer
+loading/cleanup, split-screen/style readability, matched macOS/WebGL Relay
+builds, and the integrated suite. Do not claim a playable beta from this
+source checkpoint.
+
 ## 2026-11-16 validation group 2 — saved local track and AI driving
 
 The owner approved the focused local-driving group after group 1. An isolated

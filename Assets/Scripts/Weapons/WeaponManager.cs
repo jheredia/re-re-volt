@@ -343,7 +343,8 @@ namespace Weapons
             {
                 state.ImpactUntil = SimulationTime + impactDuration;
                 Rigidbody body = target.Vehicle.GetComponent<Rigidbody>();
-                body.AddForce(source.Direction * impactVelocityChange, ForceMode.VelocityChange);
+                body.linearVelocity = BoltImpactResponse.VelocityAfterHit(
+                    body.linearVelocity, impactVelocityChange);
             }
             else state.OilUntil = SimulationTime + oilDuration;
             ApplyCombatModifiers(state);
@@ -356,6 +357,10 @@ namespace Weapons
             state.Feedback.transform.SetParent(target.Vehicle.transform, false);
             BuildDisruptionFeedback(state.Feedback.transform, source.Kind);
             ShowBurst(target.Vehicle.transform.position + Vector3.up * .7f, source.Kind);
+            presentation?.ShowCombatCallout(target.PlayerIndex,
+                source.Kind == WeaponKind.Bolt ? "BOLT HIT" : "OIL HIT");
+            if (source.Shooter != target)
+                presentation?.ShowCombatCallout(source.Shooter.PlayerIndex, "HIT!");
             WeaponHit?.Invoke(target, source.Kind);
             return true;
         }
@@ -373,6 +378,8 @@ namespace Weapons
             Collider collider, bool acceptedHit)
         {
             if (source == null) return;
+            if (source.Kind == WeaponKind.Bolt && !acceptedHit && collider != null)
+                presentation?.ShowCombatCallout(source.Shooter.PlayerIndex, "BLOCKED");
             PublishWeaponResolved(new WeaponResolvedPresentationPayload(source, source.Shooter, target,
                 source.Kind, point, source.Direction, collider, acceptedHit));
         }

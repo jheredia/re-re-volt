@@ -12,6 +12,7 @@ namespace Vehicle
         private Vector3 presentationLookOffset;
         private float baselineFieldOfView;
         public Camera Camera { get; private set; }
+        public Transform FollowTarget => target;
 
         private void Awake()
         {

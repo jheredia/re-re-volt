@@ -220,6 +220,25 @@ namespace ReReVolt.Online.Unity
             return false;
         }
 
+        /// <summary>Read-only camera target for a finished local racer; host race progress remains authoritative.</summary>
+        public bool TryGetSpectatorTarget(uint finishedRacerId, out VehicleController target)
+        {
+            target = null;
+            Racer owner = null;
+            foreach (Racer racer in racers)
+                if (racer.Id == finishedRacerId) { owner = racer; break; }
+            if (owner?.Progress == null || !owner.Progress.IsFinished) return false;
+            int leadingPosition = int.MaxValue;
+            foreach (Racer racer in racers)
+            {
+                if (racer.Progress == null || racer.Progress.IsFinished || racer.Vehicle == null ||
+                    racer.Progress.CurrentPosition >= leadingPosition) continue;
+                leadingPosition = racer.Progress.CurrentPosition;
+                target = racer.Vehicle;
+            }
+            return target != null;
+        }
+
         private static float BoundedTelemetry(float value, float maximum) =>
             float.IsNaN(value) || float.IsInfinity(value) ? 0f : Mathf.Clamp(value, 0f, maximum);
 

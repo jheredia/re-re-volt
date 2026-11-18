@@ -47,6 +47,8 @@ namespace Presentation
         private readonly List<RawImage> lobbyPortraits = new();
         private readonly Dictionary<int, string> weaponLabels = new();
         private readonly Dictionary<int, WeaponHudIdentity> weaponIdentities = new();
+        private readonly string[] combatCallouts = new string[LocalPlayerRules.MaximumPlayers];
+        private readonly float[] combatCalloutUntil = new float[LocalPlayerRules.MaximumPlayers];
         private RaceManager race;
         private VehicleManager vehicles;
         private AIManager ai;
@@ -115,6 +117,15 @@ namespace Presentation
             if (string.IsNullOrWhiteSpace(weaponName)) weaponLabels.Remove(playerIndex);
             else weaponLabels[playerIndex] = weaponName.Trim().ToUpperInvariant();
             RefreshWeaponIdentity(playerIndex);
+            RefreshHudText();
+        }
+
+        /// <summary>Brief peer-local feedback for an authoritative hit; it never changes combat state.</summary>
+        public void ShowCombatCallout(int playerIndex, string message)
+        {
+            if (playerIndex < 0 || playerIndex >= combatCallouts.Length || string.IsNullOrEmpty(message)) return;
+            combatCallouts[playerIndex] = message;
+            combatCalloutUntil[playerIndex] = Time.unscaledTime + 1.1f;
             RefreshHudText();
         }
 
@@ -550,6 +561,8 @@ namespace Presentation
             {
                 case RaceManager.RaceState.Idle:
                     latestResultsBody = null;
+                    Array.Clear(combatCallouts, 0, combatCallouts.Length);
+                    Array.Clear(combatCalloutUntil, 0, combatCalloutUntil.Length);
                     CurrentPage = vehicles.Players.Count == 0 ? DemoFlowPage.Title : DemoFlowPage.Setup;
                     vehicles.AllowControllerJoining = true;
                     vehicles.SetAllVehiclesEnabled(true);
@@ -701,12 +714,17 @@ namespace Presentation
                 string weapon = weaponLabels.TryGetValue(player.PlayerIndex, out string weaponName)
                     ? weaponName
                     : "--";
+                string timeOrHit = Time.unscaledTime < combatCalloutUntil[player.PlayerIndex]
+                    ? combatCallouts[player.PlayerIndex]
+                    : FormatTime(race.ElapsedTime);
                 DriverPersonaDefinition persona = DriverPersonaCatalog.GetForPlayerSlot(player.PlayerIndex);
                 label.text = $"P{player.PlayerIndex + 1}   {HandlingModelCatalog.GetPublicLabel(player.Vehicle.SelectedHandlingModel)}   " +
                              $"{GetVehicleFamilyLabel(player)}   " +
                              $"{racer.CurrentPosition}/{total}\n" +
-                             $"{persona.Callsign}   LAP {racer.CurrentLap}/{race.TotalLaps}{status}\n" +
-                             $"{FormatTime(race.ElapsedTime)}   WPN [{weapon}]";
+                             (racer.IsFinished
+                                 ? $"{persona.Callsign}   FINISHED #{racer.FinishPosition}   SPECTATING{status}\n"
+                                 : $"{persona.Callsign}   LAP {racer.CurrentLap}/{race.TotalLaps}{status}\n") +
+                             $"{timeOrHit}   WPN [{weapon}]";
                 if (telemetryDials.TryGetValue(player.PlayerIndex, out RaceTelemetryDial dial))
                     dial.SetTelemetry(player.Vehicle.CurrentSpeed, player.Vehicle.EngineRpm);
             }

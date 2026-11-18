@@ -61,6 +61,7 @@ namespace Vehicle
 
         #region Runtime State
         private Rigidbody vehicleRigidBody;
+        private Vector3 prePhysicsVelocity;
         private float currentSteerAngle;
         private bool inputEnabled = true; // Can be used to disable input when the car is flipped or during cutscenes
         private float combatGrip = 1f;
@@ -165,6 +166,7 @@ namespace Vehicle
         void FixedUpdate()
         {
             if (!IsConfigured) return;
+            prePhysicsVelocity = vehicleRigidBody.linearVelocity;
             if (!inputEnabled)
             {
                 wheelRL.motorTorque = wheelRR.motorTorque = 0f;
@@ -182,6 +184,15 @@ namespace Vehicle
             RecordHandlingSample();
             EngineRpm = ArcadeEngineTachometer.Step(EngineRpm, CurrentSpeed, ThrottleInput,
                 IsDrifting, Time.fixedDeltaTime);
+        }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (vehicleRigidBody == null || collision.contactCount == 0 ||
+                collision.collider == null || collision.collider.attachedRigidbody != null) return;
+            if (ArcadeGlancingCollision.TryRestore(prePhysicsVelocity, vehicleRigidBody.linearVelocity,
+                    collision.GetContact(0).normal, out Vector3 restored))
+                vehicleRigidBody.linearVelocity = restored;
         }
 
         internal void FixedStepBaselineHandling()

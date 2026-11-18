@@ -166,6 +166,29 @@ namespace ReReVolt.Online.Unity
                 proxy.RecoveryRevision = state.RecoveryRevision;
                 proxy.HasState = true;
             }
+            RefreshSpectatorViews(snapshot);
+        }
+
+        private void RefreshSpectatorViews(DrivingWorldSnapshot snapshot)
+        {
+            if (snapshot.Phase != DrivingPhase.Racing) return;
+            foreach (LocalView view in localViews)
+            {
+                bool finished = false;
+                foreach (DrivingRacerState state in snapshot.Racers)
+                    if (state.RacerId == view.RacerId) { finished = state.FinishPosition > 0; break; }
+                if (!finished || view.Chase == null) continue;
+                int leadingPosition = int.MaxValue;
+                Transform target = null;
+                foreach (DrivingRacerState state in snapshot.Racers)
+                {
+                    if (state.FinishPosition > 0 || state.PositionInRace >= leadingPosition ||
+                        !proxies.TryGetValue(state.RacerId, out Proxy proxy) || proxy.Car == null) continue;
+                    leadingPosition = state.PositionInRace;
+                    target = proxy.Car.transform;
+                }
+                if (target != null && view.Chase.FollowTarget != target) view.Chase.Initialize(target);
+            }
         }
 
         private void LateUpdate()
