@@ -54,6 +54,7 @@ namespace ReReVolt.Online.Unity
                     cameras.Add(camera);
                 }
                 world.Race.RacerFinished += OnRacerFinished;
+                world.Race.RacerProgressChanged += OnRacerProgressChanged;
             }
             catch
             {
@@ -64,7 +65,11 @@ namespace ReReVolt.Online.Unity
 
         public void Shutdown()
         {
-            if (world != null && world.Race != null) world.Race.RacerFinished -= OnRacerFinished;
+            if (world != null && world.Race != null)
+            {
+                world.Race.RacerFinished -= OnRacerFinished;
+                world.Race.RacerProgressChanged -= OnRacerProgressChanged;
+            }
             world = null;
             localChases.Clear();
             cameras.Clear();
@@ -75,6 +80,16 @@ namespace ReReVolt.Online.Unity
         }
 
         private void OnRacerFinished(RacerState _)
+        {
+            RefreshSpectatorTargets();
+        }
+
+        private void OnRacerProgressChanged(RacerState _)
+        {
+            RefreshSpectatorTargets();
+        }
+
+        private void RefreshSpectatorTargets()
         {
             if (world == null) return;
             foreach (KeyValuePair<uint, ChaseCamera> view in localChases)

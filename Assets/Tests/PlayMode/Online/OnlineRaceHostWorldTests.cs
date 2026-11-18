@@ -93,9 +93,9 @@ namespace ReReVolt.Tests.Online
             Assert.That(world.Race.RaceRunning, Is.True);
             Assert.That(world.TryGetSpectatorTarget(roster[0].Id, out _), Is.False);
             Finish(roster[0].Id);
-            Assert.That(world.TryGetVehicle(roster[1].Id, out VehicleController friend), Is.True);
+            Assert.That(world.TryGetSpectatorTarget(roster[0].Id, out VehicleController leader), Is.True);
             ChaseCamera chase = holder.GetComponentInChildren<ChaseCamera>(true);
-            Assert.That(chase.FollowTarget, Is.EqualTo(friend.transform));
+            Assert.That(chase.FollowTarget, Is.EqualTo(leader.transform));
             Finish(roster[1].Id);
             Assert.That(world.TryGetVehicle(roster[2].Id, out VehicleController bot), Is.True);
             Assert.That(chase.FollowTarget, Is.EqualTo(bot.transform));

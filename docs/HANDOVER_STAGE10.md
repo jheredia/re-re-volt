@@ -21,6 +21,10 @@ automatically follows the leading unfinished racer, including a bot. Local
 presentation motion is suspended for the finished owner's car, and returning
 to the local lobby restores their own camera. The implementation adds no
 spectator input, free camera, new viewport, or race authority.
+Local and host spectator views also re-evaluate the leader after an accepted
+checkpoint, so a lead change updates the target without snapping the camera
+when the current target remains in front. The remote-client view already
+re-evaluates from each accepted snapshot.
 
 Focused EditMode and PlayMode regression checks were authored but **not run**.
 The owner requested notification before validation. Pending checks for this

@@ -34,6 +34,7 @@ namespace Presentation
         {
             if (subscribed || race == null) return;
             race.RacerFinished += OnRacerFinished;
+            race.RacerProgressChanged += OnRacerProgressChanged;
             race.RaceStateChanged += OnRaceStateChanged;
             subscribed = true;
         }
@@ -42,11 +43,13 @@ namespace Presentation
         {
             if (!subscribed || race == null) return;
             race.RacerFinished -= OnRacerFinished;
+            race.RacerProgressChanged -= OnRacerProgressChanged;
             race.RaceStateChanged -= OnRaceStateChanged;
             subscribed = false;
         }
 
         private void OnRacerFinished(RacerState _) => RefreshFinishedViews();
+        private void OnRacerProgressChanged(RacerState _) => RefreshFinishedViews();
 
         private void OnRaceStateChanged(RaceManager.RaceState state)
         {
@@ -61,8 +64,11 @@ namespace Presentation
                 Transform target = FindLeadingUnfinished(owner.Racer);
                 if (target == null) continue;
                 owner.PresentationResponse?.SetSuspended(true);
-                owner.ChaseCamera.Initialize(target);
-                owner.Camera.GetComponent<NearCameraPresentationOcclusion>()?.Initialize(target);
+                if (owner.ChaseCamera.FollowTarget != target)
+                {
+                    owner.ChaseCamera.Initialize(target);
+                    owner.Camera.GetComponent<NearCameraPresentationOcclusion>()?.Initialize(target);
+                }
             }
         }
 
