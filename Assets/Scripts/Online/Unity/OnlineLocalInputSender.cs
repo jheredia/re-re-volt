@@ -32,6 +32,8 @@ namespace ReReVolt.Online.Unity
         private bool controlsSuspended;
 
         public int LocalRacerCount => bindings.Count;
+        /// <summary>Local-only request from this racer's paired device; never serialized or sent to the host.</summary>
+        public event Action<uint> SpectateNextRequested;
 
         /// <summary>Local menus send neutral input without pausing the host or another peer.</summary>
         public void SetControlsSuspended(bool suspended)
@@ -130,6 +132,11 @@ namespace ReReVolt.Online.Unity
             foreach (Binding binding in bindings)
             {
                 if (controlsSuspended) continue;
+                if ((binding.Keyboard != null && binding.Keyboard.added && binding.Keyboard.enabled &&
+                     binding.Keyboard.tabKey.wasPressedThisFrame) ||
+                    (binding.Gamepad != null && binding.Gamepad.added && binding.Gamepad.enabled &&
+                     binding.Gamepad.rightShoulder.wasPressedThisFrame))
+                    SpectateNextRequested?.Invoke(binding.RacerId);
                 if (binding.Keyboard != null && binding.Keyboard.added && binding.Keyboard.spaceKey.wasPressedThisFrame)
                     binding.PendingEdges |= InputEdges.Fire;
                 if (binding.Keyboard != null && binding.Keyboard.added && binding.Keyboard.rKey.wasPressedThisFrame)
@@ -196,6 +203,7 @@ namespace ReReVolt.Online.Unity
             sequence = 0;
             nextSendAt = 0;
             controlsSuspended = false;
+            SpectateNextRequested = null;
         }
 
         private void OnDisable() => Shutdown();

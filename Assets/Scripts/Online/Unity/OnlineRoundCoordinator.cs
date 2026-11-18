@@ -69,6 +69,7 @@ namespace ReReVolt.Online.Unity
                 hostPresentation.Initialize(lockedRoster, protocol.LocalPeer, hostWorld);
                 localInput = gameObject.AddComponent<OnlineLocalInputSender>();
                 localInput.Initialize(lockedRoster, protocol.LocalPeer, protocol, routing);
+                localInput.SpectateNextRequested += OnSpectateNextRequested;
                 raceHud = gameObject.AddComponent<OnlineRaceHud>();
                 raceHud.Initialize(lockedRoster, protocol.LocalPeer);
                 raceHud.Bind(routing);
@@ -122,6 +123,7 @@ namespace ReReVolt.Online.Unity
                 clientPresentation.BindAcceptedSnapshots(routing);
                 localInput = gameObject.AddComponent<OnlineLocalInputSender>();
                 localInput.Initialize(snapshot, protocol.LocalPeer, protocol, routing);
+                localInput.SpectateNextRequested += OnSpectateNextRequested;
                 raceHud = gameObject.AddComponent<OnlineRaceHud>();
                 raceHud.Initialize(snapshot, protocol.LocalPeer);
                 raceHud.Bind(routing);
@@ -210,6 +212,12 @@ namespace ReReVolt.Online.Unity
                 protocol?.PublishAuthoritySnapshot();
         }
 
+        private void OnSpectateNextRequested(uint localRacerId)
+        {
+            if (hostPresentation != null) hostPresentation.TryCycleTarget(localRacerId);
+            else clientPresentation?.TryCycleTarget(localRacerId);
+        }
+
         private void OnHostAborted(string reason)
         {
             if (!stopping) CleanupRound(publishHostAbort: true, reason);
@@ -232,6 +240,7 @@ namespace ReReVolt.Online.Unity
             }
             if (localInput != null)
             {
+                localInput.SpectateNextRequested -= OnSpectateNextRequested;
                 localInput.Shutdown();
                 Destroy(localInput);
                 localInput = null;

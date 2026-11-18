@@ -92,14 +92,24 @@ namespace ReReVolt.Tests.Online
             while (!world.Race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(world.Race.RaceRunning, Is.True);
             Assert.That(world.TryGetSpectatorTarget(roster[0].Id, out _), Is.False);
+            Assert.That(views.TryCycleTarget(roster[0].Id), Is.False);
             Finish(roster[0].Id);
             Assert.That(world.TryGetSpectatorTarget(roster[0].Id, out VehicleController leader), Is.True);
             ChaseCamera chase = holder.GetComponentInChildren<ChaseCamera>(true);
             Assert.That(chase.FollowTarget, Is.EqualTo(leader.transform));
-            Finish(roster[1].Id);
-            Assert.That(world.TryGetVehicle(roster[2].Id, out VehicleController bot), Is.True);
-            Assert.That(chase.FollowTarget, Is.EqualTo(bot.transform));
+            uint otherId = leader == GetVehicle(roster[1].Id) ? roster[2].Id : roster[1].Id;
+            Assert.That(views.TryCycleTarget(roster[0].Id), Is.True);
+            Assert.That(chase.FollowTarget, Is.EqualTo(GetVehicle(otherId).transform));
+            Finish(otherId);
+            Assert.That(chase.FollowTarget, Is.EqualTo(leader.transform),
+                "A finished watched racer returns the camera to the remaining leader.");
             Assert.That(views.LocalCameraCount, Is.EqualTo(1));
+
+            VehicleController GetVehicle(uint id)
+            {
+                Assert.That(world.TryGetVehicle(id, out VehicleController vehicle), Is.True);
+                return vehicle;
+            }
 
             void Finish(uint id)
             {

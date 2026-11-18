@@ -200,7 +200,8 @@ namespace ReReVolt.Online.Unity
                 return player + "   START IN " + snapshot.Countdown + "\nGET READY";
             if (state.FinishPosition > 0)
                 return player + "   FINISHED #" + state.FinishPosition +
-                    "\n" + TimeLabel(state.FinishTime) + "  •  SPECTATING";
+                    "\n" + TimeLabel(state.FinishTime) +
+                    (snapshot.Phase == DrivingPhase.Racing ? "  •  TAB/RB NEXT" : "  •  LOBBY REMATCH");
             int lap = Mathf.Clamp(state.CompletedLaps + 1, 1, totalLaps);
             string item = state.HeldWeapon == WeaponKind.None ? "NO ITEM" :
                 state.HeldWeapon == WeaponKind.Bolt ? "BOLT" : "OIL";

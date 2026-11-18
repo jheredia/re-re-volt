@@ -223,6 +223,14 @@ namespace ReReVolt.Online.Unity
         /// <summary>Read-only camera target for a finished local racer; host race progress remains authoritative.</summary>
         public bool TryGetSpectatorTarget(uint finishedRacerId, out VehicleController target)
         {
+            return TryGetSpectatorTarget(finishedRacerId, 0, out _, out target);
+        }
+
+        /// <summary>Retains a requested unfinished target, or falls back to the current leader.</summary>
+        public bool TryGetSpectatorTarget(uint finishedRacerId, uint preferredRacerId,
+            out uint targetId, out VehicleController target)
+        {
+            targetId = 0;
             target = null;
             Racer owner = null;
             foreach (Racer racer in racers)
@@ -231,12 +239,47 @@ namespace ReReVolt.Online.Unity
             int leadingPosition = int.MaxValue;
             foreach (Racer racer in racers)
             {
-                if (racer.Progress == null || racer.Progress.IsFinished || racer.Vehicle == null ||
-                    racer.Progress.CurrentPosition >= leadingPosition) continue;
+                if (racer.Progress == null || racer.Progress.IsFinished || racer.Vehicle == null) continue;
+                if (racer.Id == preferredRacerId)
+                {
+                    targetId = racer.Id;
+                    target = racer.Vehicle;
+                    return true;
+                }
+                if (racer.Progress.CurrentPosition >= leadingPosition) continue;
                 leadingPosition = racer.Progress.CurrentPosition;
+                targetId = racer.Id;
                 target = racer.Vehicle;
             }
             return target != null;
+        }
+
+        /// <summary>Returns the next unfinished racer by standing, wrapping after the last.</summary>
+        public bool TryGetNextSpectatorTarget(uint finishedRacerId, uint currentTargetId,
+            out uint targetId, out VehicleController target)
+        {
+            targetId = 0;
+            target = null;
+            if (!TryGetSpectatorTarget(finishedRacerId, 0, out uint leaderId, out VehicleController leader))
+                return false;
+            int currentPosition = -1;
+            foreach (Racer racer in racers)
+                if (racer.Id == currentTargetId && racer.Progress != null && !racer.Progress.IsFinished)
+                    currentPosition = racer.Progress.CurrentPosition;
+            int nextPosition = int.MaxValue;
+            foreach (Racer racer in racers)
+            {
+                if (racer.Progress == null || racer.Progress.IsFinished || racer.Vehicle == null ||
+                    racer.Progress.CurrentPosition <= currentPosition ||
+                    racer.Progress.CurrentPosition >= nextPosition) continue;
+                nextPosition = racer.Progress.CurrentPosition;
+                targetId = racer.Id;
+                target = racer.Vehicle;
+            }
+            if (target != null) return true;
+            targetId = leaderId;
+            target = leader;
+            return true;
         }
 
         private static float BoundedTelemetry(float value, float maximum) =>

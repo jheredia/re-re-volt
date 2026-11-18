@@ -10,8 +10,15 @@ namespace ReReVolt.Online.Unity
     /// <summary>Peer-local chase views of the host's real cars; never owns race or vehicle state.</summary>
     public sealed class OnlineHostLocalPresentation : MonoBehaviour
     {
+        private sealed class LocalView
+        {
+            public ChaseCamera Chase;
+            public uint PreferredTargetId;
+            public uint WatchedTargetId;
+        }
+
         private readonly List<Camera> cameras = new List<Camera>(4);
-        private readonly Dictionary<uint, ChaseCamera> localChases = new Dictionary<uint, ChaseCamera>(4);
+        private readonly Dictionary<uint, LocalView> localChases = new Dictionary<uint, LocalView>(4);
         private OnlineRaceHostWorld world;
         private GameObject content;
 
@@ -50,7 +57,7 @@ namespace ReReVolt.Online.Unity
                     camera.rect = new Rect(viewport.X, viewport.Y, viewport.Width, viewport.Height);
                     ChaseCamera chase = cameraObject.AddComponent<ChaseCamera>();
                     chase.Initialize(vehicle.transform);
-                    localChases.Add(owned[i].Id, chase);
+                    localChases.Add(owned[i].Id, new LocalView { Chase = chase });
                     cameras.Add(camera);
                 }
                 world.Race.RacerFinished += OnRacerFinished;
@@ -92,10 +99,30 @@ namespace ReReVolt.Online.Unity
         private void RefreshSpectatorTargets()
         {
             if (world == null) return;
-            foreach (KeyValuePair<uint, ChaseCamera> view in localChases)
-                if (view.Value != null && world.TryGetSpectatorTarget(view.Key, out VehicleController target) &&
-                    view.Value.FollowTarget != target.transform)
-                    view.Value.Initialize(target.transform);
+            foreach (KeyValuePair<uint, LocalView> entry in localChases)
+            {
+                LocalView view = entry.Value;
+                if (view.Chase == null || !world.TryGetSpectatorTarget(entry.Key, view.PreferredTargetId,
+                        out uint targetId, out VehicleController target)) continue;
+                if (view.PreferredTargetId != 0 && view.PreferredTargetId != targetId)
+                    view.PreferredTargetId = 0;
+                view.WatchedTargetId = targetId;
+                if (view.Chase.FollowTarget != target.transform) view.Chase.Initialize(target.transform);
+            }
+        }
+
+        /// <summary>Peer-local camera command; it never changes host race state.</summary>
+        public bool TryCycleTarget(uint localRacerId)
+        {
+            if (world == null || !localChases.TryGetValue(localRacerId, out LocalView view) ||
+                view.Chase == null ||
+                !world.TryGetNextSpectatorTarget(localRacerId, view.WatchedTargetId,
+                    out uint targetId, out VehicleController target) || targetId == view.WatchedTargetId)
+                return false;
+            view.PreferredTargetId = targetId;
+            view.WatchedTargetId = targetId;
+            view.Chase.Initialize(target.transform);
+            return true;
         }
 
         private void OnDisable() => Shutdown();

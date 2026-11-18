@@ -724,7 +724,9 @@ namespace Presentation
                              (racer.IsFinished
                                  ? $"{persona.Callsign}   FINISHED #{racer.FinishPosition}   SPECTATING{status}\n"
                                  : $"{persona.Callsign}   LAP {racer.CurrentLap}/{race.TotalLaps}{status}\n") +
-                             $"{timeOrHit}   WPN [{weapon}]";
+                             (racer.IsFinished
+                                 ? $"{timeOrHit}   {(race.CurrentState == RaceManager.RaceState.Racing ? "TAB/RB NEXT" : "RESULTS")}"
+                                 : $"{timeOrHit}   WPN [{weapon}]");
                 if (telemetryDials.TryGetValue(player.PlayerIndex, out RaceTelemetryDial dial))
                     dial.SetTelemetry(player.Vehicle.CurrentSpeed, player.Vehicle.EngineRpm);
             }

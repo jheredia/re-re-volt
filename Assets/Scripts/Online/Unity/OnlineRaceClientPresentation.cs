@@ -38,6 +38,8 @@ namespace ReReVolt.Online.Unity
             public uint RacerId;
             public Camera Camera;
             public ChaseCamera Chase;
+            public uint PreferredTargetId;
+            public uint WatchedTargetId;
         }
 
         private readonly Dictionary<uint, Proxy> proxies = new Dictionary<uint, Proxy>(4);
@@ -48,6 +50,7 @@ namespace ReReVolt.Online.Unity
         private ITrackRuntime visualTrack;
         private GameObject content;
         private LobbySnapshot roster;
+        private DrivingWorldSnapshot latestSnapshot;
         private bool initialized;
 
         public bool IsInitialized => initialized;
@@ -137,6 +140,7 @@ namespace ReReVolt.Online.Unity
         public void ApplyAcceptedSnapshot(DrivingWorldSnapshot snapshot)
         {
             if (!initialized || snapshot == null || snapshot.Racers == null) return;
+            latestSnapshot = snapshot;
             foreach (DrivingRacerState state in snapshot.Racers)
             {
                 if (!proxies.TryGetValue(state.RacerId, out Proxy proxy) || proxy.Car == null) continue;
@@ -180,15 +184,71 @@ namespace ReReVolt.Online.Unity
                 if (!finished || view.Chase == null) continue;
                 int leadingPosition = int.MaxValue;
                 Transform target = null;
+                uint targetId = 0;
                 foreach (DrivingRacerState state in snapshot.Racers)
                 {
-                    if (state.FinishPosition > 0 || state.PositionInRace >= leadingPosition ||
-                        !proxies.TryGetValue(state.RacerId, out Proxy proxy) || proxy.Car == null) continue;
+                    if (state.FinishPosition > 0 || !proxies.TryGetValue(state.RacerId, out Proxy proxy) ||
+                        proxy.Car == null) continue;
+                    if (state.RacerId == view.PreferredTargetId)
+                    {
+                        targetId = state.RacerId;
+                        target = proxy.Car.transform;
+                        break;
+                    }
+                    if (state.PositionInRace >= leadingPosition) continue;
                     leadingPosition = state.PositionInRace;
+                    targetId = state.RacerId;
                     target = proxy.Car.transform;
                 }
+                if (view.PreferredTargetId != 0 && view.PreferredTargetId != targetId)
+                    view.PreferredTargetId = 0;
+                view.WatchedTargetId = targetId;
                 if (target != null && view.Chase.FollowTarget != target) view.Chase.Initialize(target);
             }
+        }
+
+        /// <summary>Changes one finished local view using only accepted host standings and visual proxies.</summary>
+        public bool TryCycleTarget(uint localRacerId)
+        {
+            DrivingWorldSnapshot snapshot = latestSnapshot;
+            if (!initialized || snapshot?.Phase != DrivingPhase.Racing || snapshot.Racers == null) return false;
+            LocalView view = null;
+            foreach (LocalView candidate in localViews)
+                if (candidate.RacerId == localRacerId) { view = candidate; break; }
+            if (view == null || view.Chase == null) return false;
+            bool ownerFinished = false;
+            int currentPosition = -1;
+            foreach (DrivingRacerState state in snapshot.Racers)
+            {
+                if (state.RacerId == localRacerId) ownerFinished = state.FinishPosition > 0;
+                if (state.RacerId == view.WatchedTargetId && state.FinishPosition == 0)
+                    currentPosition = state.PositionInRace;
+            }
+            if (!ownerFinished) return false;
+            uint nextId = 0;
+            int nextPosition = int.MaxValue;
+            uint leaderId = 0;
+            int leadingPosition = int.MaxValue;
+            foreach (DrivingRacerState state in snapshot.Racers)
+            {
+                if (state.FinishPosition > 0 || !proxies.TryGetValue(state.RacerId, out Proxy proxy) ||
+                    proxy.Car == null) continue;
+                if (state.PositionInRace < leadingPosition)
+                {
+                    leadingPosition = state.PositionInRace;
+                    leaderId = state.RacerId;
+                }
+                if (state.PositionInRace > currentPosition && state.PositionInRace < nextPosition)
+                {
+                    nextPosition = state.PositionInRace;
+                    nextId = state.RacerId;
+                }
+            }
+            if (nextId == 0) nextId = leaderId;
+            if (nextId == 0 || nextId == view.WatchedTargetId) return false;
+            view.PreferredTargetId = nextId;
+            RefreshSpectatorViews(snapshot);
+            return true;
         }
 
         private void LateUpdate()
@@ -296,6 +356,7 @@ namespace ReReVolt.Online.Unity
             }
             content = null;
             roster = null;
+            latestSnapshot = null;
             visualStyle = null;
             initialized = false;
         }

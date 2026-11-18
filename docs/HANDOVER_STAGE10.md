@@ -26,6 +26,17 @@ checkpoint, so a lead change updates the target without snapping the camera
 when the current target remains in front. The remote-client view already
 re-evaluates from each accepted snapshot.
 
+Finished players can now use Tab or their paired gamepad's right shoulder to
+cycle unfinished racers in their own viewport. Local input comes from the
+roster-owned `InputUser`; online input comes from the peer's existing paired
+`OnlineLocalInputSender` bindings and is never sent as a host command. The
+camera falls back to the leading active racer if its selected target finishes.
+The HUD displays the control hint. Cycling is ignored before the owner finishes
+and while the local controls are suspended. This continuation is source-only:
+focused local/host/client PlayMode checks were authored, but no Unity compile,
+test, build, or live device check was run under the owner's feature-first
+validation preference.
+
 Focused EditMode and PlayMode regression checks were authored but **not run**.
 The owner requested notification before validation. Pending checks for this
 slice are Unity compile, the two pure response test fixtures, local/online

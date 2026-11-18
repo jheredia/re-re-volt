@@ -138,8 +138,13 @@ namespace ReReVolt.Tests.Online
             Assert.That(second.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(secondProxy));
             Assert.That(presentation.LocalCameraCount, Is.EqualTo(2));
 
-            snapshot.Racers[1].FinishPosition = 2;
             Assert.That(presentation.TryGetProxy(roster.Racers[2].Id, out Transform botProxy), Is.True);
+            Assert.That(presentation.TryCycleTarget(roster.Racers[1].Id), Is.False,
+                "An unfinished local racer cannot change its chase camera.");
+            Assert.That(presentation.TryCycleTarget(roster.Racers[0].Id), Is.True);
+            Assert.That(first.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(botProxy));
+            Assert.That(second.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(secondProxy));
+            snapshot.Racers[1].FinishPosition = 2;
             presentation.ApplyAcceptedSnapshot(snapshot);
             Assert.That(first.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(botProxy));
             Assert.That(second.GetComponent<ChaseCamera>().FollowTarget, Is.EqualTo(botProxy));

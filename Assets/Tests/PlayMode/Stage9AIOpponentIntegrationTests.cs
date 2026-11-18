@@ -177,6 +177,68 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator FinishedPlayerCyclesOnlyOwnCameraThenFallsBackWhenWatchedBotFinishes()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            Assert.That(humans.TryJoinKeyboard(keyboard, out LocalPlayer human), Is.True);
+            Assert.That(ai.TrySetSelectedBotCount(2), Is.True);
+            Assert.That(ai.PrepareRaceRoster(), Is.True, ai.LastRosterError);
+            LocalRaceSpectator spectator = root.AddComponent<LocalRaceSpectator>();
+            spectator.Configure(race, humans, ai);
+
+            Assert.That(race.StartRace(), Is.True);
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (!race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(race.RaceRunning, Is.True);
+            Assert.That(spectator.TryCycleTarget(human.PlayerIndex), Is.False);
+            while (!human.Racer.IsFinished)
+                Assert.That(race.ReportCheckpoint(human.Racer.RacerId,
+                    human.Racer.NextCheckpointIndex), Is.True);
+            Transform first = human.ChaseCamera.FollowTarget;
+            Assert.That(first, Is.AnyOf(ai.Drivers[0].transform, ai.Drivers[1].transform));
+
+            yield return PressAndRelease(keyboard, Key.Tab);
+            Transform selected = human.ChaseCamera.FollowTarget;
+            Assert.That(selected, Is.Not.EqualTo(first));
+            Assert.That(selected, Is.AnyOf(ai.Drivers[0].transform, ai.Drivers[1].transform));
+            AIDriverController watched = ai.Drivers[0].transform == selected ? ai.Drivers[0] : ai.Drivers[1];
+            while (!watched.Racer.IsFinished)
+                Assert.That(race.ReportCheckpoint(watched.Racer.RacerId,
+                    watched.Racer.NextCheckpointIndex), Is.True);
+            Assert.That(human.ChaseCamera.FollowTarget, Is.EqualTo(first));
+            race.ResetRace();
+            Assert.That(human.ChaseCamera.FollowTarget, Is.EqualTo(human.Vehicle.transform));
+        }
+
+        [UnityTest]
+        public IEnumerator FinishedGamepadPlayerCyclesOnlyItsSplitScreenCamera()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            Assert.That(humans.TryJoinKeyboard(keyboard, out LocalPlayer firstHuman), Is.True);
+            Assert.That(humans.TryJoinGamepad(pad, out LocalPlayer padOwner), Is.True);
+            Assert.That(ai.TrySetSelectedBotCount(1), Is.True);
+            Assert.That(ai.PrepareRaceRoster(), Is.True, ai.LastRosterError);
+            root.AddComponent<LocalRaceSpectator>().Configure(race, humans, ai);
+
+            Assert.That(race.StartRace(), Is.True);
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (!race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(race.RaceRunning, Is.True);
+            while (!padOwner.Racer.IsFinished)
+                Assert.That(race.ReportCheckpoint(padOwner.Racer.RacerId,
+                    padOwner.Racer.NextCheckpointIndex), Is.True);
+            Transform watchedBefore = padOwner.ChaseCamera.FollowTarget;
+            Assert.That(watchedBefore, Is.Not.EqualTo(padOwner.Vehicle.transform));
+            Assert.That(firstHuman.ChaseCamera.FollowTarget, Is.EqualTo(firstHuman.Vehicle.transform));
+
+            yield return PressAndRelease(pad, GamepadButton.RightShoulder);
+            Assert.That(padOwner.ChaseCamera.FollowTarget, Is.Not.EqualTo(watchedBefore));
+            Assert.That(firstHuman.ChaseCamera.FollowTarget, Is.EqualTo(firstHuman.Vehicle.transform),
+                "A spectator input from one paired pad cannot retarget another player's viewport.");
+        }
+
+        [UnityTest]
         public IEnumerator OneBotAutonomouslyCrossesOrderedTriggersAndFinishesThreeLaps()
         {
             Keyboard keyboard = InputSystem.AddDevice<Keyboard>();

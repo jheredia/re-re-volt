@@ -2,6 +2,7 @@ using System;
 using AI;
 using Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using Vehicle;
 
 namespace Presentation
@@ -13,6 +14,8 @@ namespace Presentation
         private RaceManager race;
         private VehicleManager humans;
         private AIManager bots;
+        private readonly RacerState[] selectedTargets = new RacerState[LocalPlayerRules.MaximumPlayers];
+        private readonly RacerState[] watchedTargets = new RacerState[LocalPlayerRules.MaximumPlayers];
         private bool subscribed;
 
         public void Configure(RaceManager raceManager, VehicleManager humanRoster, AIManager botRoster)
@@ -29,6 +32,43 @@ namespace Presentation
         private void OnEnable() => Subscribe();
         private void OnDisable() => Unsubscribe();
         private void OnDestroy() => Unsubscribe();
+
+        private void Update()
+        {
+            if (race == null || race.CurrentState != RaceManager.RaceState.Racing ||
+                Time.timeScale <= 0f || humans == null) return;
+            foreach (LocalPlayer owner in humans.Players)
+            {
+                if (!owner.Racer.IsFinished || !owner.IsConnected || !owner.User.valid) continue;
+                foreach (InputDevice device in owner.User.pairedDevices)
+                {
+                    if (!device.added || !device.enabled) continue;
+                    bool next = (device is Keyboard keyboard && keyboard.tabKey.wasPressedThisFrame) ||
+                                (device is Gamepad gamepad && gamepad.rightShoulder.wasPressedThisFrame);
+                    if (!next) continue;
+                    TryCycleTarget(owner.PlayerIndex);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Changes only this finished local player's camera target.</summary>
+        public bool TryCycleTarget(int playerIndex)
+        {
+            if (race == null || race.CurrentState != RaceManager.RaceState.Racing ||
+                humans == null || playerIndex < 0 || playerIndex >= selectedTargets.Length) return false;
+            foreach (LocalPlayer owner in humans.Players)
+            {
+                if (owner.PlayerIndex != playerIndex || !owner.Racer.IsFinished) continue;
+                RacerState current = watchedTargets[playerIndex];
+                RacerState next = FindNextUnfinished(owner.Racer, current?.CurrentPosition ?? -1);
+                if (next == null || next == current) return false;
+                selectedTargets[playerIndex] = next;
+                RefreshFinishedViews();
+                return true;
+            }
+            return false;
+        }
 
         private void Subscribe()
         {
@@ -61,8 +101,17 @@ namespace Presentation
             foreach (LocalPlayer owner in humans.Players)
             {
                 if (!owner.Racer.IsFinished || owner.ChaseCamera == null) continue;
-                Transform target = FindLeadingUnfinished(owner.Racer);
+                int slot = owner.PlayerIndex;
+                RacerState chosen = selectedTargets[slot];
+                Transform target = FindVehicle(chosen);
+                if (chosen == null || chosen.IsFinished || target == null)
+                {
+                    selectedTargets[slot] = null;
+                    chosen = FindNextUnfinished(owner.Racer, -1);
+                    target = FindVehicle(chosen);
+                }
                 if (target == null) continue;
+                watchedTargets[slot] = chosen;
                 owner.PresentationResponse?.SetSuspended(true);
                 if (owner.ChaseCamera.FollowTarget != target)
                 {
@@ -72,28 +121,40 @@ namespace Presentation
             }
         }
 
-        private Transform FindLeadingUnfinished(RacerState owner)
+        private RacerState FindNextUnfinished(RacerState owner, int afterPosition)
         {
-            int bestPosition = int.MaxValue;
-            Transform best = null;
+            RacerState leader = null;
+            RacerState next = null;
             foreach (LocalPlayer candidate in humans.Players)
-                Consider(candidate.Racer, candidate.Vehicle != null ? candidate.Vehicle.transform : null);
+                Consider(candidate.Racer, candidate.Vehicle != null);
             foreach (AIDriverController candidate in bots.Drivers)
-                if (candidate != null) Consider(candidate.Racer, candidate.transform);
-            return best;
+                if (candidate != null) Consider(candidate.Racer, true);
+            return next ?? leader;
 
-            void Consider(RacerState racer, Transform vehicle)
+            void Consider(RacerState racer, bool hasVehicle)
             {
-                if (racer == null || racer == owner || racer.IsFinished || vehicle == null ||
-                    racer.CurrentPosition >= bestPosition) return;
-                bestPosition = racer.CurrentPosition;
-                best = vehicle;
+                if (racer == null || racer == owner || racer.IsFinished || !hasVehicle) return;
+                if (leader == null || racer.CurrentPosition < leader.CurrentPosition) leader = racer;
+                if (racer.CurrentPosition > afterPosition &&
+                    (next == null || racer.CurrentPosition < next.CurrentPosition)) next = racer;
             }
+        }
+
+        private Transform FindVehicle(RacerState racer)
+        {
+            if (racer == null) return null;
+            foreach (LocalPlayer candidate in humans.Players)
+                if (candidate.Racer == racer && candidate.Vehicle != null) return candidate.Vehicle.transform;
+            foreach (AIDriverController candidate in bots.Drivers)
+                if (candidate != null && candidate.Racer == racer) return candidate.transform;
+            return null;
         }
 
         private void RestoreOwnViews()
         {
             if (humans == null) return;
+            Array.Clear(selectedTargets, 0, selectedTargets.Length);
+            Array.Clear(watchedTargets, 0, watchedTargets.Length);
             foreach (LocalPlayer owner in humans.Players)
             {
                 if (owner.Vehicle == null || owner.ChaseCamera == null) continue;

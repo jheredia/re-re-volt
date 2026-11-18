@@ -74,6 +74,12 @@ namespace ReReVolt.Tests.Online
                 Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
                 Assert.That(first, Does.Contain("BLOCKED"));
 
+                racing.Racers[0].FinishPosition = 1;
+                racing.Racers[0].FinishTime = 63.4f;
+                hud.ApplySnapshot(racing);
+                Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
+                Assert.That(first, Does.Contain("TAB/RB NEXT"));
+
                 string accepted = first;
                 racing.Epoch++;
                 hud.ApplySnapshot(racing);
@@ -87,6 +93,7 @@ namespace ReReVolt.Tests.Online
                 Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
                 Assert.That(first, Does.Contain("FINISHED #1"));
                 Assert.That(first, Does.Contain("01:13.2"));
+                Assert.That(first, Does.Contain("LOBBY REMATCH"));
             }
             finally
             {
