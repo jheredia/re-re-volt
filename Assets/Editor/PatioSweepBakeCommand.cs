@@ -102,6 +102,14 @@ public static class Stage9CGeneratedTrackBakeCommand
         if (!TrackCatalog.TryGet(id, out TrackDefinition definition) || definition.IsSceneAuthored ||
             !SceneTrackManifest.IsValidRevision(definition.ContentRevision))
             throw new InvalidOperationException("The generated track catalog entry is unavailable: " + id);
+        return Bake(definition, builder);
+    }
+
+    internal static string Bake(TrackDefinition definition, TrackRuntimeBuilder builder)
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Leave Play mode before baking a track.");
+        string id = definition.Id;
         string folder = SceneTrackManifest.SceneFolder + "/" + id;
         string scenePath = SceneTrackManifest.ScenePathFor(id);
         if (Directory.Exists(folder) || AssetDatabase.IsValidFolder(folder) || File.Exists(scenePath))

@@ -55,7 +55,7 @@ namespace Presentation
 
     /// <summary>
     /// Generated definitions remain the fallback. Explicit scene overrides take their four stable selection
-    /// slots; additional scene IDs follow the beta template in ordinal ID order.
+    /// slots; additional scene IDs follow the built-in courses in ordinal ID order.
     /// </summary>
     public static class TrackCatalog
     {
@@ -63,8 +63,8 @@ namespace Presentation
         public const string PatioSweepId = "sunset-patio-sweep";
         public const string MarketAislesId = "market-aisle-dash";
         public const string BridgeExhibitionId = "club-bridge-exhibition";
-        public const string BetaTemplateId = "custom-beta-track";
-        public const string BetaTemplateScenePath = "Assets/Scenes/Track_BetaTemplate.unity";
+        public const string CanalFreightYardId = "canal-freight-yard";
+        public const string GlasshouseRooftopId = "glasshouse-rooftop";
 
         private static readonly TrackDefinition[] entries =
         {
@@ -87,9 +87,6 @@ namespace Presentation
                 3, 12, Stage9CAuthoredTrackBuilder.BuildBridgeExhibition)
         };
 
-        private static readonly TrackDefinition betaTemplate = new(BetaTemplateId, "BETA TRACK TEMPLATE",
-            "EDITOR-AUTHORED TEST COURSE", "EDITABLE ROAD / 8 CHECKPOINTS", 3, 8,
-            null, BetaTemplateScenePath, "beta-template-v1");
         private static TrackDefinition[] localEntries = BuildSelectableEntries();
 
         // Generated builders remain a useful synchronous subset for existing callers.
@@ -131,9 +128,8 @@ namespace Presentation
 
         private static TrackDefinition[] BuildSelectableEntries(string manifestJson = null)
         {
-            var result = new List<TrackDefinition>(entries.Length + 1);
+            var result = new List<TrackDefinition>(entries.Length);
             result.AddRange(entries);
-            result.Add(betaTemplate);
             if (manifestJson == null)
             {
                 TextAsset asset = Resources.Load<TextAsset>(SceneTrackManifest.ResourceName);
@@ -177,7 +173,7 @@ namespace Presentation
             catch (Exception exception)
             {
                 Debug.LogError("[TrackCatalog] Invalid scene track manifest: " + exception.Message);
-                return new[] { entries[0], entries[1], entries[2], entries[3], betaTemplate };
+                return (TrackDefinition[])entries.Clone();
             }
             return result.ToArray();
         }
@@ -200,11 +196,6 @@ namespace Presentation
         public static bool TryGetLocal(string id, out TrackDefinition definition)
         {
             if (TryGet(id, out definition)) return true;
-            if (string.Equals(id, betaTemplate.Id, StringComparison.Ordinal))
-            {
-                definition = betaTemplate;
-                return true;
-            }
             // Saved in-game layouts are discovered at runtime and are not part of
             // the static scene catalog. Preferences must recognize the same local
             // entries that TrackSession can select after the editor saves a draft.

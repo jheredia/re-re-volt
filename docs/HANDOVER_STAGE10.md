@@ -1,5 +1,28 @@
 # Stage 10 handover — Relay foundation in progress
 
+## 2026-11-19 showcase courses and Editor compile fix
+
+The two spectator assertions that blocked Editor compilation now use constraints
+supported by the project's NUnit version. The isolated Unity 6000.6.0f1 import
+compiled the fix. No PlayMode suite was run.
+
+Glasshouse Rooftop and Canal Freight Yard replace the beta template and
+Neighborhood in the local and Relay catalogs and build scene list. The retired
+scene assets remain available for editing, and the beta template still backs
+the Editor authoring workflow. The original four fixed tracks remain playable
+options. Both showcase courses are saved editable Unity scenes in
+`Assets/Scenes/CustomTracks`, built with
+`ShowcaseTrackBakeCommand.BakeBoth` in the isolated project. Each has a
+four-place grid, a three-lap route, ordered gates, baked AI steering points,
+recovery poses, four pickups, and a jump crest with a continuous landing.
+
+Rooftop scenery includes a greenhouse, planted beds, and a city backdrop.
+Freight scenery includes cranes, a barge, a warehouse, and stacked containers.
+The materials include new tile, rubber, steel, and concrete surface textures.
+Both scenes passed the Editor bake's structural validation. Drive feel and
+jump landings, independent AI laps, in-game visual readability, and a live
+Relay session on a showcase course remain pending.
+
 ## 2026-11-18 combat, collisions, and finish spectating — source checkpoint
 
 The local Bolt and host-authoritative online Bolt now share a bounded hit response:

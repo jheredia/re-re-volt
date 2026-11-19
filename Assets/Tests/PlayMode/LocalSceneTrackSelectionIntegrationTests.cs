@@ -14,6 +14,7 @@ namespace Tests.PlayMode
 {
     public sealed class LocalSceneTrackSelectionIntegrationTests : InputTestFixture
     {
+        private static readonly string CoursePath = SceneTrackManifest.ScenePathFor(TrackCatalog.CanalFreightYardId);
         private GameObject root;
         private string savedPreferences;
         private bool hadPreferences;
@@ -38,35 +39,35 @@ namespace Tests.PlayMode
             Assert.That(bootstrap.AIManager.TrySetSelectedBotCount(1), Is.True);
 
             for (int index = 0; index < 4; index++) Assert.That(bootstrap.TryCycleTrack(1), Is.True);
-            Assert.That(bootstrap.TrackSession.SelectedTrackId, Is.EqualTo(TrackCatalog.BetaTemplateId));
+            Assert.That(bootstrap.TrackSession.SelectedTrackId, Is.EqualTo(TrackCatalog.CanalFreightYardId));
             Assert.That(bootstrap.TrackLoadPending, Is.True);
             Assert.That(bootstrap.Presentation.SelectedTrackAvailable, Is.False);
             Assert.That(bootstrap.Presentation.LobbyText, Does.Contain("START LOCKED"));
             Assert.That(bootstrap.TryCycleTrack(1), Is.False, "Selection is locked while the additive scene loads.");
             yield return WaitForTrack(bootstrap);
 
-            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.BetaTemplateId));
+            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.CanalFreightYardId));
             Assert.That(bootstrap.CircuitRoot.GetComponent<TrackAuthoringRoot>(), Is.Not.Null);
             Assert.That(bootstrap.Grid, Has.Length.EqualTo(4));
-            Assert.That(bootstrap.Checkpoints, Has.Length.EqualTo(8));
+            Assert.That(bootstrap.Checkpoints, Has.Length.EqualTo(11));
             Assert.That(bootstrap.RaceManager.TotalLaps, Is.EqualTo(3));
             Assert.That(bootstrap.Presentation.SelectedTrackAvailable, Is.True);
-            Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.BetaTemplateId));
+            Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.CanalFreightYardId));
             Assert.That(bootstrap.AIManager.SelectedBotCount, Is.EqualTo(1));
             Assert.That(bootstrap.WeaponManager.Pickups, Has.Count.EqualTo(4));
-            Assert.That(SceneManager.GetSceneByPath(TrackCatalog.BetaTemplateScenePath).isLoaded, Is.True);
+            Assert.That(SceneManager.GetSceneByPath(CoursePath).isLoaded, Is.True);
 
             Assert.That(bootstrap.AIManager.PrepareRaceRoster(), Is.True);
             Assert.That(bootstrap.AIManager.ActiveBotCount, Is.EqualTo(1));
             Assert.That(bootstrap.RaceManager.StartRace(), Is.True);
             bootstrap.RaceManager.ResetRace();
             Assert.That(bootstrap.AIManager.ReleaseBotsForLobby(), Is.True);
-            Assert.That(bootstrap.TryCycleTrack(1), Is.True);
+            Assert.That(bootstrap.TryCycleTrack(-1), Is.True);
             yield return WaitForTrack(bootstrap);
-            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.WorkshopCircuitId));
+            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.BridgeExhibitionId));
             Assert.That(bootstrap.CircuitRoot.GetComponent<TrackAuthoringRoot>(), Is.Null);
-            Assert.That(SceneManager.GetSceneByPath(TrackCatalog.BetaTemplateScenePath).isLoaded, Is.False);
-            Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.WorkshopCircuitId));
+            Assert.That(SceneManager.GetSceneByPath(CoursePath).isLoaded, Is.False);
+            Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.BridgeExhibitionId));
             Assert.That(bootstrap.VehicleManager.Players, Has.Count.EqualTo(1));
             Assert.That(human.IsConnected, Is.True);
         }
@@ -83,7 +84,7 @@ namespace Tests.PlayMode
             Object.Destroy(root);
             root = null;
             yield return new WaitForSecondsRealtime(.5f);
-            Scene scene = SceneManager.GetSceneByPath(TrackCatalog.BetaTemplateScenePath);
+            Scene scene = SceneManager.GetSceneByPath(CoursePath);
             Assert.That(!scene.IsValid() || !scene.isLoaded, Is.True,
                 "Canceled additive loading must release the authored scene.");
         }
@@ -101,7 +102,7 @@ namespace Tests.PlayMode
             if (root != null) Object.Destroy(root);
             if (GameManager.Instance != null) Object.Destroy(GameManager.Instance.gameObject);
             yield return null;
-            Scene scene = SceneManager.GetSceneByPath(TrackCatalog.BetaTemplateScenePath);
+            Scene scene = SceneManager.GetSceneByPath(CoursePath);
             if (scene.IsValid() && scene.isLoaded)
             {
                 AsyncOperation unload = SceneManager.UnloadSceneAsync(scene);

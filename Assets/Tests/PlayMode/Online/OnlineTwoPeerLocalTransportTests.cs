@@ -19,6 +19,7 @@ namespace ReReVolt.Tests.Online
     public sealed class OnlineTwoPeerLocalTransportTests : InputTestFixture
     {
         private const ushort Port = 37993;
+        private static readonly string CoursePath = SceneTrackManifest.ScenePathFor(TrackCatalog.GlasshouseRooftopId);
         private GameObject hostRoot, clientRoot;
         private NetworkManager hostNetwork, clientNetwork;
         private OnlineLobbyProtocol hostLobby, clientLobby;
@@ -39,12 +40,12 @@ namespace ReReVolt.Tests.Online
             { TickLobbies(); yield return null; }
             Assert.That(hostRound.IsHostRound && clientRound.IsRoundActive, Is.True);
             Assert.That(clientLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Racing));
-            Assert.That(LoadedTemplateSceneCount(), Is.EqualTo(2), "Each peer owns its own additive scene instance.");
+            Assert.That(LoadedCourseSceneCount(), Is.EqualTo(2), "Each peer owns its own additive scene instance.");
             int authoritativeTriggers = 0, visualOnlyScenes = 0;
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
                 Scene scene = SceneManager.GetSceneAt(i);
-                if (scene.path != TrackCatalog.BetaTemplateScenePath) continue;
+                if (scene.path != CoursePath) continue;
                 int enabled = 0;
                 foreach (GameObject root in scene.GetRootGameObjects())
                     foreach (Collider collider in root.GetComponentsInChildren<Collider>(true))
@@ -58,12 +59,12 @@ namespace ReReVolt.Tests.Online
             hostLobby.PublishAuthoritySnapshot();
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.Rematch });
             deadline = Time.realtimeSinceStartup + 5f;
-            while ((hostRound.IsRoundActive || clientRound.IsRoundActive || LoadedTemplateSceneCount() != 0) &&
+            while ((hostRound.IsRoundActive || clientRound.IsRoundActive || LoadedCourseSceneCount() != 0) &&
                    Time.realtimeSinceStartup < deadline)
             { TickLobbies(); yield return null; }
             Assert.That(hostRound.IsRoundActive || clientRound.IsRoundActive, Is.False);
-            Assert.That(LoadedTemplateSceneCount(), Is.Zero, "Rematch must unload both authored scenes.");
-            Assert.That(hostLobby.Snapshot.TrackId, Is.EqualTo(TrackCatalog.BetaTemplateId));
+            Assert.That(LoadedCourseSceneCount(), Is.Zero, "Rematch must unload both authored scenes.");
+            Assert.That(hostLobby.Snapshot.TrackId, Is.EqualTo(TrackCatalog.GlasshouseRooftopId));
 
             yield return SelectAndReadyScene();
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.Start });
@@ -73,14 +74,14 @@ namespace ReReVolt.Tests.Online
             { TickLobbies(); yield return null; }
             Assert.That(hostRound.IsHostRound && clientRound.IsRoundActive, Is.True,
                 "The same authored scene must load again for a rematch.");
-            Assert.That(LoadedTemplateSceneCount(), Is.EqualTo(2));
+            Assert.That(LoadedCourseSceneCount(), Is.EqualTo(2));
             clientNetwork.Shutdown();
             deadline = Time.realtimeSinceStartup + 5f;
-            while ((hostRound.IsRoundActive || LoadedTemplateSceneCount() != 0) &&
+            while ((hostRound.IsRoundActive || LoadedCourseSceneCount() != 0) &&
                    Time.realtimeSinceStartup < deadline)
             { TickLobbies(); yield return null; }
             Assert.That(hostRound.IsRoundActive, Is.False);
-            Assert.That(LoadedTemplateSceneCount(), Is.Zero, "Peer loss must unload the host's track scene.");
+            Assert.That(LoadedCourseSceneCount(), Is.Zero, "Peer loss must unload the host's track scene.");
         }
 
         [UnityTest]
@@ -93,15 +94,15 @@ namespace ReReVolt.Tests.Online
             while (clientLobby.Snapshot?.Phase != OnlinePhase.Loading && Time.realtimeSinceStartup < deadline)
             { TickLobbies(); yield return null; }
             Assert.That(clientLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Loading));
-            clientLobby.ReportTrackLoaded(true, TrackCatalog.BetaTemplateId, "mismatched-revision", clientLobby.Snapshot.Round);
+            clientLobby.ReportTrackLoaded(true, TrackCatalog.GlasshouseRooftopId, "mismatched-revision", clientLobby.Snapshot.Round);
             deadline = Time.realtimeSinceStartup + 5f;
             while ((hostLobby.Snapshot.Phase != OnlinePhase.Lobby || clientLobby.Snapshot.Phase != OnlinePhase.Lobby ||
-                    LoadedTemplateSceneCount() != 0) && Time.realtimeSinceStartup < deadline)
+                    LoadedCourseSceneCount() != 0) && Time.realtimeSinceStartup < deadline)
             { TickLobbies(); yield return null; }
             Assert.That(hostLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Lobby));
             Assert.That(clientLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Lobby));
             Assert.That(hostRound.IsRoundActive || clientRound.IsRoundActive, Is.False);
-            Assert.That(LoadedTemplateSceneCount(), Is.Zero);
+            Assert.That(LoadedCourseSceneCount(), Is.Zero);
         }
 
         private IEnumerator ConnectScenePeers()
@@ -138,11 +139,11 @@ namespace ReReVolt.Tests.Online
 
         private IEnumerator SelectAndReadyScene()
         {
-            hostLobby.Submit(new LobbyCommand { Action = LobbyAction.SelectTrack, TrackId = TrackCatalog.BetaTemplateId });
+            hostLobby.Submit(new LobbyCommand { Action = LobbyAction.SelectTrack, TrackId = TrackCatalog.GlasshouseRooftopId });
             float deadline = Time.realtimeSinceStartup + 5f;
-            while (clientLobby.Snapshot?.TrackId != TrackCatalog.BetaTemplateId && Time.realtimeSinceStartup < deadline)
+            while (clientLobby.Snapshot?.TrackId != TrackCatalog.GlasshouseRooftopId && Time.realtimeSinceStartup < deadline)
             { TickLobbies(); yield return null; }
-            Assert.That(clientLobby.Snapshot.TrackContentRevision, Is.EqualTo("beta-template-v1"));
+            Assert.That(clientLobby.Snapshot.TrackContentRevision, Is.EqualTo("showcase-v1"));
             uint hostId = 0, clientId = 0;
             foreach (LobbyRacer racer in hostLobby.Snapshot.Racers)
                 if (racer.Peer == hostLobby.LocalPeer) hostId = racer.Id;
@@ -164,11 +165,11 @@ namespace ReReVolt.Tests.Online
             return true;
         }
 
-        private static int LoadedTemplateSceneCount()
+        private static int LoadedCourseSceneCount()
         {
             int count = 0;
             for (int i = 0; i < SceneManager.sceneCount; i++)
-                if (SceneManager.GetSceneAt(i).path == TrackCatalog.BetaTemplateScenePath) count++;
+                if (SceneManager.GetSceneAt(i).path == CoursePath) count++;
             return count;
         }
 

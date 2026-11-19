@@ -33,7 +33,7 @@ namespace Presentation
             {
                 if (track == null || !IsValidId(track.Id) || !ids.Add(track.Id) ||
                     track.OverridesBuiltIn != IsBuiltInTrackId(track.Id) ||
-                    string.Equals(track.Id, TrackCatalog.BetaTemplateId, StringComparison.Ordinal) ||
+                    string.Equals(track.Id, "custom-beta-track", StringComparison.Ordinal) ||
                     string.IsNullOrWhiteSpace(track.DisplayName) ||
                     string.IsNullOrWhiteSpace(track.Description) ||
                     !IsValidRevision(track.ContentRevision) ||
