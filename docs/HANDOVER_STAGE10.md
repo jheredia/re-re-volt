@@ -1,5 +1,20 @@
 # Stage 10 handover — Relay foundation in progress
 
+## Glasshouse Rooftop scenery polish
+
+`rooftop-v3` extends the outdoor straight to the parapet. Its first two gates
+and finish gate cover the passing width. The outdoor hairpin has taller foam
+curbs and chevron boards. The greenhouse uses lower opacity glazing, shaped
+plants, tagged center pots, seed trays and shelves. The outside turn has
+painted edge marks and a limestone fountain. The crate ramps and drop have
+guard walls, with shaded timber grain and hazard strips on the drivable ramp
+prefab and a separate dark board texture on support crates. Solar panels,
+tools and planters dress the elevated and landing sections.
+
+The original seven review cameras were retained for the new scenes. The
+Unity bake and renders are authoring evidence; race completion, ramp
+clearance at speed, passing on the full straight, and AI remain PlayMode checks.
+
 ## Glasshouse Rooftop scenery draft
 
 The revised scene uses the approved outdoor opening straight and hairpin,

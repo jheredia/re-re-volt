@@ -143,7 +143,7 @@ namespace ReReVolt.Tests.Online
             float deadline = Time.realtimeSinceStartup + 5f;
             while (clientLobby.Snapshot?.TrackId != TrackCatalog.GlasshouseRooftopId && Time.realtimeSinceStartup < deadline)
             { TickLobbies(); yield return null; }
-            Assert.That(clientLobby.Snapshot.TrackContentRevision, Is.EqualTo("rooftop-v2"));
+            Assert.That(clientLobby.Snapshot.TrackContentRevision, Is.EqualTo("rooftop-v3"));
             uint hostId = 0, clientId = 0;
             foreach (LobbyRacer racer in hostLobby.Snapshot.Racers)
                 if (racer.Peer == hostLobby.LocalPeer) hostId = racer.Id;

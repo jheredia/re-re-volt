@@ -9,26 +9,28 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>Authors the approved rooftop layout. The saved scene is the editable race asset.</summary>
-public static class GlasshouseRooftopAuthoring
+public static partial class GlasshouseRooftopAuthoring
 {
     private const string Id = TrackCatalog.GlasshouseRooftopId;
     private const float RoofHeight = 2.9f;
     private const float ClimbHeight = 1.05f;
     private const float LaneWidth = 6.6f;
+    private const float PassingLeftEdge = -15.35f;
+    private const float PassingRightEdge = -26.28f;
     private const int CheckpointCount = 10;
 
     public static void BakeDraft()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/FrontEnd.unity", OpenSceneMode.Single);
         var definition = new TrackDefinition(Id, "Glasshouse Rooftop", "Outdoor hairpin and roof drop",
-            "Terracotta and box ramps", 3, CheckpointCount, null, contentRevision: "rooftop-v2");
+            "Terracotta and box ramps", 3, CheckpointCount, null, contentRevision: "rooftop-v3");
         string path = Stage9CGeneratedTrackBakeCommand.Bake(definition, (race, _, _) => new Draft(race));
         Debug.Log("[Glasshouse] Saved " + path);
     }
 
     private static Vector3 P(float x, float z, float y = 0f) => new(x, y, z);
 
-    private sealed class Draft : ITrackRuntime
+    private sealed partial class Draft : ITrackRuntime
     {
         private readonly List<Object> transientAssets = new();
         private readonly List<Vector3> route = new();
@@ -57,7 +59,9 @@ public static class GlasshouseRooftopAuthoring
                 charcoal = Mat("Charcoal", new Color(.11f, .15f, .14f));
                 moss = Mat("Garden leaves", new Color(.31f, .47f, .16f));
                 flower = Mat("Pale purple flowers", new Color(.63f, .40f, .71f));
-                glass = Mat("Sage greenhouse glass", new Color(.51f, .74f, .65f, .24f));
+                glass = Mat("Weathered greenhouse glazing", new Color(.84f, .96f, .92f, .38f));
+                glass.mainTexture = GlassTexture();
+                glass.SetFloat("_Smoothness", .88f);
                 SetTranslucent(glass);
 
                 BuildVenue();
@@ -138,7 +142,7 @@ public static class GlasshouseRooftopAuthoring
                 props.Ramp(benches, "Bench return ramp", P(1.5f, z, .74f), P(-1.3f, z), 2.1f);
                 props.Planter(benches, P(3.7f, z + (z < 0 ? -.75f : .75f), .74f), .63f);
             }
-            for (int i = 0; i < 5; i++) props.Planter(greenhouse, P(i * 3.8f, -.55f + i % 2 * .28f), .76f);
+            DressInterior(greenhouse);
 
             Transform pots = Group("Terrace gardens");
             for (int row = 0; row < 2; row++)
@@ -158,8 +162,7 @@ public static class GlasshouseRooftopAuthoring
                         position + Vector3.up * .56f, Vector3.one * .42f, flower);
                 }
             }
-            foreach (float x in new[] { 3f, 9f, 15f })
-                props.Planter(pots, P(x, -12.45f), 1.55f);
+            DressOpening(pots);
             Box(pots, "Tool shed", P(30, 12.5f, 1.58f), new Vector3(5.6f, 3.1f, 4.8f), green);
             Box(pots, "Shed roof", P(30, 12.5f, 3.23f),
                 new Vector3(6f, .17f, 5.2f), slate);
@@ -246,24 +249,18 @@ public static class GlasshouseRooftopAuthoring
                 new Vector3(12.2f, .36f, .25f), cream, true);
             props.Ramp(road, "Roof drop and landing", P(-8, -9, RoofHeight), P(-8, -17), LaneWidth);
 
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 20; i++)
             for (int row = 0; row < 2; row++)
-                Box(road, "Start tape checker", P(4 + row * .46f, -21.85f + i * .52f, .018f),
+                Box(road, "Start tape checker", P(4 + row * .46f, PassingRightEdge + .40f + i * .52f, .018f),
                     new Vector3(.46f, .020f, .52f), (i + row) % 2 == 0 ? cream : charcoal);
             Vector3[] turnCues = { P(13,-19), P(31,-18), P(34,-9), P(26,-2), P(15,-2.55f),
                 P(0,-2.8f), P(-17,-2), P(-31,0), P(-34,8.4f,.51f), P(-21,20,1.89f),
                 P(-9,18.8f, RoofHeight), P(-8,10, RoofHeight), P(-8,-5, RoofHeight), P(-8,-15,.73f) };
             foreach (Vector3 cue in turnCues) Arrow(road, cue);
 
-            for (int i = 0; i < 9; i++)
-            {
-                Box(road, "Hairpin foam curb", P(35 + (i < 4 ? i : 8 - i) * 1.05f, -18.5f + i * 2.03f, .26f),
-                    new Vector3(1.27f, .52f, .68f), i % 2 == 0 ? cream : green, true);
-            }
-            for (int i = 0; i < 10; i++)
-            foreach (int side in new[] { -1, 1 })
-                Box(road, "Outdoor edge tape", P(5.5f + i * 2.35f, -19 + side * 3.32f, .015f),
-                    new Vector3(1.32f, .014f, .095f), cream);
+            DressHairpin(road);
+            DressOutsideTurn(road);
+            DressRoofAndDrop(road);
         }
 
         private void AuthorRace(RaceManager race)
@@ -289,6 +286,13 @@ public static class GlasshouseRooftopAuthoring
                 var collider = trigger.gameObject.AddComponent<BoxCollider>();
                 collider.isTrigger = true;
                 collider.size = new Vector3(LaneWidth + .1f, 2.7f, .85f);
+                if (i is 0 or 1 or 9)
+                {
+                    // These gates face east. Keep the entire widened passing lane inside lap authority.
+                    float passingCenter = (PassingLeftEdge + PassingRightEdge) * .5f;
+                    trigger.position += Vector3.forward * (passingCenter - trigger.position.z);
+                    collider.size = new Vector3(PassingLeftEdge - PassingRightEdge, 2.7f, .85f);
+                }
                 var checkpoint = trigger.gameObject.AddComponent<RaceCheckpoint>();
                 checkpoint.Configure(race, i, recovery);
                 Checkpoints[i] = checkpoint;

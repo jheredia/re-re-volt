@@ -19,6 +19,8 @@ internal sealed class TrackSceneryLibrary
         EnsureFolder();
         Material plywood = MaterialAsset("Plywood", new Color(.69f, .46f, .24f));
         Material slat = MaterialAsset("Crate slats", new Color(.47f, .28f, .14f));
+        ApplyTimberFinish(plywood, "Ramp deck grain", true);
+        ApplyTimberFinish(slat, "Crate board grain", false);
         Material frame = MaterialAsset("Painted green steel", new Color(.20f, .35f, .25f));
         Material leaf = MaterialAsset("Leaf green", new Color(.29f, .46f, .16f));
         Material terracotta = MaterialAsset("Terracotta", new Color(.67f, .30f, .20f));
@@ -56,6 +58,45 @@ internal sealed class TrackSceneryLibrary
             root.gameObject.AddComponent<NearCameraPresentationOccludable>()
                 .Configure(NearCameraOcclusionKind.Decoration);
         });
+    }
+
+    private static void ApplyTimberFinish(Material material, string name, bool deck)
+    {
+        string path = $"{Folder}/{name}.asset";
+        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (texture == null)
+        {
+            const int size = 256;
+            texture = new Texture2D(size, size, TextureFormat.RGB24, true)
+                { name = name, wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
+            var pixels = new Color32[size * size];
+            var random = new System.Random(deck ? 702 : 331);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float grain = Mathf.Sin(x * 1.2f + Mathf.Sin(y * .036f) * 2.1f) * .045f
+                    + Mathf.Sin(x * .52f - y * .013f) * .068f + ((float)random.NextDouble() - .5f) * .09f;
+                bool seam = (x + 2) % 64 < 3;
+                Color wood = deck ? new Color(.68f, .49f, .31f) : new Color(.38f, .24f, .14f);
+                wood *= 1 + grain - (seam ? .39f : 0f);
+                if (deck && (x < 10 || x > 245))
+                    wood = Color.Lerp(wood, new Color(.91f, .78f, .38f), .68f + grain);
+                if (deck && y >= 13 && y <= 26)
+                    wood = Color.Lerp(wood, ((x + y * 2) / 15) % 2 == 0
+                        ? new Color(.91f, .69f, .22f) : new Color(.18f, .19f, .17f), .84f + grain);
+                if (deck && (Mathf.Abs(x - 16) < 2 || Mathf.Abs(x - 238) < 2) && y % 49 < 3)
+                    wood = new Color(.25f, .26f, .24f);
+                wood.a = 1f;
+                pixels[y * size + x] = wood;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(true, false);
+            AssetDatabase.CreateAsset(texture, path);
+        }
+        if (material.mainTexture == texture) return;
+        material.mainTexture = texture;
+        material.color = Color.white;
+        EditorUtility.SetDirty(material);
     }
 
     internal void Ramp(Transform parent, string name, Vector3 start, Vector3 end, float width)
