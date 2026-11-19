@@ -26,8 +26,10 @@ namespace Presentation
             Keyboard keys = Keyboard.current;
             if (keys != null)
             {
-                if (keys.f10Key.wasPressedThisFrame) SetTimingVisible(!TimingVisible);
-                if (keys.backquoteKey.wasPressedThisFrame) SetGeometryVisible(!GeometryVisible);
+                if (keys.f10Key.wasPressedThisFrame || keys.pKey.wasPressedThisFrame)
+                    SetTimingVisible(!TimingVisible);
+                if (keys.backquoteKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame)
+                    SetGeometryVisible(!GeometryVisible);
             }
 
             if (!TimingVisible) return;

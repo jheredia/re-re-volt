@@ -70,6 +70,27 @@ namespace Tests.EditMode
                 DirectionAwareWheelColliderModel.MinimumOpposeMotionBrakeFraction));
         }
 
+        [TestCase(1f, -1.1f)]
+        [TestCase(-1f, 1.1f)]
+        public void DirectionAwareDriveAllowsMotorTorqueAgainstSlowUphillRollback(float throttle, float rollback)
+        {
+            DirectionAwareDriveDecision restart = DirectionAwareWheelColliderModel.EvaluateDrive(
+                throttle, 0f, rollback, 1.2f, 25f, hasUphillTraction: true);
+            Assert.That(restart.IsOpposingMotion, Is.False);
+            Assert.That(restart.MotorInput, Is.EqualTo(throttle));
+            Assert.That(restart.BrakeFraction, Is.Zero);
+
+            DirectionAwareDriveDecision flat = DirectionAwareWheelColliderModel.EvaluateDrive(
+                throttle, 0f, rollback, 1.2f, 25f);
+            DirectionAwareDriveDecision manualBrake = DirectionAwareWheelColliderModel.EvaluateDrive(
+                throttle, .5f, rollback, 1.2f, 25f, hasUphillTraction: true);
+            DirectionAwareDriveDecision fast = DirectionAwareWheelColliderModel.EvaluateDrive(
+                throttle, 0f, rollback * 4f, 5f, 25f, hasUphillTraction: true);
+            Assert.That(flat.IsOpposingMotion, Is.True);
+            Assert.That(manualBrake.IsOpposingMotion, Is.True);
+            Assert.That(fast.IsOpposingMotion, Is.True);
+        }
+
         [Test]
         public void DirectionAwareDriveSwitchesPromptlyBelowThresholdAndHonorsNeutralAndSpeedCap()
         {

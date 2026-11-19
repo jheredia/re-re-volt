@@ -407,6 +407,30 @@ namespace Vehicle
 
         #region Motor
 
+        internal DirectionAwareDriveDecision EvaluateDirectionAwareDrive(float signedLongitudinalSpeed)
+        {
+            float speed = SpeedMetersPerSecond;
+            bool hasUphillTraction = false;
+            if (speed < DirectionAwareWheelColliderModel.UphillRestartSpeed &&
+                Mathf.Abs(signedLongitudinalSpeed) > DirectionAwareWheelColliderModel.DirectionSwitchSpeed &&
+                ThrottleInput * signedLongitudinalSpeed < 0f && BrakeInput <= 0f && combatMotor > 0f)
+            {
+                Vector3 requestedDirection = transform.forward * Mathf.Sign(ThrottleInput);
+                hasUphillTraction = CanDriveUphill(wheelRL, requestedDirection) ||
+                                    CanDriveUphill(wheelRR, requestedDirection);
+            }
+            return DirectionAwareWheelColliderModel.EvaluateDrive(ThrottleInput, BrakeInput,
+                signedLongitudinalSpeed, speed, maxSpeed, hasUphillTraction);
+        }
+
+        private static bool CanDriveUphill(WheelCollider wheel, Vector3 requestedDirection)
+        {
+            if (!wheel.GetGroundHit(out WheelHit hit) || hit.collider == null ||
+                hit.collider.attachedRigidbody != null || hit.normal.y < .8f) return false;
+
+            return Vector3.ProjectOnPlane(requestedDirection, hit.normal).y >= .12f;
+        }
+
         private void HandleMotor()
         {
             float currentSpeed = vehicleRigidBody.linearVelocity.magnitude;

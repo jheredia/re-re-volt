@@ -92,6 +92,7 @@ namespace Vehicle
     {
         public const float ThrottleDeadZone = .1f;
         public const float DirectionSwitchSpeed = .75f;
+        internal const float UphillRestartSpeed = 2.5f;
         public const float MinimumOpposeMotionBrakeFraction = .65f;
         public const float HighSpeedSteeringMultiplier = .55f;
         public const float ReverseSteeringMultiplier = .72f;
@@ -100,9 +101,10 @@ namespace Vehicle
         /// <summary>
         /// Opposite-direction input first produces symmetric braking and zero motor torque. Below the switch
         /// speed, requested torque takes over immediately so a WheelCollider cannot remain held at neutral.
+        /// A grounded hill start can use motor torque against slow rollback with the brake released.
         /// </summary>
         public static DirectionAwareDriveDecision EvaluateDrive(float throttleInput, float manualBrakeInput,
-            float signedLongitudinalSpeed, float totalSpeed, float maximumSpeed)
+            float signedLongitudinalSpeed, float totalSpeed, float maximumSpeed, bool hasUphillTraction = false)
         {
             float throttle = UnityEngine.Mathf.Clamp(throttleInput, -1f, 1f);
             float manualBrake = UnityEngine.Mathf.Clamp01(manualBrakeInput);
@@ -112,7 +114,8 @@ namespace Vehicle
             bool opposingMotion = requested != LongitudinalDirection.Stationary &&
                                   travelling != LongitudinalDirection.Stationary && requested != travelling;
 
-            if (opposingMotion)
+            bool restartingUphill = hasUphillTraction && manualBrake == 0f && totalSpeed < UphillRestartSpeed;
+            if (opposingMotion && !restartingUphill)
             {
                 float opposeBrake = UnityEngine.Mathf.Lerp(MinimumOpposeMotionBrakeFraction, 1f,
                     UnityEngine.Mathf.Abs(throttle));
@@ -164,9 +167,7 @@ namespace Vehicle
         public void FixedStep(VehicleController vehicle)
         {
             float signedLongitudinalSpeed = vehicle.SignedLongitudinalSpeed;
-            DirectionAwareDriveDecision drive = DirectionAwareWheelColliderModel.EvaluateDrive(
-                vehicle.ThrottleInput, vehicle.BrakeInput, signedLongitudinalSpeed, vehicle.SpeedMetersPerSecond,
-                vehicle.MaximumSpeedMetersPerSecond);
+            DirectionAwareDriveDecision drive = vehicle.EvaluateDirectionAwareDrive(signedLongitudinalSpeed);
             float targetSteerAngle = DirectionAwareWheelColliderModel.CalculateTargetSteerAngle(
                 vehicle.SteerInput, vehicle.ThrottleInput, signedLongitudinalSpeed,
                 vehicle.MaximumSpeedMetersPerSecond, vehicle.MaximumSteerAngle, vehicle.CombatSteeringMultiplier);
@@ -279,9 +280,7 @@ namespace Vehicle
         public void FixedStep(VehicleController vehicle)
         {
             float signedLongitudinalSpeed = vehicle.SignedLongitudinalSpeed;
-            DirectionAwareDriveDecision drive = BalancedArcadeYawModel.EvaluateDrive(
-                vehicle.ThrottleInput, vehicle.BrakeInput, signedLongitudinalSpeed,
-                vehicle.SpeedMetersPerSecond, vehicle.MaximumSpeedMetersPerSecond);
+            DirectionAwareDriveDecision drive = vehicle.EvaluateDirectionAwareDrive(signedLongitudinalSpeed);
             float targetSteerAngle = DirectionAwareWheelColliderModel.CalculateTargetSteerAngle(
                 vehicle.SteerInput, vehicle.ThrottleInput, signedLongitudinalSpeed,
                 vehicle.MaximumSpeedMetersPerSecond, vehicle.MaximumSteerAngle,
@@ -493,9 +492,7 @@ namespace Vehicle
         public void FixedStep(VehicleController vehicle)
         {
             float signedLongitudinalSpeed = vehicle.SignedLongitudinalSpeed;
-            DirectionAwareDriveDecision drive = DeliberateDriftModel.EvaluateDrive(vehicle.ThrottleInput,
-                vehicle.BrakeInput, signedLongitudinalSpeed, vehicle.SpeedMetersPerSecond,
-                vehicle.MaximumSpeedMetersPerSecond);
+            DirectionAwareDriveDecision drive = vehicle.EvaluateDirectionAwareDrive(signedLongitudinalSpeed);
             float targetSteerAngle = DirectionAwareWheelColliderModel.CalculateTargetSteerAngle(
                 vehicle.SteerInput, vehicle.ThrottleInput, signedLongitudinalSpeed,
                 vehicle.MaximumSpeedMetersPerSecond, vehicle.MaximumSteerAngle,

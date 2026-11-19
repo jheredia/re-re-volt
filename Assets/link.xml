@@ -2,5 +2,6 @@
   <assembly fullname="UnityEngine.PhysicsModule">
     <!-- Native primitive creation is invisible to the managed linker. -->
     <type fullname="UnityEngine.SphereCollider" preserve="all" />
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all" />
   </assembly>
 </linker>
