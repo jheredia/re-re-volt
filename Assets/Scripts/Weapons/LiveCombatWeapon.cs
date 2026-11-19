@@ -75,7 +75,8 @@ namespace Weapons
         {
             if (!IsArmed) return true;
             // A shallow volume prevents hitting cars that jump over the slick.
-            int count = Physics.OverlapBoxNonAlloc(transform.position + Vector3.up * .35f,
+            Vector3 center = transform.position + transform.up * .35f;
+            int count = Physics.OverlapBoxNonAlloc(center,
                 new Vector3(oilRadius, .5f, oilRadius), overlaps, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
             if (count == overlaps.Length) return false;
             // Stable slot ordering resolves simultaneous entrants independently of PhysX query order.
@@ -84,9 +85,9 @@ namespace Weapons
                 {
                     LocalPlayer target = owner.ResolvePlayer(overlaps[i]);
                     if (target == null || target.PlayerIndex != slot || (target == Shooter && Age < shooterGrace)) continue;
-                    Vector3 nearest = overlaps[i].ClosestPoint(transform.position + Vector3.up * .35f);
-                    Vector3 horizontal = Vector3.ProjectOnPlane(nearest - transform.position, Vector3.up);
-                    if (horizontal.sqrMagnitude > oilRadius * oilRadius) continue;
+                    Vector3 nearest = overlaps[i].ClosestPoint(center);
+                    Vector3 radial = Vector3.ProjectOnPlane(nearest - transform.position, transform.up);
+                    if (radial.sqrMagnitude > oilRadius * oilRadius) continue;
                     if (owner.TryHit(this, target))
                     {
                         owner.NotifyWeaponResolved(this, target, nearest, overlaps[i], true);

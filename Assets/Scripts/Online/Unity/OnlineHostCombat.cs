@@ -74,17 +74,15 @@ namespace ReReVolt.Online.Unity
             Vector3 forward = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f) return false;
             WeaponKind kind = inventory.HeldWeapon(shooterId);
-            Vector3 position = car.position + forward * 1.25f + Vector3.up * .15f;
-            if (kind == WeaponKind.Oil)
-            {
-                Vector3 drop = car.position - forward * 2.7f;
-                if (!Physics.Raycast(drop + Vector3.up * 2f, Vector3.down, out RaycastHit ground,
-                    4f, drivableMask, QueryTriggerInteraction.Ignore) || ground.normal.y < .8f) return false;
-                position = ground.point + Vector3.up * .055f;
-            }
+            Vector3 position;
+            Vector3 direction;
+            if (kind == WeaponKind.Bolt)
+                position = CombatWeaponPlacement.ResolveBolt(car, forward, drivableMask, BoltRadius, out direction);
+            else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, out position, out direction))
+                return false;
             if (!inventory.TryFire(shooterId, race.ElapsedTime, out kind)) return false;
             weapons.Add(new LiveWeapon { Id = ++nextWeaponId, ShooterId = shooterId, Kind = kind,
-                Position = position, Direction = forward });
+                Position = position, Direction = direction });
             return true;
         }
 
@@ -184,9 +182,9 @@ namespace ReReVolt.Online.Unity
         private bool StepOil(LiveWeapon weapon)
         {
             if (weapon.Age < OilArming) return true;
-            int count = Physics.OverlapBoxNonAlloc(weapon.Position + Vector3.up * .35f,
-                new Vector3(OilRadius, .5f, OilRadius), overlaps, Quaternion.identity, ~0,
-                QueryTriggerInteraction.Ignore);
+            Vector3 center = weapon.Position + weapon.Direction * .35f;
+            int count = Physics.OverlapBoxNonAlloc(center, new Vector3(OilRadius, .5f, OilRadius), overlaps,
+                CombatWeaponPlacement.OilRotation(weapon.Direction), ~0, QueryTriggerInteraction.Ignore);
             if (count == overlaps.Length) return false;
             // Locked roster order gives simultaneous entrants a stable resolution order.
             for (int racerIndex = 0; racerIndex < racers.Count; racerIndex++)
@@ -197,8 +195,8 @@ namespace ReReVolt.Online.Unity
                 {
                     Collider collider = overlaps[i];
                     if (collider == null || collider.attachedRigidbody != target.Body) continue;
-                    Vector3 nearest = collider.ClosestPoint(weapon.Position + Vector3.up * .35f);
-                    if (Vector3.ProjectOnPlane(nearest - weapon.Position, Vector3.up).sqrMagnitude > OilRadius * OilRadius)
+                    Vector3 nearest = collider.ClosestPoint(center);
+                    if (Vector3.ProjectOnPlane(nearest - weapon.Position, weapon.Direction).sqrMagnitude > OilRadius * OilRadius)
                         continue;
                     if (TryHit(weapon, target))
                     {

@@ -16,6 +16,14 @@ namespace Core
         [SerializeField] private Transform recoveryAnchor;
 
         public int CheckpointIndex => checkpointIndex;
+        public Pose RecoveryPose
+        {
+            get
+            {
+                Transform anchor = recoveryAnchor != null ? recoveryAnchor : transform;
+                return new Pose(anchor.position, anchor.rotation);
+            }
+        }
 
         private void Reset()
         {
@@ -44,8 +52,7 @@ namespace Core
                 if (raceManager.ReportCheckpoint(other.gameObject, checkpointIndex))
                 {
                     Vehicle.VehicleRecovery recovery = other.GetComponentInParent<Vehicle.VehicleRecovery>();
-                    Transform anchor = recoveryAnchor != null ? recoveryAnchor : transform;
-                    if (recovery != null) recovery.RecordCheckpoint(new Pose(anchor.position, anchor.rotation));
+                    if (recovery != null) recovery.RecordCheckpoint(RecoveryPose);
                 }
             }
         }

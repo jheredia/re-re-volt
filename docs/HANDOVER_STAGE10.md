@@ -1,5 +1,27 @@
 # Stage 10 handover — Relay foundation in progress
 
+## Glasshouse Rooftop playtest fixes
+
+`rooftop-v5` raises the potting wing from 2.9 m to 4.1 m, closes the storage
+bays under the roof and behind the fountain, and keeps the lower crossover
+open. The raised decks extend beneath their rails. The finish-side rail is
+open on the descent so drivers can aim for the finish after clearing the roof
+checkpoints. The U-turn runs to the parapet with wall-mounted chevrons.
+Planters close the pit-table pocket and continuous flashing seals the opening
+straight at the base of the walls.
+
+The chase camera pulls in around solid geometry. Decorative suppression
+requires sustained coverage of the car and leaves collidable props visible.
+Oblique wall contacts preserve along-wall speed. The same weapon placement
+code serves local races and online hosts. It aims Bolts uphill and places oil
+closer to the rear of the car, aligned with the road and visible to the chase
+camera.
+
+Unity compiled and structurally validated the baked scene. Remaining driving
+checks cover the full lap and finish jump, camera visibility and wall slides,
+and Bolt and Oil on the ramps and on level ground. Check the camera and weapon
+presentation on a remote client during the next online playtest.
+
 ## Glasshouse Rooftop model pass
 
 `rooftop-v4` replaces the blockout pots, crate stacks, fountain and hose

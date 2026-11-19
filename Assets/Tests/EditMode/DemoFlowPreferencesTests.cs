@@ -35,13 +35,13 @@ namespace Tests.EditMode
         }
 
         [Test]
-        public void MissingPreferencesUseSafeVersionOneDefaults()
+        public void MissingPreferencesDefaultToFullInk()
         {
             DemoFlowPreferences preferences = new(new MemoryStore());
 
             preferences.Load();
 
-            Assert.That(preferences.VisualStyle, Is.EqualTo(VisualStyleMode.Clean3D));
+            Assert.That(preferences.VisualStyle, Is.EqualTo(VisualStyleMode.FullInk));
             Assert.That(preferences.RecoveryMessage, Is.Empty);
             for (int i = 0; i < 4; i++)
             {
@@ -119,7 +119,7 @@ namespace Tests.EditMode
 
             preferences.Load();
 
-            Assert.That(preferences.VisualStyle, Is.EqualTo(VisualStyleMode.Clean3D));
+            Assert.That(preferences.VisualStyle, Is.EqualTo(VisualStyleMode.FullInk));
             Assert.That(preferences.GetHandlingModel(0), Is.EqualTo(HandlingModelId.A));
             Assert.That(preferences.GetVehicleFamily(0), Is.EqualTo(VehicleFamilyId.Touring));
             Assert.That(preferences.RecoveryMessage, Is.Not.Empty);
@@ -183,17 +183,17 @@ namespace Tests.EditMode
         {
             MemoryStore store = new() { FailWrites = true };
             DemoFlowPreferences preferences = new(store);
-            Assert.That(preferences.SetVisualStyle(VisualStyleMode.FullInk), Is.False);
+            Assert.That(preferences.SetVisualStyle(VisualStyleMode.Clean3D), Is.False);
             Assert.That(store.WriteAttempts, Is.EqualTo(1));
 
             store.FailWrites = false;
-            Assert.That(preferences.SetVisualStyle(VisualStyleMode.FullInk), Is.True);
+            Assert.That(preferences.SetVisualStyle(VisualStyleMode.Clean3D), Is.True);
             Assert.That(store.WriteAttempts, Is.EqualTo(2));
             Assert.That(preferences.RecoveryMessage, Is.Empty);
 
             DemoFlowPreferences reloaded = new(store);
             reloaded.Load();
-            Assert.That(reloaded.VisualStyle, Is.EqualTo(VisualStyleMode.FullInk));
+            Assert.That(reloaded.VisualStyle, Is.EqualTo(VisualStyleMode.Clean3D));
         }
 
         [Test]

@@ -177,6 +177,7 @@ namespace Vehicle
 
             SampleRoadGrip();
             GetHandlingModelRuntime().FixedStep(this);
+            if (GroundedWheelCount == 0) ApplyAirControl();
             ApplyForwardRoadGrip(wheelFL, forwardLeftBaseline, surfaceFrontLeft);
             ApplyForwardRoadGrip(wheelFR, forwardRightBaseline, surfaceFrontRight);
             ApplyForwardRoadGrip(wheelRL, rearLeftForwardBaseline, surfaceRearLeft);
@@ -186,12 +187,29 @@ namespace Vehicle
                 IsDrifting, Time.fixedDeltaTime);
         }
 
-        private void OnCollisionEnter(Collision collision)
+        private void OnCollisionEnter(Collision collision) => PreserveWallSlide(collision);
+
+        private void OnCollisionStay(Collision collision) => PreserveWallSlide(collision);
+
+        private void PreserveWallSlide(Collision collision)
         {
-            if (vehicleRigidBody == null || collision.contactCount == 0 ||
+            if (!inputEnabled || !IsConfigured || vehicleRigidBody == null ||
                 collision.collider == null || collision.collider.attachedRigidbody != null) return;
+            Vector3 incoming = Vector3.ProjectOnPlane(prePhysicsVelocity, Vector3.up);
+            Vector3 wall = Vector3.zero;
+            float strongestApproach = float.NegativeInfinity;
+            for (int i = 0; i < collision.contactCount; i++)
+            {
+                Vector3 normal = collision.GetContact(i).normal;
+                if (Mathf.Abs(normal.y) > .4f) continue;
+                Vector3 horizontal = Vector3.ProjectOnPlane(normal, Vector3.up).normalized;
+                float approach = -Vector3.Dot(incoming, horizontal);
+                if (approach <= strongestApproach) continue;
+                wall = normal;
+                strongestApproach = approach;
+            }
             if (ArcadeGlancingCollision.TryRestore(prePhysicsVelocity, vehicleRigidBody.linearVelocity,
-                    collision.GetContact(0).normal, out Vector3 restored))
+                    wall, out Vector3 restored))
                 vehicleRigidBody.linearVelocity = restored;
         }
 
@@ -346,6 +364,10 @@ namespace Vehicle
             wheelFR = frontRight;
             wheelRL = rearLeft;
             wheelRR = rearRight;
+            meshFL ??= frontLeft.transform.Find("WheelVisual");
+            meshFR ??= frontRight.transform.Find("WheelVisual");
+            meshRL ??= rearLeft.transform.Find("WheelVisual");
+            meshRR ??= rearRight.transform.Find("WheelVisual");
             CacheFrontGrip();
         }
 
@@ -450,7 +472,28 @@ namespace Vehicle
         #region Downforce
         private void ApplyDownforce()
         {
+            if (GroundedWheelCount == 0) return;
             vehicleRigidBody.AddForce(-transform.up * downforce * vehicleRigidBody.linearVelocity.magnitude);
+        }
+
+        private void ApplyAirControl()
+        {
+            Vector3 worldUp = Vector3.up;
+            Vector3 heading = Vector3.ProjectOnPlane(transform.forward, worldUp);
+            if (heading.sqrMagnitude < .01f)
+                heading = Vector3.Cross(transform.right, worldUp);
+            heading.Normalize();
+
+            // Throttle lifts the nose, while the brake or reverse input tips it down.
+            float pitchInput = Mathf.Clamp01(ThrottleInput) - Mathf.Clamp01(Mathf.Max(BrakeInput, -ThrottleInput));
+            float pitch = (4f + 13f * pitchInput) * Mathf.Deg2Rad;
+            Vector3 landingUp = worldUp * Mathf.Cos(pitch) - heading * Mathf.Sin(pitch);
+            Vector3 spin = vehicleRigidBody.angularVelocity;
+            Vector3 tilt = Vector3.Cross(transform.up, landingUp) * 19f -
+                Vector3.ProjectOnPlane(spin, worldUp) * 5f;
+            float yawRate = Mathf.Clamp(SteerInput, -1f, 1f) * 1.05f * combatSteering;
+            float yaw = Mathf.Clamp((yawRate - Vector3.Dot(spin, worldUp)) * 4.5f, -4f, 4f);
+            vehicleRigidBody.AddTorque(Vector3.ClampMagnitude(tilt, 12f) + worldUp * yaw, ForceMode.Acceleration);
         }
 
         #endregion
@@ -482,6 +525,7 @@ namespace Vehicle
         public void Teleport(Pose pose)
         {
             ClearCombatModifiers();
+            prePhysicsVelocity = Vector3.zero;
             vehicleRigidBody.linearVelocity = Vector3.zero;
             vehicleRigidBody.angularVelocity = Vector3.zero;
             vehicleRigidBody.position = pose.position;

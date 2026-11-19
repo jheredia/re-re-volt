@@ -19,6 +19,23 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void ObliqueWallStrikeKeepsTravelDirectionAlongWall()
+        {
+            Assert.That(ArcadeGlancingCollision.TryRestore(new Vector3(8f, 0f, 6f),
+                new Vector3(.4f, 0f, -1f), Vector3.left, out Vector3 after), Is.True);
+            Assert.That(after.z, Is.GreaterThan(3f));
+            Assert.That(after.x, Is.EqualTo(0f).Within(.001f));
+        }
+
+        [Test]
+        public void ContinuedWallContactDoesNotKillParallelMotion()
+        {
+            Assert.That(ArcadeGlancingCollision.TryRestore(new Vector3(0f, 0f, 2f),
+                Vector3.zero, Vector3.left, out Vector3 after), Is.True);
+            Assert.That(after, Is.EqualTo(new Vector3(0f, 0f, 2f)));
+        }
+
+        [Test]
         public void HeadOnWallAndRoadLandingKeepPhysicalResult()
         {
             Assert.That(ArcadeGlancingCollision.TryRestore(Vector3.right * 10f,

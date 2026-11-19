@@ -376,7 +376,8 @@ namespace AI
             try
             {
                 for (int i = 0; i < renderers.Count; i++)
-                    visualStyle.RegisterRenderer(renderers[i], renderers[i] is MeshRenderer);
+                    visualStyle.RegisterRenderer(renderers[i], renderers[i] is MeshRenderer,
+                        outlineWidth: PrototypeVehicleFactory.InkOutlineWidth);
             }
             catch
             {

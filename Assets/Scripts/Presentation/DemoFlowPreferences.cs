@@ -289,7 +289,7 @@ namespace Presentation
 
         private void ResetToDefaults()
         {
-            VisualStyle = VisualStyleMode.Clean3D;
+            VisualStyle = VisualStyleMode.FullInk;
             CameraMotion = PresentationResponseLevel.Full;
             VehicleMotion = PresentationResponseLevel.Full;
             VfxDensity = VfxDensityLevel.Full;

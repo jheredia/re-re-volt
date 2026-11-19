@@ -9,14 +9,18 @@ namespace Presentation
     {
         [SerializeField] private bool outlineEligible;
         [SerializeField] private bool preserveSourceMaterial;
+        [Min(0f)]
+        [SerializeField] private float outlineWidth;
 
         public bool OutlineEligible => outlineEligible;
         public bool PreserveSourceMaterial => preserveSourceMaterial;
+        public float OutlineWidth => outlineWidth;
 
-        public void Configure(bool includeOutline, bool preserveMaterial = false)
+        public void Configure(bool includeOutline, bool preserveMaterial = false, float width = 0f)
         {
             outlineEligible = includeOutline;
             preserveSourceMaterial = preserveMaterial;
+            outlineWidth = width;
         }
     }
 }

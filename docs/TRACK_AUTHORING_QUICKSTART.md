@@ -16,9 +16,12 @@ the four existing playable courses.
 2. Edit the open scene. Move or duplicate the template road pieces and
    decorations under its single `TrackAuthoringRoot`. Keep drivable colliders
    on a layer included in the root's **Drivable Mask**, with a classified
-   `TrackSurfaceMarker`. Give every new rendered object a
-   `TrackAuthoringVisual`. Do not add a camera, audio listener, race manager,
-   or bootstrap to the track scene.
+   `TrackSurfaceMarker`. Mesh scenery under the track root picks up the
+   player's display style automatically. Full Ink is the default for fresh
+   settings. Add a `TrackAuthoringVisual` with **Outline Eligible** to put a
+   contour on a solid landmark or barrier. **Preserve Source Material** is
+   available for objects that need their own shader. Keep cameras, audio
+   listeners, race managers, and bootstraps in the front-end scene.
 3. Lay out the race path. Keep **four Grid anchors** and **four Pickup
    anchors**. Give each ordered `RaceCheckpoint` one matching **Recovery
    anchor**; checkpoint indices must be consecutive from zero, and the

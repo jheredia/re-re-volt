@@ -12,9 +12,10 @@ using Object = UnityEngine.Object;
 public static partial class GlasshouseRooftopAuthoring
 {
     private const string Id = TrackCatalog.GlasshouseRooftopId;
-    private const float RoofHeight = 2.9f;
+    private const float RoofHeight = 4.1f;
     private const float ClimbHeight = 1.05f;
     private const float LaneWidth = 6.6f;
+    private const float RaisedDeckWidth = LaneWidth + .54f;
     private const float PassingLeftEdge = -15.35f;
     private const float PassingRightEdge = -26.28f;
     private const int CheckpointCount = 10;
@@ -23,7 +24,7 @@ public static partial class GlasshouseRooftopAuthoring
     {
         EditorSceneManager.OpenScene("Assets/Scenes/FrontEnd.unity", OpenSceneMode.Single);
         var definition = new TrackDefinition(Id, "Glasshouse Rooftop", "Outdoor hairpin and roof drop",
-            "Terracotta and box ramps", 3, CheckpointCount, null, contentRevision: "rooftop-v4");
+            "Terracotta and box ramps", 3, CheckpointCount, null, contentRevision: "rooftop-v7");
         string path = Stage9CGeneratedTrackBakeCommand.Bake(definition, (race, _, _) => new Draft(race));
         Debug.Log("[Glasshouse] Saved " + path);
     }
@@ -52,15 +53,18 @@ public static partial class GlasshouseRooftopAuthoring
                 props = new TrackSceneryLibrary();
                 details = new GardenDetailLibrary();
                 tile = Mat("Terracotta terrace", Color.white);
-                tile.mainTexture = FloorTexture();
+                tile.mainTexture = FloorTexture(out Texture2D relief);
                 tile.mainTextureScale = new Vector2(19, 11);
+                tile.SetTexture("_BumpMap", relief);
+                tile.SetFloat("_BumpScale", .45f);
+                tile.EnableKeyword("_NORMALMAP");
                 wood = Mat("Weathered plywood", new Color(.63f, .42f, .23f));
                 slate = Mat("Seamed roof membrane", new Color(.24f, .31f, .31f));
                 green = Mat("Green painted joinery", new Color(.21f, .34f, .25f));
                 cream = Mat("Ivory tape and masonry", new Color(.97f, .90f, .69f));
                 charcoal = Mat("Charcoal", new Color(.11f, .15f, .14f));
                 flower = Mat("Pale purple flowers", new Color(.63f, .40f, .71f));
-                glass = Mat("Weathered greenhouse glazing", new Color(.84f, .96f, .92f, .38f));
+                glass = Mat("Old horticultural glass", new Color(.76f, .88f, .83f, .62f));
                 glass.mainTexture = GlassTexture();
                 glass.SetFloat("_Smoothness", .88f);
                 SetTranslucent(glass);
@@ -85,23 +89,31 @@ public static partial class GlasshouseRooftopAuthoring
                 drive: TrackSurfaceKind.CuttingMat);
             for (int side = -1; side <= 1; side += 2)
             {
-                Box(terrace, "Stone parapet", P(1, side * 26.7f, .6f),
-                    new Vector3(86, 1.32f, .65f), cream, true);
-                Box(terrace, "Stone parapet", P(1 + side * 42.7f, 0, .6f),
-                    new Vector3(.65f, 1.32f, 54), cream, true);
+                Box(terrace, "Stone parapet", P(1, side * 26.7f, .48f),
+                    new Vector3(86, 1.56f, .65f), cream, true);
+                Box(terrace, "Stone parapet", P(1 + side * 42.7f, 0, .48f),
+                    new Vector3(.65f, 1.56f, 54), cream, true);
+                Box(terrace, "Continuous parapet base flashing", P(1, side * 26.7f, .027f),
+                    new Vector3(85.98f, .064f, .70f), slate);
+                Box(terrace, "Continuous parapet base flashing", P(1 + side * 42.7f, 0, .030f),
+                    new Vector3(.70f, .070f, 53.98f), slate);
                 Box(terrace, "Parapet cap", P(1, side * 26.7f, 1.29f),
                     new Vector3(86, .15f, .85f), slate);
                 Box(terrace, "Parapet cap", P(1 + side * 42.7f, 0, 1.29f),
                     new Vector3(.85f, .15f, 54), slate);
             }
+            DressParapetVines(terrace);
 
             Transform greenhouse = Group("Glasshouse and open service doors");
             const float westDoor = -2.45f;
             const float eastDoor = 21f;
             const float length = eastDoor - westDoor;
             const float center = (eastDoor + westDoor) * .5f;
-            Box(greenhouse, "Interior stone floor", P(center, -2, .012f),
-                new Vector3(length, .024f, 13), Mat("Pale interior paving", new Color(.62f, .59f, .47f)));
+            Material interiorPaving = Mat("Fired clay greenhouse paving", new Color(1f, .83f, .68f));
+            interiorPaving.mainTexture = tile.mainTexture;
+            interiorPaving.mainTextureScale = new Vector2(length / 4.45f, 13f / 4.45f);
+            Box(greenhouse, "Interior clay floor", P(center, -2, .012f),
+                new Vector3(length, .024f, 13), interiorPaving);
             for (int side = -1; side <= 1; side += 2)
             {
                 float z = -2 + 6.5f * side;
@@ -134,6 +146,7 @@ public static partial class GlasshouseRooftopAuthoring
                 Box(greenhouse, "Open door header", P(x, -2, 3.94f),
                     new Vector3(.3f, .24f, 8.55f), green);
             }
+            DressGreenhouseFrames(greenhouse, westDoor, eastDoor);
 
             Transform benches = Group("Drive-up potting benches", greenhouse);
             foreach (float z in new[] { -6.87f, 2.87f })
@@ -152,14 +165,15 @@ public static partial class GlasshouseRooftopAuthoring
                 float x = -32 + i * 10.7f;
                 float z = row == 0 ? 24.4f : 12.9f;
                 if (row == 1 && x < 0) continue;
-                Box(pots, "Raised planter", P(x, z, .43f), new Vector3(4.6f, .89f, 2.1f), green);
+                Box(pots, "Raised planter", P(x, z, .43f), new Vector3(4.6f, .89f, 2.1f), green,
+                    outlineWidth: .035f);
                 Box(pots, "Dark soil", P(x, z, .9f), new Vector3(4.1f, .1f, 1.72f), charcoal);
                 for (int bush = 0; bush < 6; bush++)
                 {
                     Vector3 position = P(x - 1.66f + bush * .66f, z + (bush % 2 - .5f) * .64f, 1.23f);
                     details.Plants(pots, position - Vector3.up * .32f, .88f + bush % 3 * .12f, row * 50 + i * 6 + bush);
                     if (bush % 2 == 0) Shape(pots, "Flower cluster", PrimitiveType.Sphere,
-                        position + Vector3.up * .56f, Vector3.one * .42f, flower);
+                        position + Vector3.up * .56f, Vector3.one * .42f, flower, outlineWidth: .012f);
                 }
             }
             DressOpening(pots);
@@ -177,11 +191,16 @@ public static partial class GlasshouseRooftopAuthoring
                     new Vector3(.16f, 1.15f, .16f), charcoal);
             Box(pits, "Tool box", P(-8.5f, -24.3f, 1.58f), new Vector3(1.65f, .65f, 1), green);
             Box(pits, "Radio case", P(-5.9f, -23.9f, 1.45f), new Vector3(1.2f, .42f, .68f), charcoal);
+            PlantBed(pits, "Pit table end planter", -11.35f, -23.02f, 3.45f, 4.62f);
+            Box(pits, "Pit supply chest below table", P(-7, -24, .40f),
+                new Vector3(5.35f, .80f, 2.35f), green, true);
+            DressClubPits(pits);
 
             Transform city = Group("Surrounding city blocks");
             Material brick = Mat("Muted city brick", new Color(.62f, .44f, .33f));
             Material plaster = Mat("Sunlit stucco", new Color(.73f, .67f, .51f));
             Material window = Mat("City window blue", new Color(.33f, .44f, .47f));
+            var windows = new List<Matrix4x4>();
             Box(city, "City ground", P(0, 11, -16), new Vector3(300, 1, 270),
                 Mat("City ground stone", new Color(.44f, .43f, .38f)));
             Box(city, "Street below the club", P(0, -39, -15.43f), new Vector3(220, .12f, 18), slate);
@@ -193,10 +212,16 @@ public static partial class GlasshouseRooftopAuthoring
                 Vector3 position = P(x, side == 0 ? 54 : side == 1 ? -58 : 90, height * .5f - 15);
                 Box(city, "Townhouse", position, new Vector3(11.8f, height, 13),
                     (i + side) % 2 == 0 ? plaster : brick);
+                Vector3 cap = position + Vector3.up * (height * .5f);
+                Box(city, "Masonry cornice", cap, new Vector3(12.05f, .24f, 13.24f), cream);
+                Box(city, "Rooftop stair enclosure", cap + new Vector3(i % 3 - 1.3f, 1.1f, 2.25f),
+                    new Vector3(2.8f, 2.3f, 2.6f), i % 2 == 0 ? brick : plaster);
                 for (int row = 1; row < height / 3; row++)
-                    Box(city, "Window band", position + new Vector3(0, row * 3 - height * .5f, -6.52f),
-                        new Vector3(9, .71f, .08f), window);
+                for (int column = 0; column < 5; column++)
+                    windows.Add(Matrix4x4.TRS(position + new Vector3((column - 2) * 1.93f,
+                        row * 3 - height * .5f, -6.52f), Quaternion.identity, new Vector3(.96f, 1.14f, .07f)));
             }
+            CombineTrim(city, "Recessed windows", windows, window, false);
             Box(city, "Building below the terrace", P(1, 0, -7.97f), new Vector3(86, 15.35f, 54), plaster);
         }
 
@@ -215,7 +240,7 @@ public static partial class GlasshouseRooftopAuthoring
 
             int platformFirst = route.Count - 1;
             Curve(P(-34, 17, ClimbHeight), P(-31, 20, ClimbHeight), P(-26, 20, ClimbHeight));
-            DeckRibbon(road, "Crate platform", platformFirst, route.Count - 1, LaneWidth, wood);
+            int platformLast = route.Count - 1;
             Line(P(-15, 20, RoofHeight));
             Line(P(-12, 20, RoofHeight));
             Curve(P(-8, 20, RoofHeight), P(-8, 18, RoofHeight), P(-8, 15, RoofHeight));
@@ -223,8 +248,9 @@ public static partial class GlasshouseRooftopAuthoring
             Line(P(-8, -17));
             Curve(P(-8, -18.5f), P(-6.5f, -19), P(-4, -19));
 
-            props.Ramp(road, "Ramp 1 • lower crate deck", P(-34, 5), P(-34, 12, ClimbHeight), LaneWidth);
-            props.Ramp(road, "Ramp 2 • roof access", P(-26, 20, ClimbHeight), P(-15, 20, RoofHeight), LaneWidth);
+            DeckRibbon(road, "Crate platform", platformFirst, platformLast, RaisedDeckWidth, wood);
+            props.Ramp(road, "Ramp 1 • lower crate deck", P(-34, 5), P(-34, 12, ClimbHeight), RaisedDeckWidth);
+            props.Ramp(road, "Ramp 2 • roof access", P(-26, 20, ClimbHeight), P(-15, 20, RoofHeight), RaisedDeckWidth);
             for (int i = 0; i < 4; i++)
             {
                 details.Crate(road, P(-35.65f + i % 2 * 3.3f, 12 + i / 2 * 3.15f),
@@ -234,28 +260,27 @@ public static partial class GlasshouseRooftopAuthoring
             }
 
             Box(road, "Solid potting wing roof deck", P(-8.75f, 7.15f, RoofHeight - .19f),
-                new Vector3(12.5f, .38f, 32.3f), slate, drive: TrackSurfaceKind.Metal);
+                new Vector3(12.9f, .38f, 32.3f), slate, drive: TrackSurfaceKind.Metal);
             for (int i = 0; i < 10; i++)
                 Box(road, "Standing seam", P(-13.7f + 1.03f * i, 7.1f, RoofHeight + .005f),
                     new Vector3(.035f, .011f, 31.1f), green);
-            foreach (float x in new[] { -14.85f, -2.65f })
-            foreach (float z in new[] { -8.7f, -6.6f, 2.8f, 9f, 15.2f, 22.8f })
-                Box(road, "Potting wing column", P(x, z, 1.27f), new Vector3(.23f, 2.54f, .25f), green, true);
+            DressUnderpass(road);
             Box(road, "West roof edge curb", P(-14.8f, 3.6f, RoofHeight + .21f),
                 new Vector3(.22f, .42f, 25.1f), cream, true);
             Box(road, "East roof edge curb", P(-2.7f, 6.65f, RoofHeight + .21f),
                 new Vector3(.22f, .42f, 31.2f), cream, true);
             Box(road, "Far edge bumper", P(-8.9f, 23.22f, RoofHeight + .18f),
                 new Vector3(12.2f, .36f, .25f), cream, true);
-            props.Ramp(road, "Roof drop and landing", P(-8, -9, RoofHeight), P(-8, -17), LaneWidth);
+            props.Ramp(road, "Roof drop and landing", P(-8, -9, RoofHeight), P(-8, -17), RaisedDeckWidth);
 
             for (int i = 0; i < 20; i++)
             for (int row = 0; row < 2; row++)
                 Box(road, "Start tape checker", P(4 + row * .46f, PassingRightEdge + .40f + i * .52f, .018f),
                     new Vector3(.46f, .020f, .52f), (i + row) % 2 == 0 ? cream : charcoal);
             Vector3[] turnCues = { P(13,-19), P(31,-18), P(34,-9), P(26,-2), P(15,-2.55f),
-                P(0,-2.8f), P(-17,-2), P(-31,0), P(-34,8.4f,.51f), P(-21,20,1.89f),
-                P(-9,18.8f, RoofHeight), P(-8,10, RoofHeight), P(-8,-5, RoofHeight), P(-8,-15,.73f) };
+                P(0,-2.8f), P(-17,-2), P(-31,0), P(-34,8.4f,.51f),
+                P(-21,20,Mathf.Lerp(ClimbHeight, RoofHeight, 5f / 11f)),
+                P(-9,18.8f, RoofHeight), P(-8,10, RoofHeight), P(-8,-5, RoofHeight), P(-8,-15,RoofHeight * .25f) };
             foreach (Vector3 cue in turnCues) Arrow(road, cue);
 
             DressHairpin(road);
@@ -397,12 +422,13 @@ public static partial class GlasshouseRooftopAuthoring
         }
 
         private void Box(Transform parent, string name, Vector3 point, Vector3 size, Material material,
-            bool solid = false, TrackSurfaceKind drive = TrackSurfaceKind.Unclassified, Quaternion? rotation = null) =>
-            Shape(parent, name, PrimitiveType.Cube, point, size, material, solid, drive, rotation);
+            bool solid = false, TrackSurfaceKind drive = TrackSurfaceKind.Unclassified, Quaternion? rotation = null,
+            float outlineWidth = 0f) =>
+            Shape(parent, name, PrimitiveType.Cube, point, size, material, solid, drive, rotation, outlineWidth);
 
         private void Shape(Transform parent, string name, PrimitiveType primitive, Vector3 point, Vector3 size,
             Material material, bool solid = false, TrackSurfaceKind drive = TrackSurfaceKind.Unclassified,
-            Quaternion? rotation = null)
+            Quaternion? rotation = null, float outlineWidth = 0f)
         {
             GameObject item = GameObject.CreatePrimitive(primitive);
             item.name = name;
@@ -413,7 +439,13 @@ public static partial class GlasshouseRooftopAuthoring
             renderer.sharedMaterial = material;
             if (!solid && drive == TrackSurfaceKind.Unclassified) Object.DestroyImmediate(item.GetComponent<Collider>());
             if (drive != TrackSurfaceKind.Unclassified) Drivable(item, drive);
-            if (material == glass) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (material == glass)
+            {
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                item.AddComponent<TrackAuthoringVisual>().Configure(false);
+            }
+            else if (outlineWidth > 0f || (solid && drive == TrackSurfaceKind.Unclassified))
+                item.AddComponent<TrackAuthoringVisual>().Configure(true, width: outlineWidth);
         }
 
         private static void Drivable(GameObject item, TrackSurfaceKind surface)
@@ -437,31 +469,57 @@ public static partial class GlasshouseRooftopAuthoring
             material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             material.SetFloat("_ZWrite", 0);
+            material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.SetOverrideTag("RenderType", "Transparent");
             material.renderQueue = 3000;
         }
 
-        private static Texture2D FloorTexture()
+        private static Texture2D FloorTexture(out Texture2D relief)
         {
-            const int size = 128;
+            const int size = 256;
+            const int tileSize = size / 4;
             var texture = new Texture2D(size, size, TextureFormat.RGB24, true)
-                { name = "Weathered terracotta", wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
+                { name = "Hand-fired rooftop terracotta", wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
+            relief = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+                { name = "Terracotta and recessed grout normal", wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
             var pixels = new Color32[size * size];
+            var normals = new Color32[pixels.Length];
+            var heights = new float[pixels.Length];
             var random = new System.Random(167);
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                int row = y / 64;
-                int column = (x + 32 * row) % size / 32;
-                bool grout = ((x + 32 * row) % 32) < 2 || y % 64 < 2;
-                float wear = (float)(random.NextDouble() - .5) * .071f + Mathf.Sin((row * 3 + column) * 4.2f) * .05f;
-                Color baseColor = grout ? new Color(.67f, .58f, .48f) : new Color(.69f, .407f, .299f);
-                pixels[y * size + x] = baseColor + new Color(wear, wear, wear, 0);
+                int row = y / tileSize;
+                int shifted = (x + tileSize / 2 * (row % 2)) % size;
+                int column = shifted / tileSize;
+                int tileX = shifted % tileSize;
+                int tileY = y % tileSize;
+                float edge = Mathf.Min(Mathf.Min(tileX, tileSize - 1 - tileX), Mathf.Min(tileY, tileSize - 1 - tileY));
+                float noise = (float)random.NextDouble() - .5f;
+                float cloud = Mathf.Sin(x * Mathf.PI / 32f) * Mathf.Sin(y * Mathf.PI / 64f) * .022f;
+                float fired = Mathf.Sin((row * 11 + column * 7) * 4.2f) * .046f;
+                float face = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, 4f, edge + noise * 1.1f));
+                float wear = cloud + noise * .048f;
+                Color clay = new(.63f + fired, .365f + fired * .8f, .272f + fired * .62f);
+                Color mortar = new(.41f, .334f, .26f);
+                pixels[y * size + x] = Color.Lerp(mortar, clay, face) + new Color(wear, wear, wear, 0f);
+                heights[y * size + x] = face * .46f + noise * .027f;
+            }
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = heights[y * size + (x + 1) % size] - heights[y * size + (x + size - 1) % size];
+                float dy = heights[((y + 1) % size) * size + x] - heights[((y + size - 1) % size) * size + x];
+                Vector3 vector = new Vector3(-dx, -dy, 1f).normalized;
+                normals[y * size + x] = new Color(vector.x * .5f + .5f, vector.y * .5f + .5f, vector.z, 1f);
             }
             texture.SetPixels32(pixels);
             texture.Apply(true, false);
+            relief.SetPixels32(normals);
+            relief.Apply(true, false);
             AssetDatabase.CreateAsset(texture, $"{SceneTrackManifest.SceneFolder}/{Id}/Terracotta.asset");
+            AssetDatabase.CreateAsset(relief, $"{SceneTrackManifest.SceneFolder}/{Id}/TerracottaRelief.asset");
             return texture;
         }
 

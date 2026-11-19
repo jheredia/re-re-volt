@@ -1,5 +1,5 @@
 {
   "name": "ReReVolt.Runtime",
-  "references": ["ReReVolt.RaceRules", "Unity.InputSystem", "Unity.TextMeshPro"],
+  "references": ["ReReVolt.RaceRules", "Unity.InputSystem", "Unity.TextMeshPro", "Unity.RenderPipelines.Universal.Runtime"],
   "autoReferenced": true
 }

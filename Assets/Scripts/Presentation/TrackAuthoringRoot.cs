@@ -80,8 +80,9 @@ namespace Presentation
             }
             if (drivableCount == 0) errors.Add("Place at least one marked drivable collider on the drivable layer.");
             foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
-                if (renderer.GetComponent<TrackAuthoringVisual>() == null)
-                    errors.Add($"Renderer '{renderer.name}' needs a TrackAuthoringVisual marker.");
+                if (renderer is not MeshRenderer &&
+                    renderer.GetComponent<TrackAuthoringVisual>() is { OutlineEligible: true })
+                    errors.Add($"Renderer '{renderer.name}' needs a MeshRenderer to use ink outlines.");
             if (GetComponentInChildren<Camera>(true) != null || GetComponentInChildren<AudioListener>(true) != null)
                 errors.Add("Track scene must not contain a Camera or AudioListener.");
             if (GetComponentInChildren<RaceManager>(true) != null || GetComponentInChildren<Stage3Bootstrap>(true) != null)

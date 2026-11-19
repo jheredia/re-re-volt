@@ -47,7 +47,7 @@ internal sealed class GardenDetailLibrary
             Model(root, "Thrown pot with rolled lip", MeshAsset("ThrownPot", () =>
                 GardenPropMeshes.Lathe("Thrown pot", Profile(0,0,.26f,0,.295f,.024f,.31f,.09f,
                     .353f,.25f,.393f,.48f,.414f,.58f,.432f,.60f,.44f,.624f,.434f,.653f,
-                    .412f,.669f,.383f,.664f,.362f,.646f,.355f,.615f,.347f,.54f,.31f,.17f,0,.17f))), clay);
+                    .412f,.669f,.383f,.664f,.362f,.646f,.355f,.615f,.347f,.54f,.31f,.17f,0,.17f))), clay, true);
             Model(root, "Inlaid potting mix", MeshAsset("SoilCap", () =>
                 GardenPropMeshes.Lathe("Pot soil", Profile(.35f,.565f,.16f,.579f,0,.575f))), soil);
             var crown = Model(root, "Thirteen curled leaves", broadLeaves, foliage);
@@ -109,7 +109,7 @@ internal sealed class GardenDetailLibrary
                     width[i] = .034f;
                 }
                 return GardenPropMeshes.Tube("Helical hose coil", path, width, 10);
-            }), rubber);
+            }), rubber, outline: true, outlineWidth: .008f);
             Stock(root, "Crank spindle", bevel, steel, new Vector3(.49f, .84f, 0), new Vector3(.18f, .07f, .07f));
             Stock(root, "Crank", bevel, steel, new Vector3(.59f, .94f, 0), new Vector3(.07f, .25f, .07f));
             Stock(root, "Rubber crank knob", bevel, rubber, new Vector3(.66f, 1.07f, 0), new Vector3(.21f, .095f, .095f));
@@ -148,7 +148,7 @@ internal sealed class GardenDetailLibrary
                 2.18f,.51f,2.23f,.63f,2.30f,.77f,2.39f,.82f,2.40f,.89f,2.35f,.97f,
                 2.22f,1.02f,2.08f,.995f,2.02f,.94f,2.00f,.82f,1.83f,.56f,0,.48f);
             Mesh bowlMesh = MeshAsset("CarvedStoneBasin", () => GardenPropMeshes.Lathe("Carved stone bowl", bowl, 80));
-            Model(root, "Rounded carved limestone basin", bowlMesh, stone)
+            Model(root, "Rounded carved limestone basin", bowlMesh, stone, true)
                 .gameObject.AddComponent<MeshCollider>().sharedMesh = bowlMesh;
             Model(root, "Turned pedestal and upper bowl", MeshAsset("FountainPedestal", () =>
                 GardenPropMeshes.Lathe("Fountain pedestal", Profile(0,.48f,.64f,.48f,.67f,.56f,.59f,.66f,.46f,.71f,
@@ -192,13 +192,14 @@ internal sealed class GardenDetailLibrary
         instance.transform.localScale = scale;
     }
 
-    private static Transform Model(Transform root, string name, Mesh mesh, Material material)
+    private static Transform Model(Transform root, string name, Mesh mesh, Material material, bool outline = false,
+        float outlineWidth = 0f)
     {
         var part = new GameObject(name).transform;
         part.SetParent(root, false);
         part.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
         part.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
-        part.gameObject.AddComponent<TrackAuthoringVisual>().Configure(false, true);
+        part.gameObject.AddComponent<TrackAuthoringVisual>().Configure(outline, width: outlineWidth);
         return part;
     }
 

@@ -104,7 +104,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &4517193945663360267
 GameObject:
   m_ObjectHideFlags: 0
@@ -209,7 +209,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &4763597569902382144
 GameObject:
   m_ObjectHideFlags: 0
@@ -364,7 +364,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &7731066764212892850
 GameObject:
   m_ObjectHideFlags: 0
@@ -469,4 +469,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0

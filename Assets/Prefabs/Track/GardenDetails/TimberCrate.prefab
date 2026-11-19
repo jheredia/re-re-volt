@@ -104,7 +104,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &337166023067081392
 GameObject:
   m_ObjectHideFlags: 0
@@ -209,7 +209,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &424219873343423400
 GameObject:
   m_ObjectHideFlags: 0
@@ -314,7 +314,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &448675842951052202
 GameObject:
   m_ObjectHideFlags: 0
@@ -419,7 +419,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &806242432496694194
 GameObject:
   m_ObjectHideFlags: 0
@@ -524,7 +524,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &939802373438404299
 GameObject:
   m_ObjectHideFlags: 0
@@ -629,7 +629,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &988426288422376438
 GameObject:
   m_ObjectHideFlags: 0
@@ -734,7 +734,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &1275340977016441837
 GameObject:
   m_ObjectHideFlags: 0
@@ -839,7 +839,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &1943843593151273723
 GameObject:
   m_ObjectHideFlags: 0
@@ -944,7 +944,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &1989528435456177282
 GameObject:
   m_ObjectHideFlags: 0
@@ -1049,7 +1049,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &2021758324598297039
 GameObject:
   m_ObjectHideFlags: 0
@@ -1154,7 +1154,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &2247077925865216150
 GameObject:
   m_ObjectHideFlags: 0
@@ -1259,7 +1259,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &2508969301285871313
 GameObject:
   m_ObjectHideFlags: 0
@@ -1364,7 +1364,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &2974732576431416037
 GameObject:
   m_ObjectHideFlags: 0
@@ -1469,7 +1469,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &3062055542757537416
 GameObject:
   m_ObjectHideFlags: 0
@@ -1574,7 +1574,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &3188775093901941742
 GameObject:
   m_ObjectHideFlags: 0
@@ -1679,7 +1679,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &3600286705572169196
 GameObject:
   m_ObjectHideFlags: 0
@@ -1784,7 +1784,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &3717839715184180924
 GameObject:
   m_ObjectHideFlags: 0
@@ -1889,7 +1889,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &4640133035574217407
 GameObject:
   m_ObjectHideFlags: 0
@@ -1994,7 +1994,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &4763033526676152888
 GameObject:
   m_ObjectHideFlags: 0
@@ -2099,7 +2099,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &4910756065412093000
 GameObject:
   m_ObjectHideFlags: 0
@@ -2304,7 +2304,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &5377799500545331016
 GameObject:
   m_ObjectHideFlags: 0
@@ -2446,7 +2446,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &5669558046949691831
 GameObject:
   m_ObjectHideFlags: 0
@@ -2551,7 +2551,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &6310887538930690010
 GameObject:
   m_ObjectHideFlags: 0
@@ -2693,7 +2693,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &6949205474142550286
 GameObject:
   m_ObjectHideFlags: 0
@@ -2798,7 +2798,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &7347013108507266445
 GameObject:
   m_ObjectHideFlags: 0
@@ -2903,7 +2903,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &8099792298033677415
 GameObject:
   m_ObjectHideFlags: 0
@@ -3008,7 +3008,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &8146371619852378862
 GameObject:
   m_ObjectHideFlags: 0
@@ -3150,7 +3150,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &8727497739170681366
 GameObject:
   m_ObjectHideFlags: 0
@@ -3255,7 +3255,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0
 --- !u!1 &8967409083872507895
 GameObject:
   m_ObjectHideFlags: 0
@@ -3360,4 +3360,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAuthoringVisual
   outlineEligible: 0
-  preserveSourceMaterial: 1
+  preserveSourceMaterial: 0

@@ -4,6 +4,7 @@ Shader "ReReVolt/InkOutline"
     {
         _OutlineColor("Outline Color", Color) = (0.035,0.025,0.02,1)
         _OutlineWidth("World-space Width", Range(0.001,0.15)) = 0.035
+        [HideInInspector] _BakedOutlineNormals("Use Baked Outline Normals", Float) = 0
     }
 
     SubShader
@@ -35,12 +36,14 @@ Shader "ReReVolt/InkOutline"
             CBUFFER_START(UnityPerMaterial)
                 half4 _OutlineColor;
                 float _OutlineWidth;
+                float _BakedOutlineNormals;
             CBUFFER_END
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 contourOS : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -58,7 +61,8 @@ Shader "ReReVolt/InkOutline"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                float3 normalWS = normalize(TransformObjectToWorldNormal(input.normalOS));
+                float3 extrusionOS = lerp(input.normalOS, input.contourOS.xyz, _BakedOutlineNormals);
+                float3 normalWS = normalize(TransformObjectToWorldNormal(extrusionOS));
                 positionWS += normalWS * _OutlineWidth;
                 output.positionCS = TransformWorldToHClip(positionWS);
                 return output;

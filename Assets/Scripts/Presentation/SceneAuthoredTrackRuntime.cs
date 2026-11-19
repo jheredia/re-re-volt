@@ -251,10 +251,12 @@ namespace Presentation
                         collider.enabled = false;
 
                 if (style != null)
-                    foreach (TrackAuthoringVisual visual in authoring.GetComponentsInChildren<TrackAuthoringVisual>(true))
+                    foreach (Renderer renderer in authoring.GetComponentsInChildren<Renderer>(true))
                     {
-                        Renderer renderer = visual.GetComponent<Renderer>();
-                        if (style.RegisterRenderer(renderer, visual.OutlineEligible, visual.PreserveSourceMaterial))
+                        TrackAuthoringVisual visual = renderer.GetComponent<TrackAuthoringVisual>();
+                        if (visual == null && renderer is not (MeshRenderer or SkinnedMeshRenderer)) continue;
+                        if (style.RegisterRenderer(renderer, visual != null && visual.OutlineEligible,
+                                visual != null && visual.PreserveSourceMaterial, visual != null ? visual.OutlineWidth : 0f))
                             registered.Add(renderer);
                     }
 

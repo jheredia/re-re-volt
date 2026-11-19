@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c3c4c7ebd45f47119b774bfb183489f, type: 3}
+  m_Name: Parts
+  m_EditorClassIdentifier: ReReVolt.Runtime::Vehicle.VehicleArtDefinition
+  parts:
+  - Mesh: {fileID: 4300000, guid: 607b7a67bb6bb4b7e9480967b8ae64f7, type: 2}
+    Color: {r: 0.29, g: 0.52, b: 0.27, a: 1}
+    TintWithDriver: 1
+  - Mesh: {fileID: 4300000, guid: 3c97d634a0db34259b0a4ad4595032a9, type: 2}
+    Color: {r: 0.046, g: 0.088, b: 0.106, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: 8ae832aadf84548b1a4b037578d247c8, type: 2}
+    Color: {r: 0.29, g: 0.52, b: 0.27, a: 1}
+    TintWithDriver: 1
+  - Mesh: {fileID: 4300000, guid: 5d7f1bfe4bc464f0dbc9a8ee8c10569e, type: 2}
+    Color: {r: 0.29, g: 0.52, b: 0.27, a: 1}
+    TintWithDriver: 1
+  - Mesh: {fileID: 4300000, guid: edb004348188048c8a5540cb77d96458, type: 2}
+    Color: {r: 0.066, g: 0.078, b: 0.086, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: 74c2c72af7651488b869ccd2dca9b66c, type: 2}
+    Color: {r: 0.88, g: 0.88, b: 0.74, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: ef4c2a1e6557e46ccb9498fae03f2da2, type: 2}
+    Color: {r: 0.7, g: 0.096, b: 0.081, a: 1}
+    TintWithDriver: 0

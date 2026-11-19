@@ -300,7 +300,8 @@ namespace ReReVolt.Online.Unity
             {
                 if (visualStyle != null)
                     for (int i = 0; i < renderers.Length; i++)
-                        visualStyle.RegisterRenderer(renderers[i], renderers[i] is MeshRenderer);
+                        visualStyle.RegisterRenderer(renderers[i], renderers[i] is MeshRenderer,
+                            outlineWidth: PrototypeVehicleFactory.InkOutlineWidth);
                 proxies.Add(racer.Id, new Proxy { RacerId = racer.Id, Car = car, Renderers = renderers });
             }
             catch

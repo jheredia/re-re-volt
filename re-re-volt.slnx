@@ -1,10 +1,10 @@
 ﻿<Solution>
   <Project Path="ReReVolt.Online.Unity.csproj" />
   <Project Path="ReReVolt.Runtime.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="ReReVolt.LocalPlayers.Tests.csproj" />
   <Project Path="ReReVolt.RaceRules.Tests.csproj" />
   <Project Path="ReReVolt.Online.World.Tests.csproj" />
-  <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="ReReVolt.RaceRules.csproj" />
   <Project Path="ReReVolt.Online.Tests.csproj" />
   <Project Path="ReReVolt.Online.Contracts.csproj" />

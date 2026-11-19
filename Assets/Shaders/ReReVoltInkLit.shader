@@ -11,6 +11,10 @@ Shader "ReReVolt/InkLit"
         _BandCount("Light Bands", Range(2,4)) = 3
         _InkContrast("Ink Contrast", Range(0,2)) = 0.82
         _AmbientFloor("Ambient Floor", Range(0,1)) = 0.28
+        [HideInInspector] _SrcBlend("Source Blend", Float) = 1
+        [HideInInspector] _DstBlend("Destination Blend", Float) = 0
+        [HideInInspector] _ZWrite("Depth Write", Float) = 1
+        [HideInInspector] _Cull("Cull", Float) = 2
     }
 
     SubShader
@@ -49,8 +53,9 @@ Shader "ReReVolt/InkLit"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
-            Cull Back
-            ZWrite On
+            Cull [_Cull]
+            ZWrite [_ZWrite]
+            Blend [_SrcBlend] [_DstBlend]
 
             HLSLPROGRAM
             #pragma target 2.0

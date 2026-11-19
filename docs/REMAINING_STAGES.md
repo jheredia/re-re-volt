@@ -293,6 +293,10 @@ package, transport, service, or authority choice is final.
   the place for detailed scenery and custom prop work.
 - One lore-driven modular/randomized exhibition track; fixed tracks remain the norm.
 - Cosmetic car customization, club paint, and decals.
+- Give the current RC car families more detailed, distinctive body models.
+  Keep each silhouette readable from the chase camera.
+- Investigate slow acceleration after uphill crashes. On the same ramp,
+  compare restarting after a collision with restarting from a clean stop.
 - More vehicle families and original special/novelty cars.
 - Expanded selectable drivers and heterogeneous South American club stories.
 - AI weapon use and stronger opponent personalities; basic driving competition

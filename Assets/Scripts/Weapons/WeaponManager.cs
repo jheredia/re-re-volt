@@ -237,28 +237,27 @@ namespace Weapons
             Vector3 forward = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f) return;
             WeaponKind kind = state.Inventory.Held;
-            Vector3 position = car.position + forward * 1.25f + Vector3.up * .15f;
-            if (kind == WeaponKind.Oil)
-            {
-                Vector3 drop = car.position - forward * 2.7f;
-                if (!Physics.Raycast(drop + Vector3.up * 2f, Vector3.down, out RaycastHit ground,
-                    4f, drivableMask, QueryTriggerInteraction.Ignore) || ground.normal.y < .8f) return;
-                position = ground.point + Vector3.up * .055f;
-            }
+            Vector3 position;
+            Vector3 direction;
+            if (kind == WeaponKind.Bolt)
+                position = CombatWeaponPlacement.ResolveBolt(car, forward, drivableMask, projectileRadius, out direction);
+            else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, out position, out direction))
+                return;
             if (!state.Inventory.TryFire(SimulationTime, fireCooldown, out kind)) return;
             GameObject weaponObject = new GameObject(kind == WeaponKind.Bolt ? "Live Bolt" : "Live Oil");
             weaponObject.transform.SetParent(combatRoot.transform, false);
-            weaponObject.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+            weaponObject.transform.SetPositionAndRotation(position, kind == WeaponKind.Bolt ?
+                Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction));
             LiveCombatWeapon weapon = weaponObject.AddComponent<LiveCombatWeapon>();
-            weapon.Initialize(this, player, kind, forward, projectileSpeed, projectileRadius,
+            weapon.Initialize(this, player, kind, direction, projectileSpeed, projectileRadius,
                 kind == WeaponKind.Bolt ? projectileLifetime : oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
             liveWeapons.Add(weapon);
             BuildLiveWeaponVisual(weapon, kind);
-            weaponObject.AddComponent<NearCameraPresentationOccludable>()
-                .Configure(NearCameraOcclusionKind.CombatOrPickup,
-                    kind == WeaponKind.Bolt ? player.Vehicle.transform : null);
+            if (kind == WeaponKind.Bolt)
+                weaponObject.AddComponent<NearCameraPresentationOccludable>()
+                    .Configure(NearCameraOcclusionKind.CombatOrPickup, player.Vehicle.transform);
             PublishSlot(state);
-            PublishWeaponSpawned(new WeaponSpawnedPresentationPayload(weapon, player, kind, position, forward));
+            PublishWeaponSpawned(new WeaponSpawnedPresentationPayload(weapon, player, kind, position, direction));
             WeaponFired?.Invoke(player, kind);
         }
 

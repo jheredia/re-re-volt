@@ -25,6 +25,7 @@ namespace Presentation
         public NearCameraOcclusionKind Kind => kind;
         public Transform VisibilityOwner => visibilityOwner;
         public int RendererCount => renderers.Length;
+        internal bool HasSolidCollider { get; private set; }
         internal static IEnumerable<NearCameraPresentationOccludable> Candidates => ActiveCandidates;
         internal Renderer[] Renderers => renderers;
 
@@ -35,7 +36,20 @@ namespace Presentation
         {
             this.kind = kind;
             this.visibilityOwner = visibilityOwner;
+            CacheGeometry();
+        }
+
+        private void CacheGeometry()
+        {
             renderers = GetComponentsInChildren<Renderer>(true);
+            HasSolidCollider = false;
+            if (kind != NearCameraOcclusionKind.Decoration) return;
+            foreach (Collider collider in GetComponentsInChildren<Collider>(true))
+            {
+                if (!collider.enabled || collider.isTrigger) continue;
+                HasSolidCollider = true;
+                break;
+            }
         }
 
         internal bool TryGetWorldBounds(out Bounds bounds)
@@ -58,7 +72,7 @@ namespace Presentation
 
         private void Awake()
         {
-            if (renderers.Length == 0) renderers = GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) CacheGeometry();
         }
 
         private void OnEnable() => ActiveCandidates.Add(this);

@@ -11,7 +11,12 @@ namespace AI
     [DisallowMultipleComponent]
     public sealed class AIBakedRacingLine : MonoBehaviour
     {
+        private const float CorneringAcceleration = 8f;
+        private const float BrakingAcceleration = 5f;
+        private const float MinimumCornerSpeed = 3.6f;
+
         [SerializeField] private Vector3[] worldPoints = Array.Empty<Vector3>();
+        private float[] distances;
 
         public int Count => worldPoints?.Length ?? 0;
 
@@ -22,40 +27,92 @@ namespace AI
             if (points == null || points.Length < 2)
                 throw new ArgumentException("A racing-line segment needs at least two points.", nameof(points));
             worldPoints = (Vector3[])points.Clone();
+            CacheDistances();
         }
 
-        /// <summary>Largest horizontal bend within the same bounded preview used for steering.</summary>
-        public float UpcomingTurnDegrees(Vector3 position, float speedKph)
+        private void Awake() => CacheDistances();
+
+        public Vector3 SampleDrivingGuide(Vector3 position, float speedKph, AIBakedRacingLine nextLine,
+            float spawnLaneOffset, out float speedLimitKph, out float progress)
         {
-            if (Count < 3) return 0f;
-            FindNearestSegment(position, out int nearestSegment, out float nearestT);
-            Vector3 incoming = FlatDirection(worldPoints[nearestSegment + 1] - worldPoints[nearestSegment]);
-            float remaining = PreviewDistance(speedKph);
-            float distanceToCorner = Vector3.Distance(Vector3.Lerp(worldPoints[nearestSegment],
-                worldPoints[nearestSegment + 1], nearestT), worldPoints[nearestSegment + 1]);
-            float largest = 0f;
-            for (int i = nearestSegment + 1; i < Count - 1; i++)
+            if (Count < 2)
             {
-                if (distanceToCorner > remaining) break;
-                Vector3 outgoing = FlatDirection(worldPoints[i + 1] - worldPoints[i]);
-                if (incoming.sqrMagnitude > .5f && outgoing.sqrMagnitude > .5f)
-                    largest = Mathf.Max(largest, Vector3.Angle(incoming, outgoing));
-                if (outgoing.sqrMagnitude > .5f) incoming = outgoing;
-                remaining -= distanceToCorner;
-                distanceToCorner = Vector3.Distance(worldPoints[i], worldPoints[i + 1]);
+                speedLimitKph = float.PositiveInfinity;
+                progress = 0f;
+                return transform.position;
             }
-            return largest;
+            FindNearestSegment(position, out int segment, out float t);
+            float travelled = Mathf.Lerp(distances[segment], distances[segment + 1], t);
+            float toGate = distances[^1] - travelled;
+            float speed = speedKph / 3.6f;
+            float horizon = Mathf.Min(48f, 6f + speed * speed / (2f * BrakingAcceleration));
+            speedLimitKph = ResolveSpeedLimit(segment, travelled, horizon, nextLine) * 3.6f;
+            progress = distances[^1] > .001f ? travelled / distances[^1] : 0f;
+
+            float preview = Mathf.Clamp(2.6f + Mathf.Min(speedKph, speedLimitKph) * .065f, 2.6f, 6f);
+            if (preview < toGate)
+            {
+                Vector3 guide = SampleAhead(segment, t, preview);
+                Vector3 firstDirection = FlatDirection(worldPoints[1] - worldPoints[0]);
+                return guide + Vector3.Cross(Vector3.up, firstDirection) *
+                    (spawnLaneOffset * (1f - Mathf.InverseLerp(0f, 4f, travelled)));
+            }
+
+            Vector3 end = worldPoints[^1];
+            Vector3 exit = FlatDirection(end - worldPoints[^2]);
+            Vector3 fromEnd = position - end;
+            float pastGate = Vector3.Dot(fromEnd, exit);
+            float lateralError = Vector3.Dot(fromEnd, Vector3.Cross(Vector3.up, exit));
+            // Keep steering through the gate instead of chasing a point that is almost at the bumper.
+            return pastGate >= -2f && pastGate < 1f && Mathf.Abs(lateralError) < 1.25f
+                ? end + exit * 1.5f
+                : end;
         }
 
-        /// <summary>Looks ahead by road distance from the nearest point, bounded to this gate.</summary>
-        public Vector3 LookAhead(Vector3 position, float speedKph)
+        private float ResolveSpeedLimit(int segment, float travelled, float horizon, AIBakedRacingLine nextLine)
         {
-            if (Count < 2) return transform.position;
-            FindNearestSegment(position, out int nearestSegment, out float nearestT);
+            Vector3 incoming = worldPoints[segment + 1] - worldPoints[segment];
+            float limitSquared = float.PositiveInfinity;
+            for (int i = segment + 1; i < Count - 1 && distances[i] - travelled <= horizon; i++)
+            {
+                Vector3 outgoing = worldPoints[i + 1] - worldPoints[i];
+                limitSquared = LimitForCorner(incoming, outgoing, distances[i] - travelled, limitSquared);
+                incoming = outgoing;
+            }
 
-            // One or two samples gave the car less than a second to leave the center lane
-            // for a nearby obstacle. Distance-based preview is stable when piece lengths vary.
-            float remaining = PreviewDistance(speedKph);
+            float toGate = distances[^1] - travelled;
+            if (toGate <= horizon && nextLine != null && nextLine.Count >= 2 &&
+                (nextLine.worldPoints[0] - worldPoints[^1]).sqrMagnitude <= .04f)
+            {
+                incoming = worldPoints[^1] - worldPoints[^2];
+                for (int i = 0; i < nextLine.Count - 1; i++)
+                {
+                    float toCorner = toGate + nextLine.distances[i];
+                    if (toCorner > horizon) break;
+                    Vector3 outgoing = nextLine.worldPoints[i + 1] - nextLine.worldPoints[i];
+                    limitSquared = LimitForCorner(incoming, outgoing, toCorner, limitSquared);
+                    incoming = outgoing;
+                }
+            }
+            return Mathf.Sqrt(limitSquared);
+        }
+
+        private static float LimitForCorner(Vector3 incoming, Vector3 outgoing, float distance, float limitSquared)
+        {
+            incoming.y = 0f;
+            outgoing.y = 0f;
+            float legs = incoming.magnitude * outgoing.magnitude;
+            if (legs < .0001f) return limitSquared;
+            float cross = Mathf.Abs(incoming.x * outgoing.z - incoming.z * outgoing.x);
+            if (cross <= legs * .015f && Vector3.Dot(incoming, outgoing) > 0f) return limitSquared;
+            float radius = cross > .00001f ? legs * (incoming + outgoing).magnitude / (2f * cross) : 0f;
+            float cornerSpeedSquared = Mathf.Max(MinimumCornerSpeed * MinimumCornerSpeed,
+                CorneringAcceleration * radius);
+            return Mathf.Min(limitSquared, cornerSpeedSquared + 2f * BrakingAcceleration * distance);
+        }
+
+        private Vector3 SampleAhead(int nearestSegment, float nearestT, float remaining)
+        {
             Vector3 from = Vector3.Lerp(worldPoints[nearestSegment],
                 worldPoints[nearestSegment + 1], nearestT);
             for (int i = nearestSegment; i < worldPoints.Length - 1; i++)
@@ -68,6 +125,13 @@ namespace AI
                 from = to;
             }
             return worldPoints[worldPoints.Length - 1];
+        }
+
+        private void CacheDistances()
+        {
+            distances = new float[Count];
+            for (int i = 1; i < distances.Length; i++)
+                distances[i] = distances[i - 1] + Vector3.Distance(worldPoints[i - 1], worldPoints[i]);
         }
 
         private void FindNearestSegment(Vector3 position, out int nearestSegment, out float nearestT)
@@ -90,9 +154,6 @@ namespace AI
                 nearestT = t;
             }
         }
-
-        private static float PreviewDistance(float speedKph) =>
-            Mathf.Clamp(3.5f + Mathf.Max(0f, speedKph) * .1f, 3.5f, 8f);
 
         private static Vector3 FlatDirection(Vector3 edge) =>
             Vector3.ProjectOnPlane(edge, Vector3.up).normalized;

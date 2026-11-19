@@ -120,9 +120,9 @@ namespace ReReVolt.Online.Unity
                         weapon.Kind == WeaponKind.Bolt ? PrimitiveType.Sphere : PrimitiveType.Cylinder,
                         position, weapon.Kind == WeaponKind.Bolt ? new Vector3(.48f, .48f, 1.2f) :
                         new Vector3(2.7f, .025f, 2.7f), weapon.Kind, out Renderer renderer);
+                    Vector3 direction = new(weapon.Direction.X, weapon.Direction.Y, weapon.Direction.Z);
                     visual.transform.rotation = weapon.Kind == WeaponKind.Bolt ?
-                        Quaternion.LookRotation(new Vector3(weapon.Direction.X, weapon.Direction.Y, weapon.Direction.Z)) :
-                        Quaternion.identity;
+                        Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction);
                     weaponViews.Add(weapon.Id, new WeaponView { Object = visual, Renderer = renderer,
                         From = position, To = position, ReceivedAt = now, BlendSeconds = 0 });
                     continue;

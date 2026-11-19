@@ -26,7 +26,7 @@ namespace AI
         private const float LaneOffset = .65f;
 
         public static AIDrivingDecision Evaluate(Vector3 localTarget, float speedKilometresPerHour,
-            bool prepareForUpcomingTurn = false, float bakedTurnDegrees = 0f)
+            bool prepareForUpcomingTurn = false)
         {
             float targetAngle = Mathf.Atan2(localTarget.x, localTarget.z) * Mathf.Rad2Deg;
             float absoluteAngle = Mathf.Abs(targetAngle);
@@ -38,14 +38,18 @@ namespace AI
                 throttle = Mathf.Min(throttle, .52f);
                 if (speedKilometresPerHour > 20f) brake = Mathf.Max(brake, .65f);
             }
-            // A sharp bend visible in a baked line needs preparation even while its look-ahead point
-            // is almost straight ahead. Fixed tracks retain their established checkpoint policy.
-            if (bakedTurnDegrees >= 65f && speedKilometresPerHour > 28f)
-            {
-                throttle = Mathf.Min(throttle, .52f);
-                brake = Mathf.Max(brake, .65f);
-            }
             return new AIDrivingDecision(throttle, steer, brake);
+        }
+
+        public static AIDrivingDecision EvaluateBaked(Vector3 localTarget, float speedKph, float roadLimitKph)
+        {
+            float angle = Mathf.Atan2(localTarget.x, localTarget.z) * Mathf.Rad2Deg;
+            float facing = Mathf.InverseLerp(18f, 85f, Mathf.Abs(angle));
+            float targetSpeed = Mathf.Min(roadLimitKph, Mathf.Lerp(130f, 13f, Mathf.Sqrt(facing)));
+            float throttle = Mathf.Lerp(1f, .42f, facing) *
+                (1f - Mathf.InverseLerp(targetSpeed - 4f, targetSpeed + 1f, speedKph));
+            float brake = .65f * Mathf.InverseLerp(targetSpeed + 1.5f, targetSpeed + 10f, speedKph);
+            return new AIDrivingDecision(throttle, angle / 29f, brake);
         }
 
         /// <summary>
@@ -132,6 +136,7 @@ namespace AI
         public VehicleController Vehicle => vehicle;
         public bool IsInitialized => initialized;
         public AIDrivingDecision LastDecision { get; private set; }
+        internal Vector3? LastGuidanceTarget { get; private set; }
         public int RecoveryCount { get; private set; }
 
         private void Awake()
@@ -177,6 +182,7 @@ namespace AI
             vehicle.SteerInput = 0f;
             vehicle.BrakeInput = 0f;
             LastDecision = default;
+            LastGuidanceTarget = null;
         }
 
         /// <summary>Called on the physics cadence by the roster owner while racing is authoritative.</summary>
@@ -192,31 +198,36 @@ namespace AI
             int targetIndex = Mathf.Clamp(racer.NextCheckpointIndex, 0, checkpoints.Length - 1);
             Transform target = checkpoints[targetIndex];
             Vector3 targetPosition = target.position + target.right * laneOffset;
-            Vector3 guidancePosition = ResolveGuidancePosition(targetIndex, targetPosition);
-            Vector3 localTarget = transform.InverseTransformPoint(guidancePosition);
+            float speed = vehicle.CurrentSpeed;
             AIBakedRacingLine baked = bakedLines[targetIndex];
-            float upcomingBend = baked != null && baked.Count >= 3
-                ? baked.UpcomingTurnDegrees(transform.position, vehicle.CurrentSpeed) : 0f;
-            LastDecision = AIDrivingPolicy.Evaluate(localTarget, vehicle.CurrentSpeed,
-                HasUpcomingPerpendicularTurn(targetIndex, targetPosition), upcomingBend);
+            float segmentProgress;
+            Vector3 guide;
+            if (baked != null && baked.Count >= 2)
+            {
+                AIBakedRacingLine nextLine = bakedLines[(targetIndex + 1) % checkpoints.Length];
+                guide = baked.SampleDrivingGuide(transform.position, speed, nextLine,
+                    targetIndex == 0 && racer.LastCheckpointIndex < 0 ? laneOffset : 0f,
+                    out float limit, out segmentProgress);
+                LastDecision = AIDrivingPolicy.EvaluateBaked(transform.InverseTransformPoint(guide), speed, limit);
+            }
+            else
+            {
+                guide = ResolveGuidancePosition(targetIndex, targetPosition);
+                LastDecision = AIDrivingPolicy.Evaluate(transform.InverseTransformPoint(guide), speed,
+                    HasUpcomingPerpendicularTurn(targetIndex, targetPosition));
+                segmentProgress = CalculateSegmentProgress(targetIndex, targetPosition);
+            }
+            LastGuidanceTarget = guide;
             vehicle.SetInputEnabled(true);
             vehicle.ThrottleInput = LastDecision.Throttle;
             vehicle.SteerInput = LastDecision.Steer;
             vehicle.BrakeInput = LastDecision.Brake;
 
-            float segmentProgress = CalculateSegmentProgress(targetIndex, targetPosition);
             UpdateRecovery(deltaTime, LastDecision.Throttle, targetIndex, segmentProgress);
         }
 
         private Vector3 ResolveGuidancePosition(int targetIndex, Vector3 targetPosition)
         {
-            AIBakedRacingLine baked = bakedLines[targetIndex];
-            if (baked != null && baked.Count >= 2)
-            {
-                Vector3 lookAhead = baked.LookAhead(transform.position, vehicle.CurrentSpeed);
-                return (lookAhead - baked.Point(baked.Count - 1)).sqrMagnitude < .0001f
-                    ? targetPosition : lookAhead;
-            }
             if (guidanceTargetIndex != targetIndex)
             {
                 guidanceTargetIndex = targetIndex;
@@ -307,6 +318,7 @@ namespace AI
             guidanceTargetIndex = -1;
             turnGuidanceActive = false;
             LastDecision = default;
+            LastGuidanceTarget = null;
             if (vehicle == null) return;
             vehicle.ThrottleInput = 0f;
             vehicle.SteerInput = 0f;

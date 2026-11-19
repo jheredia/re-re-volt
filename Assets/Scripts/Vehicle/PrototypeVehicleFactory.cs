@@ -124,12 +124,13 @@ namespace Vehicle
     /// <summary>Minimal usable car for code-built scenes; authored prefabs can replace it.</summary>
     public static class PrototypeVehicleFactory
     {
+        public const float InkOutlineWidth = .014f;
         private const string OpaqueMaterialResource = "VehicleOpaqueMaterial";
+        private const string VehicleArtRoot = "VehicleArt/Club";
         internal const string StagedPartPrefix = "__StagedFamily__";
         internal const string RetiredPartPrefix = "__RetiredFamily__";
         private static readonly Vector3 ChassisSize = new(1.1f, .4f, 1.7f);
         private static readonly Color DarkDetailColor = new(.035f, .045f, .055f);
-        private static readonly Color GlassColor = new(.06f, .14f, .18f);
 
         public static GameObject Create(Pose pose)
         {
@@ -186,6 +187,12 @@ namespace Vehicle
             List<Renderer> colorableBodyRenderers = new(8);
             Transform visualPivot = CreatePresentationPivot(proxy.transform);
             CreateSilhouette(visualPivot, familyId, sourceRenderers, colorableBodyRenderers, string.Empty, true);
+            foreach (float x in new[] { -.6f, .6f })
+            foreach (float z in new[] { -.55f, .55f })
+            {
+                Transform wheel = CreateWheelArt(visualPivot);
+                wheel.localPosition = new Vector3(x, -.2f, z);
+            }
             proxy.AddComponent<VehicleFamilyVisual>().Initialize(familyId, sourceRenderers, colorableBodyRenderers, visualPivot);
             CreatePlayerIdentityMarker(proxy, identityIndex);
             return proxy;
@@ -296,131 +303,17 @@ namespace Vehicle
         private static void CreateSilhouette(Transform parent, VehicleFamilyId familyId,
             List<Renderer> sourceRenderers, List<Renderer> colorableBodyRenderers, string namePrefix, bool active)
         {
-            switch (familyId)
+            VehicleArtDefinition art = Resources.Load<VehicleArtDefinition>(VehicleArtRoot + familyId + "/Parts");
+            if (art == null || art.Parts.Count == 0)
+                throw new InvalidOperationException($"Missing authored RC body parts for {familyId}.");
+
+            foreach (VehicleArtDefinition.Part part in art.Parts)
             {
-                case VehicleFamilyId.Touring:
-                    CreateTouring(parent, sourceRenderers, colorableBodyRenderers, namePrefix, active);
-                    return;
-                case VehicleFamilyId.Buggy:
-                    CreateBuggy(parent, sourceRenderers, colorableBodyRenderers, namePrefix, active);
-                    return;
-                case VehicleFamilyId.RcTruck:
-                    CreateTruck(parent, sourceRenderers, colorableBodyRenderers, namePrefix, active);
-                    return;
-                case VehicleFamilyId.Drift:
-                    CreateDrift(parent, sourceRenderers, colorableBodyRenderers, namePrefix, active);
-                    return;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(familyId), familyId, "Unknown vehicle family.");
+                Renderer renderer = CreateArtPart(parent, namePrefix + part.Mesh.name, part.Mesh,
+                    part.Color, active);
+                sourceRenderers.Add(renderer);
+                if (part.TintWithDriver) colorableBodyRenderers.Add(renderer);
             }
-        }
-
-        private static void CreateTouring(Transform parent, List<Renderer> sourceRenderers,
-            List<Renderer> bodyRenderers, string namePrefix, bool active)
-        {
-            CreateBodyPart(parent, "Body", new Vector3(0f, 0f, 0f), new Vector3(1.1f, .28f, 1.7f),
-                sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_TouringCabin", new Vector3(0f, .24f, -.08f),
-                new Vector3(.82f, .3f, .72f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_TouringSpoiler", new Vector3(0f, .27f, -.72f),
-                new Vector3(1f, .05f, .16f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateFamilyDetail(parent, "Detail_TouringWindshield", PrimitiveType.Cube,
-                new Vector3(0f, .26f, .285f), new Vector3(.7f, .2f, .035f),
-                new Vector3(-8f, 0f, 0f), GlassColor, sourceRenderers, namePrefix, active);
-        }
-
-        private static void CreateBuggy(Transform parent, List<Renderer> sourceRenderers,
-            List<Renderer> bodyRenderers, string namePrefix, bool active)
-        {
-            CreateBodyPart(parent, "Body", new Vector3(0f, -.015f, 0f), new Vector3(.78f, .24f, 1.4f),
-                sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_BuggyNose", new Vector3(0f, .105f, .48f),
-                new Vector3(.62f, .16f, .5f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_BuggyCockpit", new Vector3(0f, .205f, -.12f),
-                new Vector3(.58f, .22f, .5f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_BuggyFenderFL", new Vector3(-.48f, .06f, .52f),
-                new Vector3(.2f, .11f, .36f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_BuggyFenderFR", new Vector3(.48f, .06f, .52f),
-                new Vector3(.2f, .11f, .36f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_BuggyFenderRL", new Vector3(-.48f, .06f, -.52f),
-                new Vector3(.2f, .11f, .36f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_BuggyFenderRR", new Vector3(.48f, .06f, -.52f),
-                new Vector3(.2f, .11f, .36f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateFamilyDetail(parent, "Detail_BuggyRollBarLeft", PrimitiveType.Cube,
-                new Vector3(-.27f, .36f, -.12f), new Vector3(.055f, .34f, .055f),
-                new Vector3(0f, 0f, -16f), DarkDetailColor, sourceRenderers, namePrefix, active);
-            CreateFamilyDetail(parent, "Detail_BuggyRollBarRight", PrimitiveType.Cube,
-                new Vector3(.27f, .36f, -.12f), new Vector3(.055f, .34f, .055f),
-                new Vector3(0f, 0f, 16f), DarkDetailColor, sourceRenderers, namePrefix, active);
-        }
-
-        private static void CreateTruck(Transform parent, List<Renderer> sourceRenderers,
-            List<Renderer> bodyRenderers, string namePrefix, bool active)
-        {
-            CreateBodyPart(parent, "Body", new Vector3(0f, 0f, 0f), new Vector3(1.08f, .3f, 1.62f),
-                sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_TruckCab", new Vector3(0f, .28f, .36f),
-                new Vector3(.94f, .43f, .66f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_TruckBedLeft", new Vector3(-.45f, .23f, -.43f),
-                new Vector3(.12f, .24f, .68f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_TruckBedRight", new Vector3(.45f, .23f, -.43f),
-                new Vector3(.12f, .24f, .68f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_TruckTailgate", new Vector3(0f, .23f, -.72f),
-                new Vector3(.9f, .24f, .1f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateFamilyDetail(parent, "Detail_TruckWindshield", PrimitiveType.Cube,
-                new Vector3(0f, .33f, .68f), new Vector3(.76f, .25f, .035f),
-                new Vector3(-5f, 0f, 0f), GlassColor, sourceRenderers, namePrefix, active);
-            CreateFamilyDetail(parent, "Detail_TruckBed", PrimitiveType.Cube, new Vector3(0f, .16f, -.43f),
-                new Vector3(.78f, .055f, .58f), Vector3.zero, DarkDetailColor, sourceRenderers, namePrefix, active);
-        }
-
-        private static void CreateDrift(Transform parent, List<Renderer> sourceRenderers,
-            List<Renderer> bodyRenderers, string namePrefix, bool active)
-        {
-            CreateBodyPart(parent, "Body", new Vector3(0f, -.03f, 0f), new Vector3(1.08f, .22f, 1.72f),
-                sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_DriftCabin", new Vector3(0f, .175f, -.13f),
-                new Vector3(.78f, .24f, .66f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_DriftHood", new Vector3(0f, .115f, .52f),
-                new Vector3(.98f, .1f, .58f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateBodyPart(parent, "Body_DriftWing", new Vector3(0f, .36f, -.72f),
-                new Vector3(1.08f, .055f, .17f), sourceRenderers, bodyRenderers, namePrefix, active);
-            CreateFamilyDetail(parent, "Detail_DriftWingLeft", PrimitiveType.Cube,
-                new Vector3(-.38f, .25f, -.72f), new Vector3(.055f, .23f, .055f), Vector3.zero,
-                DarkDetailColor, sourceRenderers, namePrefix, active);
-            CreateFamilyDetail(parent, "Detail_DriftWingRight", PrimitiveType.Cube,
-                new Vector3(.38f, .25f, -.72f), new Vector3(.055f, .23f, .055f), Vector3.zero,
-                DarkDetailColor, sourceRenderers, namePrefix, active);
-            CreateFamilyDetail(parent, "Detail_DriftWindshield", PrimitiveType.Cube,
-                new Vector3(0f, .205f, .185f), new Vector3(.66f, .16f, .035f),
-                new Vector3(-10f, 0f, 0f), GlassColor, sourceRenderers, namePrefix, active);
-        }
-
-        private static Renderer CreateBodyPart(Transform parent, string name, Vector3 localPosition,
-            Vector3 localScale, List<Renderer> sourceRenderers, List<Renderer> bodyRenderers,
-            string namePrefix, bool active)
-        {
-            Renderer renderer = CreatePart(parent, name, PrimitiveType.Cube, localPosition, localScale,
-                Vector3.zero, null, namePrefix, active);
-            sourceRenderers.Add(renderer);
-            bodyRenderers.Add(renderer);
-            return renderer;
-        }
-
-        private static Renderer CreateFamilyDetail(Transform parent, string name, PrimitiveType primitive,
-            Vector3 localPosition, Vector3 localScale, Vector3 localEulerAngles, Color color,
-            List<Renderer> sourceRenderers, string namePrefix, bool active)
-        {
-            Renderer renderer = CreatePart(parent, name, primitive, localPosition, localScale, localEulerAngles,
-                color, namePrefix, active);
-            sourceRenderers.Add(renderer);
-            return renderer;
-        }
-
-        private static Renderer CreateDetail(Transform parent, string name, PrimitiveType primitive,
-            Vector3 localPosition, Vector3 localScale, Vector3 localEulerAngles, Color color)
-        {
-            return CreatePart(parent, name, primitive, localPosition, localScale, localEulerAngles, color);
         }
 
         private static Renderer CreatePart(Transform parent, string name, PrimitiveType primitive,
@@ -436,6 +329,26 @@ namespace Vehicle
             DisableAndRemovePrimitiveCollider(part);
 
             Renderer renderer = part.GetComponent<Renderer>();
+            ConfigurePartMaterial(renderer, color);
+            part.SetActive(active);
+            return renderer;
+        }
+
+        private static Renderer CreateArtPart(Transform parent, string name, Mesh mesh, Color color,
+            bool active = true)
+        {
+            if (mesh == null) throw new InvalidOperationException($"Missing authored RC mesh {name}.");
+            var part = new GameObject(name);
+            part.transform.SetParent(parent, false);
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            Renderer renderer = part.AddComponent<MeshRenderer>();
+            ConfigurePartMaterial(renderer, color);
+            part.SetActive(active);
+            return renderer;
+        }
+
+        private static void ConfigurePartMaterial(Renderer renderer, Color? color)
+        {
             Material opaqueMaterial = Resources.Load<Material>(OpaqueMaterialResource);
             if (opaqueMaterial == null || opaqueMaterial.shader == null)
                 throw new InvalidOperationException($"Missing player-safe vehicle material Resources/{OpaqueMaterialResource}.");
@@ -447,8 +360,14 @@ namespace Vehicle
                 properties.SetColor("_Color", color.Value);
                 renderer.SetPropertyBlock(properties);
             }
-            part.SetActive(active);
-            return renderer;
+        }
+
+        private static Transform CreateWheelArt(Transform parent)
+        {
+            Transform tire = CreateArtPart(parent, "WheelVisual", Resources.Load<Mesh>(VehicleArtRoot + "Buggy/Tire"), DarkDetailColor).transform;
+            CreateArtPart(tire, "WheelHub", Resources.Load<Mesh>(VehicleArtRoot + "Buggy/WheelHub"),
+                new Color(.24f, .24f, .23f));
+            return tire;
         }
 
         private static WheelCollider CreateWheel(Transform parent, string name, float x, float z)
@@ -466,8 +385,7 @@ namespace Vehicle
             suspension.targetPosition = .5f;
             collider.suspensionSpring = suspension;
 
-            CreateDetail(wheel.transform, "WheelVisual", PrimitiveType.Cylinder, Vector3.zero,
-                new Vector3(.5f, .09f, .5f), new Vector3(0f, 0f, 90f), DarkDetailColor);
+            CreateWheelArt(wheel.transform);
             return collider;
         }
 

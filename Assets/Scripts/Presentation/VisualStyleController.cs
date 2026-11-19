@@ -25,6 +25,13 @@ namespace Presentation
         private static readonly int BandCountId = Shader.PropertyToID("_BandCount");
         private static readonly int InkContrastId = Shader.PropertyToID("_InkContrast");
         private static readonly int AmbientFloorId = Shader.PropertyToID("_AmbientFloor");
+        private static readonly int SurfaceId = Shader.PropertyToID("_Surface");
+        private static readonly int CullId = Shader.PropertyToID("_Cull");
+        private static readonly int SourceBlendId = Shader.PropertyToID("_SrcBlend");
+        private static readonly int DestinationBlendId = Shader.PropertyToID("_DstBlend");
+        private static readonly int DepthWriteId = Shader.PropertyToID("_ZWrite");
+        private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
+        private static readonly int BakedOutlineNormalsId = Shader.PropertyToID("_BakedOutlineNormals");
 
         [SerializeField] private Material inkMaterialTemplate;
         [SerializeField] private Material outlineMaterial;
@@ -32,6 +39,7 @@ namespace Presentation
         private readonly Dictionary<Renderer, Registration> registrations = new();
         private readonly Dictionary<Material, Material> inkMaterials = new();
         private readonly List<Renderer> staleRenderers = new(8);
+        private MaterialPropertyBlock outlineProperties;
         private VisualStyleMode mode;
 
         public event Action<VisualStyleMode> StyleChanged;
@@ -62,6 +70,7 @@ namespace Presentation
             public bool PreserveSourceMaterial;
             public GameObject OutlineObject;
             public Renderer OutlineRenderer;
+            public float OutlineWidth;
         }
 
         private void Awake()
@@ -90,7 +99,8 @@ namespace Presentation
         /// Presentation-only transparent surfaces can preserve their source material while remaining explicitly
         /// registered.
         /// </summary>
-        public bool RegisterRenderer(Renderer renderer, bool outlineEligible, bool preserveSourceMaterial = false)
+        public bool RegisterRenderer(Renderer renderer, bool outlineEligible, bool preserveSourceMaterial = false,
+            float outlineWidth = 0f)
         {
             if (renderer == null) throw new ArgumentNullException(nameof(renderer));
             ValidateOutlineSupport(renderer, outlineEligible);
@@ -98,6 +108,7 @@ namespace Presentation
             if (registrations.TryGetValue(renderer, out Registration existing))
             {
                 existing.OutlineEligible = outlineEligible;
+                existing.OutlineWidth = outlineWidth;
                 if (existing.PreserveSourceMaterial != preserveSourceMaterial)
                 {
                     existing.PreserveSourceMaterial = preserveSourceMaterial;
@@ -106,6 +117,7 @@ namespace Presentation
                         : GetInkMaterials(existing.SourceMaterials);
                 }
                 EnsureOutline(existing);
+                ApplyOutlineProperties(existing);
                 ApplyRegistration(existing);
                 return false;
             }
@@ -115,12 +127,14 @@ namespace Presentation
                 Renderer = renderer,
                 SourceMaterials = renderer.sharedMaterials,
                 OutlineEligible = outlineEligible,
-                PreserveSourceMaterial = preserveSourceMaterial
+                PreserveSourceMaterial = preserveSourceMaterial,
+                OutlineWidth = outlineWidth
             };
             registration.InkMaterials = preserveSourceMaterial
                 ? registration.SourceMaterials
                 : GetInkMaterials(registration.SourceMaterials);
             EnsureOutline(registration);
+            ApplyOutlineProperties(registration);
             registrations.Add(renderer, registration);
             ApplyRegistration(registration);
             return true;
@@ -292,6 +306,7 @@ namespace Presentation
                 hideFlags = HideFlags.DontSave
             };
             CopySurfaceProperties(source, ink);
+            ApplySurfaceRenderState(source, ink);
             ApplyInkProfile(ink);
             inkMaterials.Add(source, ink);
             return ink;
@@ -327,6 +342,24 @@ namespace Presentation
                 target.SetFloat(SmoothnessId, source.GetFloat(SmoothnessId));
         }
 
+        private static void ApplySurfaceRenderState(Material source, Material ink)
+        {
+            if (source.HasProperty(CullId) && ink.HasProperty(CullId))
+                ink.SetFloat(CullId, source.GetFloat(CullId));
+            bool transparent = source.HasProperty(SurfaceId) && source.GetFloat(SurfaceId) >= .5f;
+            if (!transparent || !ink.HasProperty(DepthWriteId)) return;
+
+            // InkFragment outputs straight alpha, including the authored glazing texture.
+            ink.SetFloat(SourceBlendId, (float)BlendMode.SrcAlpha);
+            ink.SetFloat(DestinationBlendId, (float)BlendMode.OneMinusSrcAlpha);
+            ink.SetFloat(DepthWriteId, 0f);
+            ink.SetOverrideTag("RenderType", "Transparent");
+            ink.SetShaderPassEnabled("ShadowCaster", false);
+            ink.SetShaderPassEnabled("DepthOnly", false);
+            ink.SetShaderPassEnabled("DepthNormalsOnly", false);
+            ink.SetShaderPassEnabled("DepthNormals", false);
+        }
+
         private void UpdateInkProfile()
         {
             foreach (Material ink in inkMaterials.Values)
@@ -338,7 +371,7 @@ namespace Presentation
             bool fullInk = mode == VisualStyleMode.FullInk;
             ink.SetFloat(BandCountId, fullInk ? 4f : 3f);
             ink.SetFloat(InkContrastId, fullInk ? 1.2f : .82f);
-            ink.SetFloat(AmbientFloorId, fullInk ? .2f : .28f);
+            ink.SetFloat(AmbientFloorId, fullInk ? .31f : .28f);
         }
 
         private void RequireInkTemplate()
@@ -406,6 +439,21 @@ namespace Presentation
                     "Outlined SkinnedMeshRenderer registration is deferred; register it without outline eligibility.");
             if (renderer is not MeshRenderer)
                 throw new NotSupportedException($"Outlines do not support {renderer.GetType().Name}.");
+        }
+
+        private void ApplyOutlineProperties(Registration registration)
+        {
+            if (registration.OutlineRenderer == null) return;
+            outlineProperties ??= new MaterialPropertyBlock();
+            outlineProperties.Clear();
+            if (registration.OutlineWidth > 0f)
+                outlineProperties.SetFloat(OutlineWidthId, registration.OutlineWidth);
+            Mesh mesh = registration.OutlineRenderer.GetComponent<MeshFilter>().sharedMesh;
+            // Body meshes imported from Blender carry separate, welded extrusion normals in UV4.
+            if (mesh != null && mesh.HasVertexAttribute(VertexAttribute.TexCoord3) &&
+                mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord3) == 4)
+                outlineProperties.SetFloat(BakedOutlineNormalsId, 1f);
+            registration.OutlineRenderer.SetPropertyBlock(outlineProperties);
         }
 
         private void SetOutlineMaterials(Registration registration)

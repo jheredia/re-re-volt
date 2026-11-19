@@ -465,7 +465,8 @@ namespace Vehicle
             try
             {
                 for (int i = 0; i < renderers.Length; i++)
-                    visualStyle.RegisterRenderer(renderers[i], renderers[i] is MeshRenderer);
+                    visualStyle.RegisterRenderer(renderers[i], renderers[i] is MeshRenderer,
+                        outlineWidth: PrototypeVehicleFactory.InkOutlineWidth);
                 return true;
             }
             catch (Exception exception)
@@ -484,7 +485,8 @@ namespace Vehicle
             try
             {
                 for (int i = 0; i < renderers.Count; i++)
-                    visualStyle.RegisterRenderer(renderers[i], renderers[i] is MeshRenderer);
+                    visualStyle.RegisterRenderer(renderers[i], renderers[i] is MeshRenderer,
+                        outlineWidth: PrototypeVehicleFactory.InkOutlineWidth);
                 return true;
             }
             catch (Exception exception)

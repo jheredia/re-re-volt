@@ -85,45 +85,46 @@ namespace Tests.EditMode
         }
 
         [Test]
-        public void SharpBakedTurnBrakesOnlyAtSpeedWhileFixedTrackPolicyStaysUnchanged()
+        public void BakedDrivingAcceleratesOnStraightAndBrakesToCornerSpeed()
         {
             Vector3 straightAhead = Vector3.forward * 8f;
-            AIDrivingDecision fixedTrack = AIDrivingPolicy.Evaluate(straightAhead, 35f);
-            AIDrivingDecision bakedSharp = AIDrivingPolicy.Evaluate(straightAhead, 35f,
-                bakedTurnDegrees: 90f);
-            AIDrivingDecision bakedSlow = AIDrivingPolicy.Evaluate(straightAhead, 20f,
-                bakedTurnDegrees: 90f);
+            AIDrivingDecision straight = AIDrivingPolicy.EvaluateBaked(straightAhead, 55f, float.PositiveInfinity);
+            AIDrivingDecision approaching = AIDrivingPolicy.EvaluateBaked(straightAhead, 35f, 20f);
+            AIDrivingDecision slow = AIDrivingPolicy.EvaluateBaked(straightAhead, 12f, 20f);
 
-            Assert.That(fixedTrack.Throttle, Is.EqualTo(.92f));
-            Assert.That(fixedTrack.Brake, Is.Zero);
-            Assert.That(bakedSharp.Throttle, Is.EqualTo(.52f));
-            Assert.That(bakedSharp.Brake, Is.EqualTo(.65f));
-            Assert.That(bakedSlow.Throttle, Is.EqualTo(.92f));
-            Assert.That(bakedSlow.Brake, Is.Zero);
+            Assert.That(straight.Throttle, Is.EqualTo(1f));
+            Assert.That(straight.Brake, Is.Zero);
+            Assert.That(approaching.Throttle, Is.Zero);
+            Assert.That(approaching.Brake, Is.EqualTo(.65f));
+            Assert.That(slow.Throttle, Is.EqualTo(1f));
+            Assert.That(slow.Brake, Is.Zero);
         }
 
         [Test]
-        public void BakedTurnAnticipationUsesOnlyCornersInsideExistingPreview()
+        public void BakedGuideAnticipatesCornerAcrossGateWithoutBrakingAlongWholeStraight()
         {
             GameObject checkpoint = new("BakedTurnTestCheckpoint");
+            GameObject next = new("BakedTurnNextCheckpoint");
             try
             {
                 AIBakedRacingLine line = checkpoint.AddComponent<AIBakedRacingLine>();
-                line.Configure(new[] { Vector3.zero, Vector3.forward * 10f,
-                    Vector3.forward * 10f + Vector3.right * 5f });
-                Assert.That(line.UpcomingTurnDegrees(Vector3.zero, 40f), Is.Zero);
-                Assert.That(line.UpcomingTurnDegrees(Vector3.forward * 4f, 40f),
-                    Is.EqualTo(90f).Within(.001f));
-                Assert.That(line.UpcomingTurnDegrees(Vector3.forward * 4f, 5f), Is.Zero);
+                AIBakedRacingLine afterGate = next.AddComponent<AIBakedRacingLine>();
+                line.Configure(new[] { Vector3.zero, Vector3.forward * 29f, Vector3.forward * 30f });
+                afterGate.Configure(new[] { Vector3.forward * 30f, Vector3.forward * 30f + Vector3.right });
+                line.SampleDrivingGuide(Vector3.zero, 45f, afterGate, 0f, out float far, out _);
+                line.SampleDrivingGuide(Vector3.forward * 27f, 45f, afterGate, 0f, out float near, out _);
+                Assert.That(far, Is.EqualTo(float.PositiveInfinity));
+                Assert.That(near, Is.LessThan(26f));
             }
             finally
             {
                 Object.DestroyImmediate(checkpoint);
+                Object.DestroyImmediate(next);
             }
         }
 
         [Test]
-        public void BakedLineLookAheadRemainsWithinItsCheckpointSegment()
+        public void BakedGuideSteersThroughGateAndReturnsToGateIfOvershot()
         {
             GameObject checkpoint = new("BakedLineTestCheckpoint");
             try
@@ -132,11 +133,11 @@ namespace Tests.EditMode
                 var points = new Vector3[11];
                 for (int i = 0; i < points.Length; i++) points[i] = Vector3.forward * i;
                 line.Configure(points);
-                Assert.That(line.LookAhead(Vector3.zero, 10f).z, Is.EqualTo(4.5f).Within(.001f));
-                Assert.That(line.LookAhead(Vector3.forward * 2.5f, 40f).z,
-                    Is.EqualTo(10f).Within(.001f), "Preview must stop at the gate.");
-                Assert.That(line.LookAhead(Vector3.forward * 10f, 40f),
-                    Is.EqualTo(Vector3.forward * 10f));
+                Vector3 approach = line.SampleDrivingGuide(Vector3.forward * 9f, 40f, null, 0f, out _, out float progress);
+                Vector3 missed = line.SampleDrivingGuide(Vector3.forward * 12f, 40f, null, 0f, out _, out _);
+                Assert.That(progress, Is.EqualTo(.9f).Within(.001f));
+                Assert.That(approach.z, Is.GreaterThan(10f));
+                Assert.That(missed.z, Is.EqualTo(10f));
             }
             finally
             {
