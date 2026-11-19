@@ -195,12 +195,12 @@ namespace Tests.PlayMode
                 Assert.That(race.ReportCheckpoint(human.Racer.RacerId,
                     human.Racer.NextCheckpointIndex), Is.True);
             Transform first = human.ChaseCamera.FollowTarget;
-            Assert.That(first, Is.AnyOf(ai.Drivers[0].transform, ai.Drivers[1].transform));
+            Assert.That(first, Is.EqualTo(ai.Drivers[0].transform).Or.EqualTo(ai.Drivers[1].transform));
 
             yield return PressAndRelease(keyboard, Key.Tab);
             Transform selected = human.ChaseCamera.FollowTarget;
             Assert.That(selected, Is.Not.EqualTo(first));
-            Assert.That(selected, Is.AnyOf(ai.Drivers[0].transform, ai.Drivers[1].transform));
+            Assert.That(selected, Is.EqualTo(ai.Drivers[0].transform).Or.EqualTo(ai.Drivers[1].transform));
             AIDriverController watched = ai.Drivers[0].transform == selected ? ai.Drivers[0] : ai.Drivers[1];
             while (!watched.Racer.IsFinished)
                 Assert.That(race.ReportCheckpoint(watched.Racer.RacerId,
