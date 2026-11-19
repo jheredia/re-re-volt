@@ -12,9 +12,6 @@ EditorBuildSettings:
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   - enabled: 1
-    path: Assets/Scenes/CustomTracks/canal-freight-yard/Track_canal-freight-yard.unity
-    guid: 8cd5be39aaacd4d19b191d8cab02110b
-  - enabled: 1
     path: Assets/Scenes/CustomTracks/glasshouse-rooftop/Track_glasshouse-rooftop.unity
     guid: 24a6336fc891f4077bf289c183ef7e5a
   m_configObjects:

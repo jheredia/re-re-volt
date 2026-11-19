@@ -1,5 +1,25 @@
 # Stage 10 handover — Relay foundation in progress
 
+## Glasshouse Rooftop scenery draft
+
+The revised scene uses the approved outdoor opening straight and hairpin,
+then enters the glasshouse through the far door. The indoor aisle has center
+pots and two drive-up benches. The exit crosses under the potting wing and
+turns right toward two crate ramps. The elevated loop turns right, descends
+to the terrace, then turns left toward the finish stripe. The scene retains
+the four-place grid, ten ordered checkpoints, recovery anchors, four pickups,
+and per-checkpoint AI guidance. Its catalog revision is `rooftop-v2`.
+
+`GlasshouseRooftopAuthoring.BakeDraft` submits one course definition to the
+shared scene baker. The plywood ramp, support crate, potting bench, and
+terracotta planter are reusable prefabs in `Assets/Prefabs/Track/ClubScenery`.
+The retired combined showcase command and Freight Yard catalog/build entries
+are removed. The supermarket is the next course to design.
+
+The Editor bake checked the scene structure and the seven review renders use
+one saved scene with temporary review lighting and cars. Driving, landing
+feel, AI completion, and Relay behavior still require playtesting.
+
 ## 2026-11-19 showcase courses and Editor compile fix
 
 The two spectator assertions that blocked Editor compilation now use constraints

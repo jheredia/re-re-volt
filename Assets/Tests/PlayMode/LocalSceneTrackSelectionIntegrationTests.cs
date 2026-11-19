@@ -14,7 +14,7 @@ namespace Tests.PlayMode
 {
     public sealed class LocalSceneTrackSelectionIntegrationTests : InputTestFixture
     {
-        private static readonly string CoursePath = SceneTrackManifest.ScenePathFor(TrackCatalog.CanalFreightYardId);
+        private static readonly string CoursePath = SceneTrackManifest.ScenePathFor(TrackCatalog.GlasshouseRooftopId);
         private GameObject root;
         private string savedPreferences;
         private bool hadPreferences;
@@ -39,20 +39,20 @@ namespace Tests.PlayMode
             Assert.That(bootstrap.AIManager.TrySetSelectedBotCount(1), Is.True);
 
             for (int index = 0; index < 4; index++) Assert.That(bootstrap.TryCycleTrack(1), Is.True);
-            Assert.That(bootstrap.TrackSession.SelectedTrackId, Is.EqualTo(TrackCatalog.CanalFreightYardId));
+            Assert.That(bootstrap.TrackSession.SelectedTrackId, Is.EqualTo(TrackCatalog.GlasshouseRooftopId));
             Assert.That(bootstrap.TrackLoadPending, Is.True);
             Assert.That(bootstrap.Presentation.SelectedTrackAvailable, Is.False);
             Assert.That(bootstrap.Presentation.LobbyText, Does.Contain("START LOCKED"));
             Assert.That(bootstrap.TryCycleTrack(1), Is.False, "Selection is locked while the additive scene loads.");
             yield return WaitForTrack(bootstrap);
 
-            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.CanalFreightYardId));
+            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.GlasshouseRooftopId));
             Assert.That(bootstrap.CircuitRoot.GetComponent<TrackAuthoringRoot>(), Is.Not.Null);
             Assert.That(bootstrap.Grid, Has.Length.EqualTo(4));
-            Assert.That(bootstrap.Checkpoints, Has.Length.EqualTo(11));
+            Assert.That(bootstrap.Checkpoints, Has.Length.EqualTo(10));
             Assert.That(bootstrap.RaceManager.TotalLaps, Is.EqualTo(3));
             Assert.That(bootstrap.Presentation.SelectedTrackAvailable, Is.True);
-            Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.CanalFreightYardId));
+            Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.GlasshouseRooftopId));
             Assert.That(bootstrap.AIManager.SelectedBotCount, Is.EqualTo(1));
             Assert.That(bootstrap.WeaponManager.Pickups, Has.Count.EqualTo(4));
             Assert.That(SceneManager.GetSceneByPath(CoursePath).isLoaded, Is.True);

@@ -63,7 +63,6 @@ namespace Presentation
         public const string PatioSweepId = "sunset-patio-sweep";
         public const string MarketAislesId = "market-aisle-dash";
         public const string BridgeExhibitionId = "club-bridge-exhibition";
-        public const string CanalFreightYardId = "canal-freight-yard";
         public const string GlasshouseRooftopId = "glasshouse-rooftop";
 
         private static readonly TrackDefinition[] entries =

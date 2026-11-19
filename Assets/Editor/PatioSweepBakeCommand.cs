@@ -261,6 +261,7 @@ public static class Stage9CGeneratedTrackBakeCommand
         var workshop = runtime as PrototypeCircuitBuilder.Result;
         foreach (Renderer renderer in authoring.GetComponentsInChildren<Renderer>(true))
         {
+            if (renderer.GetComponent<TrackAuthoringVisual>() != null) continue;
             bool outline;
             bool preserveSourceMaterial = false;
             if (workshop != null)

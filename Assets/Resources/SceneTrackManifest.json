@@ -2,23 +2,12 @@
     "schemaVersion": 1,
     "tracks": [
         {
-            "id": "canal-freight-yard",
-            "displayName": "CANAL FREIGHT YARD",
-            "description": "DOCKSIDE STRAIGHTS AND A LOADING RAMP",
-            "previewMetadata": "STEEL DECK / QUAYSIDE / 11 CHECKPOINTS",
-            "scenePath": "Assets/Scenes/CustomTracks/canal-freight-yard/Track_canal-freight-yard.unity",
-            "contentRevision": "showcase-v1",
-            "lapCount": 3,
-            "orderedCheckpointCount": 11,
-            "overridesBuiltIn": false
-        },
-        {
             "id": "glasshouse-rooftop",
             "displayName": "GLASSHOUSE ROOFTOP",
-            "description": "GARDEN SWEEPERS AND A ROOFTOP JUMP",
-            "previewMetadata": "TERRACOTTA / ROOFTOP GARDEN / 10 CHECKPOINTS",
+            "description": "OUTDOOR HAIRPIN, POTTING AISLE AND A ROOF DROP",
+            "previewMetadata": "TERRACOTTA / BOX RAMPS / 10 CHECKPOINTS",
             "scenePath": "Assets/Scenes/CustomTracks/glasshouse-rooftop/Track_glasshouse-rooftop.unity",
-            "contentRevision": "showcase-v1",
+            "contentRevision": "rooftop-v2",
             "lapCount": 3,
             "orderedCheckpointCount": 10,
             "overridesBuiltIn": false
