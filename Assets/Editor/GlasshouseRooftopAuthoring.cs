@@ -23,7 +23,7 @@ public static partial class GlasshouseRooftopAuthoring
     {
         EditorSceneManager.OpenScene("Assets/Scenes/FrontEnd.unity", OpenSceneMode.Single);
         var definition = new TrackDefinition(Id, "Glasshouse Rooftop", "Outdoor hairpin and roof drop",
-            "Terracotta and box ramps", 3, CheckpointCount, null, contentRevision: "rooftop-v3");
+            "Terracotta and box ramps", 3, CheckpointCount, null, contentRevision: "rooftop-v4");
         string path = Stage9CGeneratedTrackBakeCommand.Bake(definition, (race, _, _) => new Draft(race));
         Debug.Log("[Glasshouse] Saved " + path);
     }
@@ -34,8 +34,9 @@ public static partial class GlasshouseRooftopAuthoring
     {
         private readonly List<Object> transientAssets = new();
         private readonly List<Vector3> route = new();
-        private readonly Material tile, wood, slate, green, cream, glass, charcoal, moss, flower;
+        private readonly Material tile, wood, slate, green, cream, glass, charcoal, flower;
         private readonly TrackSceneryLibrary props;
+        private readonly GardenDetailLibrary details;
 
         public GameObject Root { get; }
         public Transform[] Grid { get; } = new Transform[4];
@@ -49,6 +50,7 @@ public static partial class GlasshouseRooftopAuthoring
             try
             {
                 props = new TrackSceneryLibrary();
+                details = new GardenDetailLibrary();
                 tile = Mat("Terracotta terrace", Color.white);
                 tile.mainTexture = FloorTexture();
                 tile.mainTextureScale = new Vector2(19, 11);
@@ -57,7 +59,6 @@ public static partial class GlasshouseRooftopAuthoring
                 green = Mat("Green painted joinery", new Color(.21f, .34f, .25f));
                 cream = Mat("Ivory tape and masonry", new Color(.97f, .90f, .69f));
                 charcoal = Mat("Charcoal", new Color(.11f, .15f, .14f));
-                moss = Mat("Garden leaves", new Color(.31f, .47f, .16f));
                 flower = Mat("Pale purple flowers", new Color(.63f, .40f, .71f));
                 glass = Mat("Weathered greenhouse glazing", new Color(.84f, .96f, .92f, .38f));
                 glass.mainTexture = GlassTexture();
@@ -140,7 +141,7 @@ public static partial class GlasshouseRooftopAuthoring
                 props.Bench(benches, P(4, z), Quaternion.Euler(0, 90, 0));
                 props.Ramp(benches, "Bench access ramp", P(9.3f, z), P(6.5f, z, .74f), 2.1f);
                 props.Ramp(benches, "Bench return ramp", P(1.5f, z, .74f), P(-1.3f, z), 2.1f);
-                props.Planter(benches, P(3.7f, z + (z < 0 ? -.75f : .75f), .74f), .63f);
+                details.Planter(benches, P(3.7f, z + (z < 0 ? -.75f : .75f), .74f), .63f);
             }
             DressInterior(greenhouse);
 
@@ -156,8 +157,7 @@ public static partial class GlasshouseRooftopAuthoring
                 for (int bush = 0; bush < 6; bush++)
                 {
                     Vector3 position = P(x - 1.66f + bush * .66f, z + (bush % 2 - .5f) * .64f, 1.23f);
-                    Shape(pots, "Leafy growth", PrimitiveType.Sphere, position,
-                        new Vector3(.92f, 1.1f + (bush % 3) * .3f, 1.06f), moss);
+                    details.Plants(pots, position - Vector3.up * .32f, .88f + bush % 3 * .12f, row * 50 + i * 6 + bush);
                     if (bush % 2 == 0) Shape(pots, "Flower cluster", PrimitiveType.Sphere,
                         position + Vector3.up * .56f, Vector3.one * .42f, flower);
                 }
@@ -168,7 +168,7 @@ public static partial class GlasshouseRooftopAuthoring
                 new Vector3(6f, .17f, 5.2f), slate);
             Box(pots, "Shed door", P(30, 10.07f, 1.28f), new Vector3(1.3f, 2.55f, .12f), cream);
             for (int i = 0; i < 4; i++)
-                props.Crate(pots, P(23.3f + i * 1.1f, 16.3f), new Vector3(.96f, .65f, .96f));
+                details.Crate(pots, P(23.3f + i * 1.1f, 16.3f), new Vector3(.96f, .65f, .96f));
 
             Transform pits = Group("Club pit table");
             Box(pits, "Folding table", P(-7, -24, 1.19f), new Vector3(5.4f, .18f, 2.55f), cream);
@@ -227,9 +227,9 @@ public static partial class GlasshouseRooftopAuthoring
             props.Ramp(road, "Ramp 2 • roof access", P(-26, 20, ClimbHeight), P(-15, 20, RoofHeight), LaneWidth);
             for (int i = 0; i < 4; i++)
             {
-                props.Crate(road, P(-35.65f + i % 2 * 3.3f, 12 + i / 2 * 3.15f),
+                details.Crate(road, P(-35.65f + i % 2 * 3.3f, 12 + i / 2 * 3.15f),
                     new Vector3(3.1f, ClimbHeight - .19f, 2.75f));
-                props.Crate(road, P(-24 + i / 2 * 4.2f, 18.35f + i % 2 * 3.3f),
+                details.Crate(road, P(-24 + i / 2 * 4.2f, 18.35f + i % 2 * 3.3f),
                     new Vector3(3.65f, 1.08f + i / 2 * .66f, 3.1f));
             }
 

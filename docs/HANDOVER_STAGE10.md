@@ -1,5 +1,18 @@
 # Stage 10 handover — Relay foundation in progress
 
+## Glasshouse Rooftop model pass
+
+`rooftop-v4` replaces the blockout pots, crate stacks, fountain and hose
+reels with reusable mesh-based props under `Assets/Prefabs/Track/GardenDetails`.
+The models include rolled clay rims, curled foliage, rounded timber edges and
+recessed slats, a helical hose, a carved limestone basin and water ripples, and
+an enamel watering can. The materials use authored color and height-derived
+normal textures. The scene uses shared meshes and separate prop colliders.
+The route, checkpoint positions, and ramp surfaces keep their previous layout.
+Unity compiled the bake and rendered the same seven course views plus three
+prop close-ups. Driving, prop clearances at speed, AI, and Relay remain runtime
+checks.
+
 ## Glasshouse Rooftop scenery polish
 
 `rooftop-v3` extends the outdoor straight to the parapet. Its first two gates

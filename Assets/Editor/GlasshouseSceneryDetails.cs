@@ -6,10 +6,6 @@ public static partial class GlasshouseRooftopAuthoring
 {
     private sealed partial class Draft
     {
-        private Material leafShade;
-        private Material goldenLeaf;
-        private Mesh leafBlade;
-
         private void DressOpening(Transform parent)
         {
             var plantWall = Group("Plant display alongside the opening straight", parent);
@@ -23,7 +19,7 @@ public static partial class GlasshouseRooftopAuthoring
                     LeafClump(plantWall, P(x - 1.2f + shrub * .78f, z, .89f), .85f + shrub % 3 * .21f,
                         i * 19 + shrub);
                 if (i % 2 == 0)
-                    props.Crate(plantWall, P(x + 1.95f, z + .67f), new Vector3(.65f, .48f, .64f));
+                    details.Crate(plantWall, P(x + 1.95f, z + .67f), new Vector3(.65f, .48f, .64f));
             }
 
             for (int i = 0; i < 11; i++)
@@ -65,8 +61,8 @@ public static partial class GlasshouseRooftopAuthoring
                     new Vector3(1.26f, .016f, .17f), cream);
             for (int i = 0; i < 3; i++)
             {
-                props.Planter(parent, P(30.1f - i * 1.4f, -9.4f - i * 1.1f), 1.3f - i * .13f);
-                LeafClump(parent, P(30.1f - i * 1.4f, -9.4f - i * 1.1f, .9f), 1.05f, i * 7);
+                details.Planter(parent, P(30.1f - i * 1.4f, -9.4f - i * 1.1f), 1.3f - i * .13f);
+
             }
         }
 
@@ -79,8 +75,8 @@ public static partial class GlasshouseRooftopAuthoring
                 float x = -.1f + i * 3.55f;
                 float z = -1.16f + (i % 2) * .20f;
                 float size = .76f + (i % 3) * .08f;
-                props.Planter(parent, P(x, z), size);
-                LeafClump(parent, P(x, z, size * .77f), size * .88f, i * 5);
+                details.Planter(parent, P(x, z), size);
+
                 Box(parent, "Plant tag stake", P(x + .22f, z, .94f), new Vector3(.08f, 1.15f, .08f), wood);
                 Box(parent, "Plant tag", P(x + .22f, z, 1.48f), new Vector3(.24f, .16f, .045f), tags);
             }
@@ -99,10 +95,13 @@ public static partial class GlasshouseRooftopAuthoring
                 float x = 1.8f + i * 4.6f;
                 Box(parent, "Potting shelf", P(x, 3.94f, 1.35f), new Vector3(2.2f, .11f, .65f), wood);
                 for (int pot = 0; pot < 3; pot++)
-                    props.Planter(parent, P(x - .73f + pot * .73f, 3.94f, 1.43f), .40f);
+                    details.Planter(parent, P(x - .73f + pot * .73f, 3.94f, 1.43f), .40f);
             }
-            props.Crate(parent, P(15.2f, 3.2f), new Vector3(1.15f, .92f, 1.1f));
-            props.Crate(parent, P(16.5f, 3.17f), new Vector3(.91f, .65f, 1.08f));
+            details.Crate(parent, P(15.2f, 3.2f), new Vector3(1.15f, .92f, 1.1f));
+            details.Crate(parent, P(16.5f, 3.17f), new Vector3(.91f, .65f, 1.08f));
+            details.Can(parent, P(1.2f, -7.81f, .74f), -14f, .94f);
+            details.Can(parent, P(7.98f, 3.72f, 1.43f), 62f, .73f);
+            details.HoseReel(parent, P(19.15f, 3.45f), 30f, .9f);
         }
 
         private void DressOutsideTurn(Transform parent)
@@ -121,36 +120,17 @@ public static partial class GlasshouseRooftopAuthoring
 
             Transform fountain = Group("Turn island and stone fountain", parent);
             fountain.localPosition = P(-24.5f, 6.7f);
-            Material stone = Mat("Fountain limestone", new Color(.74f, .69f, .54f));
-            Material water = Mat("Fountain water", new Color(.25f, .49f, .48f));
-            water.SetFloat("_Smoothness", .85f);
-            Shape(fountain, "Stone plinth", PrimitiveType.Cylinder, P(0, 0, .12f),
-                new Vector3(5.1f, .12f, 5.1f), stone, true);
-            Shape(fountain, "Basin profile", PrimitiveType.Cylinder, P(0, 0, .47f),
-                new Vector3(4.55f, .43f, 4.55f), stone, true);
-            Shape(fountain, "Basin water", PrimitiveType.Cylinder, P(0, 0, .925f),
-                new Vector3(3.93f, .035f, 3.93f), water);
-            Shape(fountain, "Pedestal", PrimitiveType.Cylinder, P(0, 0, 1.13f),
-                new Vector3(.96f, .35f, .96f), stone);
-            Shape(fountain, "Upper bowl", PrimitiveType.Cylinder, P(0, 0, 1.51f),
-                new Vector3(1.69f, .14f, 1.69f), stone);
-            Shape(fountain, "Fountain globe", PrimitiveType.Sphere, P(0, 0, 1.86f),
-                new Vector3(.35f, .44f, .35f), water);
-            for (int i = 0; i < 18; i++)
-            {
-                float angle = i * Mathf.PI / 9;
-                Box(fountain, "Beveled basin rim", P(Mathf.Cos(angle) * 2.10f, Mathf.Sin(angle) * 2.10f, .99f),
-                    new Vector3(.79f, .14f, .20f), stone, rotation: Quaternion.Euler(0, -angle * Mathf.Rad2Deg - 90, 0));
-            }
-            props.Planter(fountain, P(2.9f, 1.65f), 1.17f);
-            props.Planter(fountain, P(-2.61f, 1.79f), .98f);
+            details.Fountain(fountain, Vector3.zero);
+            details.Can(fountain, P(2.58f, -.48f), 37f, 1.3f);
+            details.Planter(fountain, P(2.9f, 1.65f), 1.17f);
+            details.Planter(fountain, P(-2.61f, 1.79f), .98f);
 
             int rampExit = Nearest(P(-15, 20, RoofHeight));
             GuardRoute(parent, approach, rampExit, "Crate climb guard");
             for (int i = 0; i < 3; i++)
             {
                 float z = 7.5f + 3.1f * i;
-                props.Crate(parent, P(-39.1f, z), new Vector3(1.36f, 1.13f + i * .12f, 1.4f));
+                details.Crate(parent, P(-39.1f, z), new Vector3(1.36f, 1.13f + i * .12f, 1.4f));
                 LeafClump(parent, P(-39.1f, z, 1.13f + i * .12f), .79f, i);
             }
         }
@@ -178,24 +158,22 @@ public static partial class GlasshouseRooftopAuthoring
                     Box(roofProps, "Solar cell seam", P(-14.10f + i * .52f, z, RoofHeight + .586f),
                         new Vector3(.017f, .009f, 2.94f), aluminum);
             }
-            props.Crate(roofProps, P(-3.14f, 2.7f, RoofHeight), new Vector3(.67f, .56f, 1.05f));
+            details.Crate(roofProps, P(-3.14f, 2.7f, RoofHeight), new Vector3(.67f, .56f, 1.05f));
             Box(roofProps, "Forgotten hand trowel blade", P(-3.15f, -1.4f, RoofHeight + .028f),
                 new Vector3(.28f, .048f, .60f), aluminum, rotation: Quaternion.Euler(0, 23f, 0));
             Box(roofProps, "Hand trowel handle", P(-3.33f, -1.94f, RoofHeight + .04f),
                 new Vector3(.13f, .09f, .61f), handle, rotation: Quaternion.Euler(0, 23f, 0));
-            Box(roofProps, "Hose reel stand", P(-12.85f, -.4f, RoofHeight + .275f),
-                new Vector3(.94f, .55f, .61f), green);
-            Shape(roofProps, "Coiled hose", PrimitiveType.Cylinder, P(-12.85f, -.4f, RoofHeight + .77f),
-                new Vector3(.86f, .21f, .86f), green, rotation: Quaternion.Euler(0, 0, 90));
-
+            details.HoseReel(roofProps, P(-13.13f, -.4f, RoofHeight), 22f, 1.15f);
+            details.Can(roofProps, P(-12.64f, -2.08f, RoofHeight), -21f, 1.15f);
+            details.HoseReel(parent, P(-14.4f, -15.5f), 145f, 1.35f);
             int lip = Nearest(P(-8, -9, RoofHeight));
             int landing = Nearest(P(-8, -17));
             GuardRoute(parent, lip, landing, "Drop guard");
             for (int i = 0; i < 3; i++)
             {
                 float z = -9.65f - i * 3.43f;
-                props.Planter(parent, P(-12.48f - i * .16f, z), 1.35f + i % 2 * .24f);
-                LeafClump(parent, P(-12.48f - i * .16f, z, 1.0f), 1.16f, i * 15);
+                details.Planter(parent, P(-12.48f - i * .16f, z), 1.35f + i % 2 * .24f);
+
             }
             Box(parent, "Low landing planter", P(-12.2f, -19.1f, .39f),
                 new Vector3(2.05f, .78f, 3.31f), green, true);
@@ -222,49 +200,8 @@ public static partial class GlasshouseRooftopAuthoring
             }
         }
 
-        private void LeafClump(Transform parent, Vector3 position, float size, int seed)
-        {
-            if (leafBlade == null)
-            {
-                leafShade = Mat("Deep leaf green", new Color(.145f, .32f, .143f));
-                goldenLeaf = Mat("Yellow-green new growth", new Color(.48f, .58f, .18f));
-                leafBlade = BuildLeafCluster();
-                transientAssets.Add(leafBlade);
-                foreach (Material leaf in new[] { leafShade, goldenLeaf, moss })
-                    leaf.SetFloat("_Cull", 0);
-            }
-
-            Transform cluster = Group("Shaped leaf cluster", parent);
-            cluster.SetLocalPositionAndRotation(position, Quaternion.Euler(0, seed * 31, 0));
-            cluster.localScale = Vector3.one * size;
-            cluster.gameObject.AddComponent<MeshFilter>().sharedMesh = leafBlade;
-            cluster.gameObject.AddComponent<MeshRenderer>().sharedMaterials = new[] { moss, leafShade, goldenLeaf };
-        }
-
-        private static Mesh BuildLeafCluster()
-        {
-            Vector3[] profile = { Vector3.zero, new(-.19f, .32f, 0), new(0, .41f, .075f),
-                new(.19f, .32f, 0), new(0, .86f, -.11f) };
-            int[] faces = { 0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 3, 4 };
-            const int bladeCount = 7;
-            var vertices = new Vector3[profile.Length * bladeCount];
-            var layers = new System.Collections.Generic.List<int>[3];
-            for (int layer = 0; layer < layers.Length; layer++) layers[layer] = new();
-            for (int blade = 0; blade < bladeCount; blade++)
-            {
-                Quaternion turn = Quaternion.Euler(30 + blade * 5, blade * 137.507f, blade % 2 * 9);
-                float extent = .72f + blade % 3 * .21f;
-                int offset = blade * profile.Length;
-                for (int i = 0; i < profile.Length; i++) vertices[offset + i] = turn * profile[i] * extent;
-                int tint = blade % 4 == 0 ? 2 : blade % 3 == 0 ? 1 : 0;
-                foreach (int index in faces) layers[tint].Add(index + offset);
-            }
-            var mesh = new Mesh { name = "Folded garden leaves", vertices = vertices, subMeshCount = layers.Length };
-            for (int layer = 0; layer < layers.Length; layer++) mesh.SetTriangles(layers[layer], layer);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
+        private void LeafClump(Transform parent, Vector3 position, float scale, int seed) =>
+            details.Plants(parent, position, scale, seed);
 
         private static Texture2D GlassTexture()
         {
