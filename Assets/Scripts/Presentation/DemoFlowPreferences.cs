@@ -35,7 +35,7 @@ namespace Presentation
     }
 
     /// <summary>
-    /// Versioned, slot-scoped demo preferences. Runtime ownership stays with Stage3Bootstrap and no gameplay state is
+    /// Versioned, slot-scoped demo preferences. Runtime ownership stays with GameBootstrap and no gameplay state is
     /// serialized. Unknown or corrupt payloads remain in storage until the player makes a new valid selection.
     /// </summary>
     public sealed class DemoFlowPreferences
@@ -119,9 +119,13 @@ namespace Presentation
 
             for (int i = 0; i < LocalPlayerRules.MaximumPlayers; i++)
             {
-                if (payload.handlingModels != null && i < payload.handlingModels.Length &&
-                    HandlingModelCatalog.IsDefined((HandlingModelId)payload.handlingModels[i]))
-                    handlingModels[i] = (HandlingModelId)payload.handlingModels[i];
+                if (payload.handlingModels != null && i < payload.handlingModels.Length)
+                {
+                    HandlingModelId savedModel = (HandlingModelId)payload.handlingModels[i];
+                    handlingModels[i] = HandlingModelCatalog.ResolveImplementedModel(savedModel);
+                    if (!HandlingModelCatalog.IsDefined(savedModel) &&
+                        savedModel is not (HandlingModelId.A or HandlingModelId.B)) repaired = true;
+                }
                 else
                     repaired = true;
 
@@ -293,10 +297,10 @@ namespace Presentation
             CameraMotion = PresentationResponseLevel.Full;
             VehicleMotion = PresentationResponseLevel.Full;
             VfxDensity = VfxDensityLevel.Full;
-            TrackId = TrackCatalog.Default.Id;
+            TrackId = TrackCatalog.SelectableDefault.Id;
             for (int i = 0; i < LocalPlayerRules.MaximumPlayers; i++)
             {
-                handlingModels[i] = HandlingModelId.A;
+                handlingModels[i] = HandlingModelCatalog.Default;
                 vehicleFamilies[i] = VehicleFamilyCatalog.DefaultId;
             }
         }

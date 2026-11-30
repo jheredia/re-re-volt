@@ -45,7 +45,7 @@ namespace Tests.EditMode
             Assert.That(preferences.RecoveryMessage, Is.Empty);
             for (int i = 0; i < 4; i++)
             {
-                Assert.That(preferences.GetHandlingModel(i), Is.EqualTo(HandlingModelId.A));
+                Assert.That(preferences.GetHandlingModel(i), Is.EqualTo(HandlingModelId.D));
                 Assert.That(preferences.GetVehicleFamily(i), Is.EqualTo(VehicleFamilyId.Touring));
             }
         }
@@ -56,7 +56,7 @@ namespace Tests.EditMode
             MemoryStore store = new();
             DemoFlowPreferences writer = new(store);
             Assert.That(writer.SetPlayerSelection(0, HandlingModelId.D, VehicleFamilyId.Drift), Is.True);
-            Assert.That(writer.SetPlayerSelection(3, HandlingModelId.B, VehicleFamilyId.RcTruck), Is.True);
+            Assert.That(writer.SetPlayerSelection(3, HandlingModelId.D, VehicleFamilyId.RcTruck), Is.True);
             Assert.That(writer.SetVisualStyle(VisualStyleMode.InkLite), Is.True);
 
             DemoFlowPreferences reader = new(store);
@@ -66,7 +66,7 @@ namespace Tests.EditMode
             Assert.That(reader.VisualStyle, Is.EqualTo(VisualStyleMode.InkLite));
             Assert.That(reader.GetHandlingModel(0), Is.EqualTo(HandlingModelId.D));
             Assert.That(reader.GetVehicleFamily(0), Is.EqualTo(VehicleFamilyId.Drift));
-            Assert.That(reader.GetHandlingModel(3), Is.EqualTo(HandlingModelId.B));
+            Assert.That(reader.GetHandlingModel(3), Is.EqualTo(HandlingModelId.D));
             Assert.That(reader.GetVehicleFamily(3), Is.EqualTo(VehicleFamilyId.RcTruck));
             Assert.That(reader.RecoveryMessage, Is.Empty);
         }
@@ -76,14 +76,14 @@ namespace Tests.EditMode
         {
             MemoryStore store = new();
             DemoFlowPreferences writer = new(store);
-            Assert.That(writer.SetPlayerSelection(3, HandlingModelId.B, VehicleFamilyId.RcTruck), Is.True);
-            Assert.That(writer.SetRaceHandlingModel(HandlingModelId.D), Is.True);
+            Assert.That(writer.SetPlayerSelection(3, HandlingModelId.D, VehicleFamilyId.RcTruck), Is.True);
+            Assert.That(writer.SetRaceHandlingModel(HandlingModelId.C), Is.True);
 
             DemoFlowPreferences reader = new(store);
             reader.Load();
-            Assert.That(reader.RaceHandlingModel, Is.EqualTo(HandlingModelId.D));
+            Assert.That(reader.RaceHandlingModel, Is.EqualTo(HandlingModelId.C));
             for (int i = 0; i < 4; i++)
-                Assert.That(reader.GetHandlingModel(i), Is.EqualTo(HandlingModelId.D));
+                Assert.That(reader.GetHandlingModel(i), Is.EqualTo(HandlingModelId.C));
             Assert.That(reader.GetVehicleFamily(3), Is.EqualTo(VehicleFamilyId.RcTruck));
         }
 
@@ -93,11 +93,11 @@ namespace Tests.EditMode
             MemoryStore store = new();
             DemoFlowPreferences writer = new(store);
             Assert.That(writer.SetVisualStyle(VisualStyleMode.InkLite), Is.True);
-            Assert.That(store.ReadRaw(), Does.Contain($"\"trackId\":\"{TrackCatalog.WorkshopCircuitId}\""));
+            Assert.That(store.ReadRaw(), Does.Contain($"\"trackId\":\"{TrackCatalog.SelectableDefault.Id}\""));
 
             DemoFlowPreferences reader = new(store);
             reader.Load();
-            Assert.That(reader.TrackId, Is.EqualTo(TrackCatalog.WorkshopCircuitId));
+            Assert.That(reader.TrackId, Is.EqualTo(TrackCatalog.SelectableDefault.Id));
 
             store.Seed("{\"version\":4,\"visualStyle\":0,\"handlingModels\":[0,0,0,0]," +
                        "\"vehicleFamilies\":[0,0,0,0],\"cameraMotion\":2,\"vehicleMotion\":2," +
@@ -105,7 +105,7 @@ namespace Tests.EditMode
                        "\"hasVfxDensitySetting\":true,\"trackId\":\"removed-track\"}");
             DemoFlowPreferences repaired = new(store);
             repaired.Load();
-            Assert.That(repaired.TrackId, Is.EqualTo(TrackCatalog.WorkshopCircuitId));
+            Assert.That(repaired.TrackId, Is.EqualTo(TrackCatalog.SelectableDefault.Id));
             Assert.That(repaired.RecoveryMessage, Does.Contain("SAFE DEFAULTS"));
         }
 
@@ -120,7 +120,7 @@ namespace Tests.EditMode
             preferences.Load();
 
             Assert.That(preferences.VisualStyle, Is.EqualTo(VisualStyleMode.FullInk));
-            Assert.That(preferences.GetHandlingModel(0), Is.EqualTo(HandlingModelId.A));
+            Assert.That(preferences.GetHandlingModel(0), Is.EqualTo(HandlingModelId.D));
             Assert.That(preferences.GetVehicleFamily(0), Is.EqualTo(VehicleFamilyId.Touring));
             Assert.That(preferences.RecoveryMessage, Is.Not.Empty);
             Assert.That(store.ReadRaw(), Is.EqualTo(raw), "Recovery must not silently overwrite unknown data.");
@@ -138,7 +138,7 @@ namespace Tests.EditMode
             Assert.That(preferences.VisualStyle, Is.EqualTo(VisualStyleMode.FullInk));
             Assert.That(preferences.GetHandlingModel(0), Is.EqualTo(HandlingModelId.C));
             Assert.That(preferences.GetVehicleFamily(0), Is.EqualTo(VehicleFamilyId.Drift));
-            Assert.That(preferences.GetHandlingModel(1), Is.EqualTo(HandlingModelId.A));
+            Assert.That(preferences.GetHandlingModel(1), Is.EqualTo(HandlingModelId.D));
             Assert.That(preferences.GetVehicleFamily(1), Is.EqualTo(VehicleFamilyId.Touring));
             Assert.That(preferences.RecoveryMessage, Does.Contain("SAFE DEFAULTS"));
         }
@@ -153,8 +153,8 @@ namespace Tests.EditMode
 
             store.FailReads = false;
             store.FailWrites = true;
-            Assert.That(preferences.SetPlayerSelection(2, HandlingModelId.B, VehicleFamilyId.Buggy), Is.False);
-            Assert.That(preferences.GetHandlingModel(2), Is.EqualTo(HandlingModelId.B));
+            Assert.That(preferences.SetPlayerSelection(2, HandlingModelId.D, VehicleFamilyId.Buggy), Is.False);
+            Assert.That(preferences.GetHandlingModel(2), Is.EqualTo(HandlingModelId.D));
             Assert.That(preferences.GetVehicleFamily(2), Is.EqualTo(VehicleFamilyId.Buggy));
             Assert.That(preferences.RecoveryMessage, Does.Contain("COULD NOT BE SAVED"));
         }
@@ -282,7 +282,7 @@ namespace Tests.EditMode
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 preferences.SetPlayerSelection(0, (HandlingModelId)99, VehicleFamilyId.Touring));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                preferences.SetPlayerSelection(0, HandlingModelId.A, (VehicleFamilyId)99));
+                preferences.SetPlayerSelection(0, HandlingModelId.C, (VehicleFamilyId)99));
             Assert.Throws<ArgumentOutOfRangeException>(() => preferences.SetVisualStyle((VisualStyleMode)99));
             Assert.Throws<ArgumentOutOfRangeException>(() => preferences.SetPresentationResponseLevels(
                 (PresentationResponseLevel)99, PresentationResponseLevel.Full));

@@ -1,5 +1,6 @@
 using System;
 using Core;
+using Presentation;
 using UnityEngine;
 using Vehicle;
 
@@ -119,6 +120,7 @@ namespace AI
         private RacerState racer;
         private Transform[] checkpoints;
         private AIBakedRacingLine[] bakedLines;
+        private Pose startingPose;
         private LayerMask drivableMask;
         private float laneOffset;
         private float stuckSeconds;
@@ -169,6 +171,7 @@ namespace AI
             recovery = vehicleRecovery != null ? vehicleRecovery : GetComponent<VehicleRecovery>();
             drivableMask = roadMask;
             laneOffset = Mathf.Clamp(deterministicLaneOffset, -1.1f, 1.1f);
+            startingPose = new Pose(transform.position, transform.rotation);
             initialized = true;
             ResetDecisionState();
         }
@@ -204,7 +207,8 @@ namespace AI
             Vector3 guide;
             if (baked != null && baked.Count >= 2)
             {
-                AIBakedRacingLine nextLine = bakedLines[(targetIndex + 1) % checkpoints.Length];
+                AIBakedRacingLine nextLine = HasNextSegment(targetIndex)
+                    ? bakedLines[(targetIndex + 1) % checkpoints.Length] : null;
                 guide = baked.SampleDrivingGuide(transform.position, speed, nextLine,
                     targetIndex == 0 && racer.LastCheckpointIndex < 0 ? laneOffset : 0f,
                     out float limit, out segmentProgress);
@@ -231,11 +235,10 @@ namespace AI
             if (guidanceTargetIndex != targetIndex)
             {
                 guidanceTargetIndex = targetIndex;
-                int previousIndex = (targetIndex - 1 + checkpoints.Length) % checkpoints.Length;
-                Transform previous = checkpoints[previousIndex];
-                Vector3 previousPosition = previous.position + previous.right * laneOffset;
-                turnIncomingDirection = Vector3.ProjectOnPlane(previous.forward, Vector3.up).normalized;
-                turnGuidanceActive = AIDrivingPolicy.TryCalculateTurnPoint(previousPosition, previous.forward,
+                Pose previous = SegmentStart(targetIndex);
+                Vector3 previousForward = previous.rotation * Vector3.forward;
+                turnIncomingDirection = Vector3.ProjectOnPlane(previousForward, Vector3.up).normalized;
+                turnGuidanceActive = AIDrivingPolicy.TryCalculateTurnPoint(previous.position, previousForward,
                     targetPosition, checkpoints[targetIndex].forward, out turnGuidancePosition);
             }
 
@@ -247,6 +250,7 @@ namespace AI
 
         private bool HasUpcomingPerpendicularTurn(int targetIndex, Vector3 targetPosition)
         {
+            if (!HasNextSegment(targetIndex)) return false;
             int upcomingIndex = (targetIndex + 1) % checkpoints.Length;
             Transform upcoming = checkpoints[upcomingIndex];
             Vector3 upcomingPosition = upcoming.position + upcoming.right * laneOffset;
@@ -257,20 +261,30 @@ namespace AI
         public void ResetToGrid(Pose gridPose)
         {
             recovery.ResetToGrid(gridPose);
+            startingPose = gridPose;
             RecoveryCount = 0;
             ResetDecisionState();
         }
 
         private float CalculateSegmentProgress(int targetIndex, Vector3 targetPosition)
         {
-            int previousIndex = (targetIndex - 1 + checkpoints.Length) % checkpoints.Length;
-            Vector3 start = checkpoints[previousIndex].position + checkpoints[previousIndex].right * laneOffset;
+            Vector3 start = SegmentStart(targetIndex).position;
             Vector3 segment = targetPosition - start;
             float denominator = segment.sqrMagnitude;
             float progress = denominator > .001f
                 ? Vector3.Dot(transform.position - start, segment) / denominator
                 : 0f;
             return Mathf.Clamp01(progress);
+        }
+
+        private bool HasNextSegment(int targetIndex) =>
+            targetIndex + 1 < checkpoints.Length || race.RaceFormat == TrackRaceFormat.Circuit;
+
+        private Pose SegmentStart(int targetIndex)
+        {
+            if (targetIndex == 0 && race.RaceFormat == TrackRaceFormat.PointToPoint) return startingPose;
+            Transform previous = checkpoints[(targetIndex - 1 + checkpoints.Length) % checkpoints.Length];
+            return new Pose(previous.position + previous.right * laneOffset, previous.rotation);
         }
 
         private void UpdateRecovery(float deltaTime, float throttle, int targetIndex, float segmentProgress)

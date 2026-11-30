@@ -36,12 +36,34 @@ namespace Tests.EditMode
         }
 
         [Test]
-        public void HeadOnWallAndRoadLandingKeepPhysicalResult()
+        public void HeadOnWallStopsHorizontalMotionAndLandingKeepsPhysicalResult()
         {
-            Assert.That(ArcadeGlancingCollision.TryRestore(Vector3.right * 10f,
-                Vector3.zero, Vector3.left, out _), Is.False);
+            Assert.That(ArcadeGlancingCollision.Resolve(Vector3.right * 10f,
+                Vector3.left * 2f + Vector3.up, Vector3.left, out Vector3 stopped), Is.EqualTo(WallImpactKind.Stop));
+            Assert.That(stopped, Is.EqualTo(Vector3.up));
             Assert.That(ArcadeGlancingCollision.TryRestore(Vector3.forward * 10f,
                 Vector3.zero, Vector3.up, out _), Is.False);
+        }
+
+        [TestCase(30f, WallImpactKind.Grind)]
+        [TestCase(45f, WallImpactKind.Grind)]
+        [TestCase(55f, WallImpactKind.Pivot)]
+        [TestCase(90f, WallImpactKind.Stop)]
+        public void ContactAngleSelectsTheResponse(float angle, WallImpactKind expected)
+        {
+            Vector3 velocity = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * 10f;
+            WallImpactKind result = ArcadeGlancingCollision.Resolve(velocity, Vector3.zero, Vector3.left,
+                out Vector3 restored);
+
+            Assert.That(result, Is.EqualTo(expected));
+            Assert.That(restored.x, Is.Zero.Within(.001f));
+        }
+
+        [Test]
+        public void GrindingLimitsCollisionYawAndPreservesPitchAndRoll()
+        {
+            Assert.That(ArcadeGlancingCollision.LimitGrindYaw(new Vector3(0f, .3f, 0f),
+                new Vector3(2f, 4f, -1f)), Is.EqualTo(new Vector3(2f, .46f, -1f)));
         }
 
         [Test]

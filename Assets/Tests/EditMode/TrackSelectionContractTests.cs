@@ -8,6 +8,43 @@ namespace Tests.EditMode
 {
     public sealed class TrackSelectionContractTests
     {
+        [Test]
+        public void SceneManifestKeepsLegacyCircuitAndRoundTripsOneRunFormat()
+        {
+            const string start = "{\"schemaVersion\":1,\"tracks\":[";
+            string path = SceneTrackManifest.ScenePathFor("old-track");
+            string legacy = start + "{\"id\":\"old-track\",\"displayName\":\"Old Track\",\"description\":\"Loop\"," +
+                "\"scenePath\":\"" + path + "\",\"contentRevision\":\"1\",\"lapCount\":3,\"orderedCheckpointCount\":4}]}";
+            SceneTrackManifest manifest = SceneTrackManifest.Parse(legacy);
+            Assert.That(manifest.Tracks[0].RaceFormat, Is.EqualTo(TrackRaceFormat.Circuit));
+            var route = new SceneTrackRecord("one-run", "One Run", "Point-to-point", string.Empty,
+                SceneTrackManifest.ScenePathFor("one-run"), "1", 1, 2, raceFormat: TrackRaceFormat.PointToPoint);
+
+            SceneTrackManifest updated = SceneTrackManifest.Parse(manifest.WithAdded(route).ToJson());
+
+            Assert.That(updated.Tracks[1].RaceFormat, Is.EqualTo(TrackRaceFormat.PointToPoint));
+            Assert.That(updated.Tracks[1].LapCount, Is.EqualTo(1));
+            Assert.That(updated.Tracks[1].OrderedCheckpointCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void PointToPointConfigurationRequiresOneRunAndCanReturnToCircuit()
+        {
+            GameObject owner = new("RaceFormatContractOwner");
+            try
+            {
+                RaceManager race = owner.AddComponent<RaceManager>();
+                Assert.That(race.ConfigureRace(2, 3, TrackRaceFormat.PointToPoint), Is.False);
+                Assert.That(race.ConfigureRace(1, 3, TrackRaceFormat.PointToPoint), Is.True);
+                Assert.That(race.RaceFormat, Is.EqualTo(TrackRaceFormat.PointToPoint));
+                Assert.That(race.TotalLaps, Is.EqualTo(1));
+                Assert.That(race.CheckpointCount, Is.EqualTo(3));
+                Assert.That(race.TryReconfigureIdleRace(3, 8), Is.True);
+                Assert.That(race.RaceFormat, Is.EqualTo(TrackRaceFormat.Circuit));
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
         private sealed class FakeRuntime : ITrackRuntime
         {
             public GameObject Root { get; } = new("FakeTrackRuntime");

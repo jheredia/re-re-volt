@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using AI;
 using Core;
 using NUnit.Framework;
@@ -29,16 +30,15 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator LocalSetupLoadsAuthoredSceneAndSwitchesBackAfterRace()
+        public IEnumerator LocalSetupLoadsAuthoredSceneAndSwitchesToAnotherAfterRace()
         {
             root = new GameObject("Local scene track selection test");
-            Stage3Bootstrap bootstrap = root.AddComponent<Stage3Bootstrap>();
+            GameBootstrap bootstrap = root.AddComponent<GameBootstrap>();
             Assert.That(bootstrap.InitializeNow(), Is.True);
             Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
             Assert.That(bootstrap.VehicleManager.TryJoinKeyboard(keyboard, out LocalPlayer human), Is.True);
             Assert.That(bootstrap.AIManager.TrySetSelectedBotCount(1), Is.True);
 
-            for (int index = 0; index < 4; index++) Assert.That(bootstrap.TryCycleTrack(1), Is.True);
             Assert.That(bootstrap.TrackSession.SelectedTrackId, Is.EqualTo(TrackCatalog.GlasshouseRooftopId));
             Assert.That(bootstrap.TrackLoadPending, Is.True);
             Assert.That(bootstrap.Presentation.SelectedTrackAvailable, Is.False);
@@ -54,7 +54,7 @@ namespace Tests.PlayMode
             Assert.That(bootstrap.Presentation.SelectedTrackAvailable, Is.True);
             Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.GlasshouseRooftopId));
             Assert.That(bootstrap.AIManager.SelectedBotCount, Is.EqualTo(1));
-            Assert.That(bootstrap.WeaponManager.Pickups, Has.Count.EqualTo(4));
+            AssertPickupsMatchScene(bootstrap);
             Assert.That(SceneManager.GetSceneByPath(CoursePath).isLoaded, Is.True);
 
             Assert.That(bootstrap.AIManager.PrepareRaceRoster(), Is.True);
@@ -62,12 +62,13 @@ namespace Tests.PlayMode
             Assert.That(bootstrap.RaceManager.StartRace(), Is.True);
             bootstrap.RaceManager.ResetRace();
             Assert.That(bootstrap.AIManager.ReleaseBotsForLobby(), Is.True);
-            Assert.That(bootstrap.TryCycleTrack(-1), Is.True);
+            Assert.That(bootstrap.TrySelectTrack(TrackCatalog.PatioSweepId), Is.True);
             yield return WaitForTrack(bootstrap);
-            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.BridgeExhibitionId));
-            Assert.That(bootstrap.CircuitRoot.GetComponent<TrackAuthoringRoot>(), Is.Null);
+            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.PatioSweepId));
+            Assert.That(bootstrap.CircuitRoot.GetComponent<TrackAuthoringRoot>(), Is.Not.Null);
+            AssertPickupsMatchScene(bootstrap);
             Assert.That(SceneManager.GetSceneByPath(CoursePath).isLoaded, Is.False);
-            Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.BridgeExhibitionId));
+            Assert.That(bootstrap.DemoPreferences.TrackId, Is.EqualTo(TrackCatalog.PatioSweepId));
             Assert.That(bootstrap.VehicleManager.Players, Has.Count.EqualTo(1));
             Assert.That(human.IsConnected, Is.True);
         }
@@ -76,9 +77,8 @@ namespace Tests.PlayMode
         public IEnumerator DestroyingSetupDuringSceneLoadCancelsAndUnloadsIt()
         {
             root = new GameObject("Cancel local scene track test");
-            Stage3Bootstrap bootstrap = root.AddComponent<Stage3Bootstrap>();
+            GameBootstrap bootstrap = root.AddComponent<GameBootstrap>();
             Assert.That(bootstrap.InitializeNow(), Is.True);
-            for (int index = 0; index < 4; index++) Assert.That(bootstrap.TryCycleTrack(1), Is.True);
             Assert.That(bootstrap.TrackLoadPending, Is.True);
 
             Object.Destroy(root);
@@ -89,7 +89,23 @@ namespace Tests.PlayMode
                 "Canceled additive loading must release the authored scene.");
         }
 
-        private static IEnumerator WaitForTrack(Stage3Bootstrap bootstrap)
+        private static void AssertPickupsMatchScene(GameBootstrap bootstrap)
+        {
+            TrackAuthoringAnchor[] anchors = bootstrap.CircuitRoot.GetComponentsInChildren<TrackAuthoringAnchor>(true)
+                .Where(anchor => anchor.Kind == TrackAnchorKind.Pickup)
+                .OrderBy(anchor => anchor.Index)
+                .ToArray();
+            Assert.That(bootstrap.WeaponManager.Pickups, Has.Count.EqualTo(anchors.Length));
+            Assert.That(bootstrap.WeaponManager.GetComponentsInChildren<PickupSpawner>(), Has.Length.EqualTo(anchors.Length));
+            for (int index = 0; index < anchors.Length; index++)
+            {
+                PickupSpawner pickup = bootstrap.WeaponManager.Pickups[index];
+                Assert.That(pickup.PickupIndex, Is.EqualTo(anchors[index].Index));
+                Assert.That(pickup.transform.position, Is.EqualTo(anchors[index].transform.position));
+            }
+        }
+
+        private static IEnumerator WaitForTrack(GameBootstrap bootstrap)
         {
             float deadline = Time.realtimeSinceStartup + 12f;
             while (bootstrap.TrackLoadPending && Time.realtimeSinceStartup < deadline) yield return null;

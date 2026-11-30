@@ -226,7 +226,7 @@ namespace Tests.EditMode
                     out string error), Is.True, error);
                 Assert.That(store.TrySave(draft, out error), Is.True, error);
                 string path = Path.Combine(folder, draft.LocalId + ".json");
-                File.WriteAllText(path, File.ReadAllText(path).Replace(InGameTrackKit.Version,
+                File.WriteAllText(path, File.ReadAllText(path).Replace(InGameTrackKit.LegacyVersion,
                     InGameTrackKit.PreviousVersion));
 
                 Assert.That(store.TryLoad(draft.LocalId, out InGameTrackDraft loaded, out error),
@@ -344,6 +344,87 @@ namespace Tests.EditMode
             {
                 if (File.Exists(path)) File.Delete(path);
                 if (File.Exists(path + ".bak")) File.Delete(path + ".bak");
+            }
+        }
+
+        [Test]
+        public void SignedElevationsUseTheConfiguredSpanAcrossTheWholeLayout()
+        {
+            var layout = new InGameTrackLayout(new InGameTrackLimits(maximumLevel: 2), advanced: true);
+            Assert.That(new InGameTrackLimits().MaximumLevel, Is.EqualTo(100));
+            Assert.That(layout.TrySetStartLevel(-2, out string error), Is.True, error);
+            Assert.That(layout.TryAppend("ramp-up", TrackRoadSurface.Standard, out error), Is.True, error);
+            Assert.That(layout.TryAppend("ramp-up", TrackRoadSurface.Standard, out error), Is.True, error);
+            Assert.That(layout.TryPreview("ramp-up", TrackRoadSurface.Standard, out _, out error), Is.False);
+            Assert.That(error, Does.Contain("2 steps"));
+            Assert.That(layout.Route[0].Entry.Level, Is.EqualTo(-2));
+            Assert.That(layout.OpenEnd.Level, Is.Zero);
+        }
+
+        [Test]
+        public void WidthAlignmentMatchesTheRequestedEdgeAtASharedSocket()
+        {
+            var layout = new InGameTrackLayout(advanced: true);
+            const float narrow = 4f;
+            foreach (TrackWidthAlignment alignment in Enum.GetValues(typeof(TrackWidthAlignment)))
+            {
+                Assert.That(layout.TryPreview("straight-short", TrackRoadSurface.Standard, narrow, narrow,
+                    alignment, false, out TrackPiecePlacement ghost, out string error), Is.True, error);
+                float sign = alignment == TrackWidthAlignment.LeftEdge ? 1f :
+                    alignment == TrackWidthAlignment.RightEdge ? -1f : 0f;
+                float shift = (InGameTrackDraft.WideRoadWidth - narrow) * .5f;
+                Assert.That(ghost.Entry.GridZ * InGameTrackRuntimeBuilder.CellSize,
+                    Is.EqualTo(sign * shift).Within(.0001f));
+            }
+
+            Assert.That(layout.TryPreview(InGameTrackKit.TaperId, TrackRoadSurface.Standard,
+                InGameTrackDraft.WideRoadWidth, narrow, TrackWidthAlignment.LeftEdge, false,
+                out TrackPiecePlacement taper, out string taperError), Is.True, taperError);
+            Assert.That(taper.WidthAt(.5f, InGameTrackDraft.WideRoadWidth), Is.EqualTo(6.5f));
+            Assert.That(taper.Entry, Is.EqualTo(layout.OpenEnd));
+            Assert.That(taper.Exit.GridZ, Is.GreaterThan(taper.Entry.GridZ));
+        }
+
+        [Test]
+        public void ElevatedPointToPointExampleRetainsBranchAndRaceOrderAfterSave()
+        {
+            const string id = "7dccd51c7fd64d13b3e4b3810c426f7a";
+            string examples = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "docs", "examples"));
+            var exampleStore = new InGameTrackDraftStore(storageDirectory: examples);
+            Assert.That(exampleStore.TryLoad(id, out InGameTrackDraft draft, out string error), Is.True, error);
+            Assert.That(InGameTrackRouteValidator.Validate(draft), Is.Empty);
+            InGameTrackLayout layout = draft.Layout;
+            Assert.That(layout.RaceFormat, Is.EqualTo(TrackRaceFormat.PointToPoint));
+            Assert.That(layout.LapCount, Is.EqualTo(1));
+            Assert.That(layout.CheckpointCount, Is.EqualTo(3));
+            Assert.That(layout.Branches, Has.Count.EqualTo(2));
+            TrackBranch ledge = layout.Branches[1];
+            Assert.That(ledge.SplitPieceId, Is.EqualTo(2));
+            Assert.That(ledge.MergePieceId, Is.GreaterThan(ledge.SplitPieceId));
+            Assert.That(ledge.Road[1].Exit.Level, Is.GreaterThan(layout.Route[0].Entry.Level));
+            Assert.That(layout.Route[1].EntryWidth, Is.LessThan(draft.RoadWidth));
+            Assert.That(layout.TrySetCheckpoint(ledge.Road[1].PieceId, true, out error), Is.True, error);
+            Assert.That(layout.ValidateTopology(), Has.Some.Contains("bypass"));
+            Assert.That(layout.TrySetCheckpoint(ledge.Road[1].PieceId, false, out error), Is.True, error);
+            Assert.That(layout.ValidateTopology(), Is.Empty);
+
+            string folder = Path.Combine(Path.GetTempPath(), "rc-track-sprint-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new InGameTrackDraftStore(storageDirectory: folder);
+                Assert.That(store.TrySave(draft, out error), Is.True, error);
+                Assert.That(store.TryLoad(id, out InGameTrackDraft loaded, out error), Is.True, error);
+                Assert.That(InGameTrackDraftStore.ContentRevision(loaded),
+                    Is.EqualTo(InGameTrackDraftStore.ContentRevision(draft)));
+                Assert.That(loaded.Layout.Branches[1].Id, Is.EqualTo(ledge.Id));
+                Assert.That(loaded.Layout.Branches[1].MergePieceId, Is.EqualTo(ledge.MergePieceId));
+                Assert.That(loaded.Layout.CheckpointPieces[1].PieceId, Is.EqualTo(layout.FinishPieceId));
+                Assert.That(InGameTrackRouteValidator.TryBakePassableLine(loaded, out Vector3[][] guide), Is.True);
+                Assert.That(guide, Has.Length.EqualTo(loaded.Layout.MainRoute.Count));
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
         }
 

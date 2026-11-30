@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using AI;
 using Core;
 using NUnit.Framework;
 using Presentation;
@@ -18,8 +19,9 @@ namespace Tests.PlayMode
         private GameObject root;
         private RaceManager race;
         private VehicleManager roster;
-        private Stage3RacePresentation hud;
+        private LocalRacePresentation hud;
         private WeaponManager combat;
+        private AIManager ai;
         private PrototypeCircuitBuilder.Result circuit;
         private Gamepad padA, padB;
         private LocalPlayer a, b;
@@ -34,10 +36,12 @@ namespace Tests.PlayMode
             circuit = PrototypeCircuitBuilder.Build(race, root.transform);
             roster = root.AddComponent<VehicleManager>();
             Assert.That(roster.Configure(race, circuit.Grid), Is.True);
-            hud = root.AddComponent<Stage3RacePresentation>();
+            hud = root.AddComponent<LocalRacePresentation>();
             hud.Configure(race, roster);
+            ai = root.AddComponent<AIManager>();
+            Assert.That(ai.Configure(race, roster, circuit.Grid, circuit.Checkpoints, circuit.DrivableMask), Is.True);
             combat = root.AddComponent<WeaponManager>();
-            combat.Configure(race, roster, hud, circuit.DrivableMask);
+            combat.Configure(race, roster, hud, circuit.DrivableMask, aiRoster: ai, drawPickup: index => index % 2 == 0 ? WeaponKind.Bolt : WeaponKind.Oil);
             padA = InputSystem.AddDevice<Gamepad>();
             padB = InputSystem.AddDevice<Gamepad>();
             Assert.That(roster.TryJoinGamepad(padA, out a), Is.True);
@@ -61,7 +65,7 @@ namespace Tests.PlayMode
             yield return StartRace();
             yield return Collect(a, 0, WeaponKind.Bolt);
             yield return Collect(b, 1, WeaponKind.Oil);
-            AssertHud("BOLT", "OIL");
+            AssertHud("FIREWORK", "OIL");
             Place(a, new Vector3(-15f, .8f, 3f), 0);
             Place(b, new Vector3(-15f, .8f, 9f), 0);
             yield return Press(padA, GamepadButton.West);
@@ -85,10 +89,10 @@ namespace Tests.PlayMode
             yield return new WaitForSeconds(2.6f);
             Assert.That(a.Vehicle.HasCombatModifier, Is.False);
 
-            // Both initial cycles have respawned with the opposite weapon.
+            // Both sites have respawned and the racers can swap roles.
             yield return WaitForPickupsAvailable(0, 1);
-            yield return Collect(a, 0, WeaponKind.Oil);
-            yield return Collect(b, 1, WeaponKind.Bolt);
+            yield return Collect(a, 1, WeaponKind.Oil);
+            yield return Collect(b, 0, WeaponKind.Bolt);
             Place(a, new Vector3(0f, .8f, 15f), 90);
             Place(b, new Vector3(-6f, .8f, 15f), 90);
             yield return Press(padB, GamepadButton.West);
@@ -104,6 +108,36 @@ namespace Tests.PlayMode
             Assert.That(b.Vehicle.CombatGripMultiplier, Is.EqualTo(.18f).Within(.001f));
             yield return new WaitForSeconds(2.6f);
             Assert.That(b.Vehicle.HasCombatModifier, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator BothWeaponsDisruptALocalBotAndResetClearsTheEffect()
+        {
+            Assert.That(ai.TrySetSelectedBotCount(1), Is.True);
+            Assert.That(ai.PrepareRaceRoster(), Is.True);
+            VehicleController bot = ai.Drivers[0].GetComponent<VehicleController>();
+            bot.GetComponent<Rigidbody>().constraints = RigidbodyConstraints.FreezeAll;
+            yield return StartRace();
+
+            yield return Collect(a, 0, WeaponKind.Bolt);
+            yield return Collect(b, 1, WeaponKind.Oil);
+            Place(a, new Vector3(-15f, .8f, 3f), 0);
+            bot.Teleport(new Pose(new Vector3(-15f, .8f, 9f), Quaternion.identity));
+            Physics.SyncTransforms();
+            yield return Press(padA, GamepadButton.West);
+            yield return new WaitForSeconds(.3f);
+            Assert.That(bot.HasCombatModifier, Is.True, "A local AI car must receive the Bolt disruption.");
+
+            Place(b, new Vector3(15f, .8f, 4f), 180);
+            yield return Press(padB, GamepadButton.West);
+            LiveCombatWeapon oil = FindWeapon(WeaponKind.Oil);
+            bot.Teleport(new Pose(oil.transform.position + Vector3.up * .65f, Quaternion.identity));
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(.8f);
+            Assert.That(bot.CombatGripMultiplier, Is.EqualTo(.18f).Within(.001f));
+
+            race.ResetRace();
+            Assert.That(bot.HasCombatModifier, Is.False);
         }
 
         [UnityTest]
@@ -150,7 +184,6 @@ namespace Tests.PlayMode
             yield return new WaitForSeconds(5f);
             Assert.That(combat.LiveWeapons.Count, Is.Zero);
             Assert.That(combat.Pickups[0].IsAvailable, Is.True);
-            Assert.That(combat.Pickups[0].Offering, Is.EqualTo(WeaponKind.Oil));
         }
 
         [UnityTest]

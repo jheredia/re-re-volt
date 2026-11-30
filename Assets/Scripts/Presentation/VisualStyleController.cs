@@ -15,6 +15,14 @@ namespace Presentation
         private const string OutlineMaterialResource = "VisualStyles/InkOutline";
         private const string OutlineSuffix = "_InkOutline";
 
+        // Imported wheel meshes all carry the UV4 normals expected by their existing outlines.
+        internal static void SetImportedMesh(MeshFilter source, Mesh mesh)
+        {
+            source.sharedMesh = mesh;
+            Transform outline = source.transform.Find(source.name + OutlineSuffix);
+            if (outline != null) outline.GetComponent<MeshFilter>().sharedMesh = mesh;
+        }
+
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int LegacyColorId = Shader.PropertyToID("_Color");

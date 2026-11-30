@@ -8,19 +8,19 @@ namespace Tests.EditMode
     public sealed class HandlingBakeOffTests
     {
         [Test]
-        public void CatalogExposesNeutralIdsAndAllImplementedModels()
+        public void CatalogExposesOnlyTheTwoSupportedModels()
         {
-            Assert.That(HandlingModelCatalog.GetPublicLabel(HandlingModelId.A), Is.EqualTo("MODEL A"));
+            Assert.That(HandlingModelCatalog.GetPublicLabel(HandlingModelId.C), Is.EqualTo("MODEL C"));
             Assert.That(HandlingModelCatalog.GetPublicLabel(HandlingModelId.D), Is.EqualTo("MODEL D"));
-            Assert.That(HandlingModelCatalog.IsImplemented(HandlingModelId.A), Is.True);
-            Assert.That(HandlingModelCatalog.IsImplemented(HandlingModelId.B), Is.True);
+            Assert.That(HandlingModelCatalog.IsImplemented(HandlingModelId.A), Is.False);
+            Assert.That(HandlingModelCatalog.IsImplemented(HandlingModelId.B), Is.False);
             Assert.That(HandlingModelCatalog.IsImplemented(HandlingModelId.C), Is.True);
             Assert.That(HandlingModelCatalog.IsImplemented(HandlingModelId.D), Is.True);
-            Assert.That(HandlingModelCatalog.ResolveImplementedModel(HandlingModelId.A), Is.EqualTo(HandlingModelId.A));
-            Assert.That(HandlingModelCatalog.ResolveImplementedModel(HandlingModelId.B), Is.EqualTo(HandlingModelId.B));
+            Assert.That(HandlingModelCatalog.ResolveImplementedModel(HandlingModelId.A), Is.EqualTo(HandlingModelId.D));
+            Assert.That(HandlingModelCatalog.ResolveImplementedModel(HandlingModelId.B), Is.EqualTo(HandlingModelId.D));
             Assert.That(HandlingModelCatalog.ResolveImplementedModel(HandlingModelId.C), Is.EqualTo(HandlingModelId.C));
             Assert.That(HandlingModelCatalog.ResolveImplementedModel(HandlingModelId.D), Is.EqualTo(HandlingModelId.D));
-            Assert.That(HandlingModelCatalog.ResolveImplementedModel((HandlingModelId)99), Is.EqualTo(HandlingModelId.A));
+            Assert.That(HandlingModelCatalog.ResolveImplementedModel((HandlingModelId)99), Is.EqualTo(HandlingModelId.D));
         }
 
         [Test]
@@ -32,10 +32,8 @@ namespace Tests.EditMode
                 gameObject.AddComponent<Rigidbody>();
                 VehicleController vehicle = gameObject.AddComponent<VehicleController>();
 
-                Assert.That(vehicle.TrySelectHandlingModel(HandlingModelId.B), Is.True);
-                Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.B));
-                Assert.That(vehicle.ActiveHandlingModel, Is.EqualTo(HandlingModelId.B));
-                Assert.That(vehicle.HasHandlingModelFallback, Is.False);
+                Assert.That(vehicle.TrySelectHandlingModel(HandlingModelId.A), Is.False);
+                Assert.That(vehicle.TrySelectHandlingModel(HandlingModelId.B), Is.False);
 
                 Assert.That(vehicle.TrySelectHandlingModel(HandlingModelId.C), Is.True);
                 Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.C));
@@ -258,18 +256,23 @@ namespace Tests.EditMode
         }
 
         [Test]
-        public void DeliberateDriftRequiresGroundedForwardSpeedBrakeAndSteering()
+        public void DeliberateDriftRequiresGroundedForwardSpeedPowerBrakeAndSteering()
         {
             DeliberateDriftState initial = DeliberateDriftModel.InitialState;
-            DeliberateDriftDecision valid = DeliberateDriftModel.Evaluate(initial, .8f, .6f, 8f,
+            DeliberateDriftDecision valid = DeliberateDriftModel.Evaluate(initial, .8f, 1f, .6f, 8f,
                 0f, 0f, 4, 1f, 1f, .02f);
-            DeliberateDriftDecision noBrake = DeliberateDriftModel.Evaluate(initial, .5f, .6f, 8f,
+            DeliberateDriftDecision noBrake = DeliberateDriftModel.Evaluate(initial, .5f, 1f, .6f, 8f,
                 0f, 0f, 4, 1f, 1f, .02f);
-            DeliberateDriftDecision noSteering = DeliberateDriftModel.Evaluate(initial, .8f, .2f, 8f,
+            DeliberateDriftDecision noSteering = DeliberateDriftModel.Evaluate(initial, .8f, 1f, .2f, 8f,
                 0f, 0f, 4, 1f, 1f, .02f);
-            DeliberateDriftDecision tooSlow = DeliberateDriftModel.Evaluate(initial, .8f, .6f, 4f,
+            DeliberateDriftDecision tooSlow = DeliberateDriftModel.Evaluate(initial, .8f, 1f, .6f, 4f,
                 0f, 0f, 4, 1f, 1f, .02f);
 
+            DeliberateDriftDecision noPower = DeliberateDriftModel.Evaluate(initial, 1f, 0f, .6f, 8f,
+                0f, 0f, 4, 1f, 1f, .02f);
+
+            Assert.That(noPower.State.Phase, Is.EqualTo(DeliberateDriftPhase.Grip));
+            Assert.That(noPower.WheelBrakeMultiplier, Is.EqualTo(1f));
             Assert.That(valid.State.Phase, Is.EqualTo(DeliberateDriftPhase.Drift));
             Assert.That(valid.IsDrifting, Is.True);
             Assert.That(valid.RearGripMultiplier, Is.EqualTo(DeliberateDriftModel.DriftRearGripMultiplier));
@@ -281,19 +284,36 @@ namespace Tests.EditMode
         }
 
         [Test]
-        public void DeliberateDriftUsesHoldAndRecoveryHysteresis()
+        public void DeliberateDriftStaysActiveWhileHeldAndRecoversOnRelease()
         {
             DeliberateDriftDecision entered = DeliberateDriftModel.Evaluate(DeliberateDriftModel.InitialState,
-                .8f, .6f, 8f, 1f, 0f, 4, 1f, 1f, .02f);
+                .8f, 1f, .6f, 8f, 1f, 0f, 4, 1f, 1f, .02f);
             DeliberateDriftDecision heldBelowEntryThresholds = DeliberateDriftModel.Evaluate(entered.State,
-                .4f, .15f, 3.5f, 1f, 0f, 4, 1f, 1f, .02f);
+                .4f, 1f, 0f, 3.5f, 1f, 0f, 4, 1f, 1f, .6f);
             DeliberateDriftDecision exiting = DeliberateDriftModel.Evaluate(heldBelowEntryThresholds.State,
-                .4f, .05f, 3.5f, 1f, 0f, 4, 1f, 1f, .02f);
+                0f, 1f, .6f, 3.5f, 1f, 0f, 4, 1f, 1f, .02f);
             DeliberateDriftDecision recovered = DeliberateDriftModel.Evaluate(exiting.State,
-                0f, 0f, 3.5f, .25f, 0f, 4, 1f, 1f,
+                0f, 1f, 0f, 3.5f, .25f, 0f, 4, 1f, 1f,
                 DeliberateDriftModel.MinimumRecoverySeconds);
 
+            DeliberateDriftDecision liftedThrottle = DeliberateDriftModel.Evaluate(entered.State,
+                1f, 0f, .6f, 8f, 1f, 0f, 4, 1f, 1f, .02f);
+            DeliberateDriftDecision coasting = DeliberateDriftModel.Evaluate(liftedThrottle.State,
+                0f, 0f, -.6f, 8f, 1f, 0f, 4, 1f, 1f, .02f);
+            DeliberateDriftDecision brakeTap = DeliberateDriftModel.Evaluate(coasting.State,
+                1f, 0f, -.6f, 8f, 1f, 0f, 4, 1f, 1f, .02f);
+            DeliberateDriftDecision chained = DeliberateDriftModel.Evaluate(exiting.State,
+                1f, 1f, -.6f, 8f, 1f, 0f, 4, 1f, 1f, .02f);
+
+            Assert.That(liftedThrottle.IsDrifting, Is.True);
+            Assert.That(liftedThrottle.WheelBrakeMultiplier, Is.Zero);
+            Assert.That(coasting.IsDrifting, Is.True);
+            Assert.That(brakeTap.State.Phase, Is.EqualTo(DeliberateDriftPhase.Recovery));
+            Assert.That(brakeTap.WheelBrakeMultiplier, Is.EqualTo(1f));
+            Assert.That(chained.IsDrifting, Is.True);
+            Assert.That(chained.TargetYawRateDegreesPerSecond, Is.Negative);
             Assert.That(heldBelowEntryThresholds.State.Phase, Is.EqualTo(DeliberateDriftPhase.Drift));
+            Assert.That(heldBelowEntryThresholds.WheelBrakeMultiplier, Is.Zero);
             Assert.That(exiting.State.Phase, Is.EqualTo(DeliberateDriftPhase.Recovery));
             Assert.That(exiting.IsDrifting, Is.False);
             Assert.That(exiting.RearGripMultiplier,
@@ -306,21 +326,21 @@ namespace Tests.EditMode
         public void DeliberateDriftNeverEntersOrAssistsInReverseOrAirborne()
         {
             DeliberateDriftDecision reverse = DeliberateDriftModel.Evaluate(DeliberateDriftModel.InitialState,
-                1f, 1f, -8f, 4f, 90f, 4, 1f, 1f, .02f);
+                1f, 1f, 1f, -8f, 4f, 90f, 4, 1f, 1f, .02f);
             DeliberateDriftDecision airborne = DeliberateDriftModel.Evaluate(DeliberateDriftModel.InitialState,
-                1f, 1f, 8f, 4f, 90f, 0, 1f, 1f, .02f);
+                1f, 1f, 1f, 8f, 4f, 90f, 0, 1f, 1f, .02f);
             DeliberateDriftState active = new DeliberateDriftState(DeliberateDriftPhase.Drift, 0f);
             DeliberateDriftDecision reverseExit = DeliberateDriftModel.Evaluate(active,
-                1f, 1f, -8f, 4f, 90f, 4, 1f, 1f, .02f);
+                1f, 1f, 1f, -8f, 4f, 90f, 4, 1f, 1f, .02f);
             DeliberateDriftDecision airborneExit = DeliberateDriftModel.Evaluate(active,
-                1f, 1f, 8f, 4f, 90f, 0, 1f, 1f, .02f);
+                1f, 1f, 1f, 8f, 4f, 90f, 0, 1f, 1f, .02f);
 
             Assert.That(reverse.State.Phase, Is.EqualTo(DeliberateDriftPhase.Grip));
             Assert.That(airborne.State.Phase, Is.EqualTo(DeliberateDriftPhase.Grip));
             Assert.That(reverse.ShouldApplyAssistance, Is.False);
             Assert.That(airborne.ShouldApplyAssistance, Is.False);
             Assert.That(reverseExit.State.Phase, Is.EqualTo(DeliberateDriftPhase.Recovery));
-            Assert.That(airborneExit.State.Phase, Is.EqualTo(DeliberateDriftPhase.Recovery));
+            Assert.That(airborneExit.State.Phase, Is.EqualTo(DeliberateDriftPhase.Drift));
             Assert.That(reverseExit.ShouldApplyAssistance, Is.False);
             Assert.That(airborneExit.ShouldApplyAssistance, Is.False);
             Assert.That(reverseExit.YawAccelerationDegreesPerSecondSquared, Is.Zero);
@@ -331,11 +351,13 @@ namespace Tests.EditMode
         public void DeliberateDriftYawAndVelocityAlignmentAreBoundedAndRecoverTowardStableMotion()
         {
             DeliberateDriftDecision drift = DeliberateDriftModel.Evaluate(DeliberateDriftModel.InitialState,
-                1f, 1f, 8f, 50f, -1000f, 4, 1f, 1f, .02f);
+                1f, 1f, 1f, 8f, 50f, -1000f, 4, 1f, 1f, .02f);
             DeliberateDriftDecision recovery = DeliberateDriftModel.Evaluate(drift.State,
-                0f, 0f, 8f, 50f, 1000f, 4, 1f, 1f, .02f);
+                0f, 1f, 0f, 8f, 50f, 1000f, 4, 1f, 1f, .02f);
             DeliberateDriftDecision disrupted = DeliberateDriftModel.Evaluate(DeliberateDriftModel.InitialState,
-                1f, 1f, 8f, 50f, -1000f, 4, .5f, .25f, .02f);
+                1f, 1f, 1f, 8f, 50f, -1000f, 4, .5f, .25f, .02f);
+            DeliberateDriftDecision sideways = DeliberateDriftModel.Evaluate(drift.State,
+                1f, 1f, 1f, 8f, -5f, 70f, 4, 1f, 1f, .02f);
 
             Assert.That(Mathf.Abs(drift.TargetYawRateDegreesPerSecond),
                 Is.LessThanOrEqualTo(DeliberateDriftModel.MaximumTargetYawRateDegreesPerSecond));
@@ -345,10 +367,12 @@ namespace Tests.EditMode
                 Is.EqualTo(-DeliberateDriftModel.MaximumDriftLateralAcceleration));
             Assert.That(recovery.State.Phase, Is.EqualTo(DeliberateDriftPhase.Recovery));
             Assert.That(recovery.TargetYawRateDegreesPerSecond, Is.Zero);
-            Assert.That(recovery.YawAccelerationDegreesPerSecondSquared,
-                Is.EqualTo(-DeliberateDriftModel.MaximumYawAccelerationDegreesPerSecondSquared));
+            Assert.That(recovery.YawAccelerationDegreesPerSecondSquared, Is.Zero);
             Assert.That(recovery.LateralAccelerationMetersPerSecondSquared,
                 Is.EqualTo(-DeliberateDriftModel.MaximumRecoveryLateralAcceleration));
+            Assert.That(sideways.IsDrifting, Is.True);
+            Assert.That(sideways.YawAccelerationDegreesPerSecondSquared, Is.Negative);
+            Assert.That(sideways.WheelBrakeMultiplier, Is.Zero);
             Assert.That(Mathf.Abs(disrupted.YawAccelerationDegreesPerSecondSquared),
                 Is.LessThanOrEqualTo(DeliberateDriftModel.MaximumYawAccelerationDegreesPerSecondSquared * .5f));
             Assert.That(Mathf.Abs(disrupted.LateralAccelerationMetersPerSecondSquared),
@@ -422,17 +446,17 @@ namespace Tests.EditMode
             {
                 gameObject.AddComponent<Rigidbody>();
                 VehicleController vehicle = gameObject.AddComponent<VehicleController>();
-                Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.A));
-                Assert.That(vehicle.ActiveHandlingModel, Is.EqualTo(HandlingModelId.A));
-                Assert.That(vehicle.HasHandlingModelFallback, Is.False);
-
-                Assert.That(vehicle.TrySelectHandlingModel(HandlingModelId.D), Is.True);
                 Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.D));
                 Assert.That(vehicle.ActiveHandlingModel, Is.EqualTo(HandlingModelId.D));
                 Assert.That(vehicle.HasHandlingModelFallback, Is.False);
 
+                Assert.That(vehicle.TrySelectHandlingModel(HandlingModelId.C), Is.True);
+                Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.C));
+                Assert.That(vehicle.ActiveHandlingModel, Is.EqualTo(HandlingModelId.C));
+                Assert.That(vehicle.HasHandlingModelFallback, Is.False);
+
                 Assert.That(vehicle.TrySelectHandlingModel((HandlingModelId)99), Is.False);
-                Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.D));
+                Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.C));
             }
             finally
             {

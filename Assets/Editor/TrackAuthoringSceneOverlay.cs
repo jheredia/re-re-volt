@@ -44,10 +44,11 @@ public sealed class TrackAuthoringSceneOverlay : Editor
         var checkpointAudit = new IndexAudit(checkpointIndices, checkpoints.Length);
         var gridAudit = new IndexAudit(gridIndices, 4);
         var recoveryAudit = new IndexAudit(recoveryIndices, checkpoints.Length);
-        var pickupAudit = new IndexAudit(pickupIndices, 4);
+        var pickupAudit = new IndexAudit(pickupIndices, pickupIndices.Count);
+        bool pointToPoint = root.RaceFormat == TrackRaceFormat.PointToPoint;
 
         Color previousColor = Handles.color;
-        DrawCheckpointRoute(checkpoints, checkpointAudit);
+        DrawCheckpointRoute(checkpoints, checkpointAudit, pointToPoint);
         foreach (RaceCheckpoint checkpoint in checkpoints)
         {
             bool issue = checkpointAudit.HasIssue(checkpoint.CheckpointIndex);
@@ -56,8 +57,10 @@ public sealed class TrackAuthoringSceneOverlay : Editor
             Handles.color = color;
             Handles.DrawWireDisc(position, Vector3.up, .75f);
             DrawArrow(position, checkpoint.transform.forward, 1.6f, color);
+            string label = pointToPoint && checkpoint.CheckpointIndex == checkpoints.Length - 1
+                ? "FINISH" : $"CP {checkpoint.CheckpointIndex:00}";
             DrawLabel(position + Vector3.up * 1.05f,
-                $"CP {checkpoint.CheckpointIndex:00}{IssueSuffix(checkpointAudit, checkpoint.CheckpointIndex)}", issue);
+                label + IssueSuffix(checkpointAudit, checkpoint.CheckpointIndex), issue);
         }
 
         foreach (TrackAuthoringAnchor anchor in anchors)
@@ -92,7 +95,7 @@ public sealed class TrackAuthoringSceneOverlay : Editor
         DrawLegend(checkpointAudit, gridAudit, recoveryAudit, pickupAudit);
     }
 
-    private static void DrawCheckpointRoute(RaceCheckpoint[] checkpoints, IndexAudit audit)
+    private static void DrawCheckpointRoute(RaceCheckpoint[] checkpoints, IndexAudit audit, bool pointToPoint)
     {
         if (checkpoints.Length < 2) return;
         var byIndex = new Dictionary<int, RaceCheckpoint>();
@@ -100,7 +103,8 @@ public sealed class TrackAuthoringSceneOverlay : Editor
             if (!audit.HasIssue(checkpoint.CheckpointIndex))
                 byIndex.Add(checkpoint.CheckpointIndex, checkpoint);
 
-        for (int index = 0; index < checkpoints.Length; index++)
+        int linkCount = pointToPoint ? checkpoints.Length - 1 : checkpoints.Length;
+        for (int index = 0; index < linkCount; index++)
         {
             if (!byIndex.TryGetValue(index, out RaceCheckpoint from) ||
                 !byIndex.TryGetValue((index + 1) % checkpoints.Length, out RaceCheckpoint to))

@@ -1,48 +1,56 @@
-# Exporting an in-game track for a packaged build
+# From the in-game track editor to Unity
 
-**Status: editor route and export/bake checks passed in Unity 6000.6.** Local
-driving and online custom-layout transfer remain to be validated. Do not treat
-a successful JSON save as proof that a route drives well.
+1. At the title screen, choose **Create Track** or press F9. In **Route**, choose
+   **Circuit** or **Point-to-Point** and set **Start L**. In **Build**, select a road piece and check
+   its road edges and elevations before placing it. Use ramps to change levels
+   and tapers for gradual width changes. Centerline, left-edge and right-edge
+   alignment also let you join different widths directly.
+2. Select a road piece and choose **Fork Left** or **Fork Right** in **Route**.
+   Build out the branch, then select the downstream road piece where it should
+   reconnect and choose **Merge into Selected Piece**. Use **Set Finish** for
+   Point-to-Point or close a Circuit at the start. Mark the
+   road pieces that should be checkpoints. Check the displayed gate order and
+   recovery arrows, then resolve any dead end, missed gate or clearance issue.
+3. Choose **Save Draft**, reload the track from Drafts and inspect the result.
+   **Prepare Local Test Drive** lets you drive the saved route before packaging
+   it. When ready, choose **Export JSON**. On desktop the game writes
+   `<local-id>.json` under `Application.persistentDataPath/TrackExports` and
+   copies its full path. The WebGL build downloads the same file in the browser.
+4. In Unity choose **Tools → ReReVolt → Tracks → Import In-Game Layout and Bake
+   Scene**, then select that JSON file. The command creates
+   `Assets/Scenes/CustomTracks/local-<id>/Track_local-<id>.unity`, saves its meshes
+   and materials, registers it in the scene manifest and enables it in Build
+   Settings. Unity returns to the scene that was open before import. Use a copy
+   with a fresh ID to bake another version alongside an existing scene.
 
-1. In the game's title screen, choose **Create Track** or press F9. Select a
-   road piece in the palette, inspect its cyan curved preview and landing point
-   on the map, then choose **Place Preview**. Green marks the start and the
-   remaining gap. The displayed left/right labels match the top-down travel
-   direction; internal saved piece IDs remain stable. After a gentle approach
-   on the same level, choose **Auto Close to Start** to span a remaining 2–12
-   cell gap. It snaps the endpoint exactly onto the start socket. The physical
-   clearance check still has to pass before Test Drive. Place props, then use
-   **Prepare Local Test Drive** to exercise the course before packaging it.
-   Use the mouse wheel to zoom the route, right-drag or middle-drag to pan,
-   and **Reset View** to recenter it. The numbered badges match validation
-   messages: “pieces 14 and 16” means badges **14** and **16**. Conflicting
-   road pieces turn red. Click a road piece to inspect its type and height level.
-   Crossings need at least **3.0 m** of vertical separation; one full raised
-   level is **3.5 m**. If the road is still red, reroute or move the crossing
-   away from a ramp's partially raised section. A bridge support must also
-   stay clear of the lower road.
-2. Choose **Export JSON**. The game writes a portable `<local-id>.json` file in
-   `Application.persistentDataPath/TrackExports` and copies its full path to the
-   clipboard. On macOS the file is under the game's Application Support data
-   folder. In WebGL, the same button requests a browser download named
-   `<local-id>.json`. Keep this JSON as the editable source.
-3. Open this Unity project in the Editor. Choose **Tools → ReReVolt → Tracks →
-   Import In-Game Layout and Bake Scene**, then select the exported JSON file.
-   The command validates the allowlisted kit and route, builds an isolated
-   scene at `Assets/Scenes/CustomTracks/local-<id>/Track_local-<id>.unity`,
-   persists its materials, adds indexed grid/checkpoint/recovery/pickup anchors,
-   registers it in `SceneTrackManifest.json`, and enables it in Build Settings.
-   It preserves the currently open scene. Existing destination IDs are rejected
-   so a later import cannot erase hand edits to an already baked scene.
-4. Open the baked scene to add hand-made detail if desired. Keep its stable ID,
-   checkpoint order, four grid places, four pickups and recovery anchors valid.
-   Use the existing scene-track validation/sync commands after manual edits.
-   Build a new player to package the registered scene with the game.
+## Editing the baked scene
 
-The packaged-scene path and live online sharing solve different needs. A baked
-scene ships with a future game build. Friend-to-friend custom play will transfer
-the bounded JSON layout and verify the same content hash on every peer before
-the host starts a race; that network path is not implemented yet. Unity's
-`EditorSceneManager` scene-saving API is Editor-only, while player saves belong
-under `Application.persistentDataPath` ([Editor scene API](https://docs.unity3d.com/kr/current/ScriptReference/SceneManagement.EditorSceneManager.html),
-[persistent data path](https://docs.unity3d.com/kr/current/ScriptReference/Application-persistentDataPath.html)).
+The scene contains one editable GameObject per road piece under `Roads`, grouped
+by main route or stable branch ID. The track root's **Track Authoring Road
+Layout** records the starting piece, separate finish when present, and each
+branch's split and merge. The `Split` and `Merge` transforms live alongside
+the road pieces in each branch group. You can delete a span and shape a takeoff
+and landing while keeping those transforms and the branch ID available in the
+scene. Keep the surrounding roads and the racing line on the main route when
+editing a shortcut jump.
+
+The scene also contains the grid, checkpoint triggers, recovery anchors and
+pickups. Keep their indices and positions valid as you edit. Select the track
+root to see those anchors in the Scene View. Run **Validate Open Track Scene**
+and synchronize the scene manifest after editing the race setup. Keep the JSON
+for further editing in-game and use the Unity scene for hand-authored geometry
+and scenery. Build a new player to distribute the edited scene.
+
+## Placing the kit in another Unity scene
+
+Choose **Tools → ReReVolt → Tracks → Generate Reusable Road Prefabs**. Unity
+opens `Assets/Prefabs/Track/ClubRoadKit`, with 4, 7 and 9 m drivable road modules
+and tapers between those widths. Drag a prefab beneath the target track's road
+hierarchy to place it. Use the fork and merge arms with a continuing main road.
+
+Each prefab has a travel-facing `Entry` and `Exit`. To snap a piece onto another
+piece's exit, select both in the Hierarchy and select the stationary piece last.
+Choose **Tools → ReReVolt → Tracks → Snap Selected Road**, then **Centerline**,
+**Left Edge** or **Right Edge**. The moving piece's entry follows the chosen
+alignment. Use the Scene View tools to arrange the rest of the geometry, and the
+track authoring tools to place checkpoints and recovery poses for the scene.

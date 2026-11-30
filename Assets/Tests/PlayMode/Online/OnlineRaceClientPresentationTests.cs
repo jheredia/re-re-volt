@@ -34,6 +34,8 @@ namespace ReReVolt.Tests.Online
         public IEnumerator AcceptedSnapshotsMoveVisualOnlyProxiesAndCreateOnlyPeerLocalSplitViews()
         {
             LobbySnapshot roster = LockedRoster();
+            roster.Racers[0].VehicleFamily = (int)VehicleFamilyId.Buggy;
+            roster.Racers[2].VehicleFamily = (int)VehicleFamilyId.Drift;
             presentation.Initialize(roster, "host");
             yield return null; // Primitive collider destruction is deferred by Unity in play mode.
 
@@ -52,6 +54,8 @@ namespace ReReVolt.Tests.Online
             Assert.That(first.position, Is.EqualTo(new Vector3(2, .4f, -1)));
             Assert.That(presentation.TryGetProxy(roster.Racers[2].Id, out Transform remote), Is.True);
             Assert.That(remote.position, Is.EqualTo(new Vector3(-4, .5f, 3)));
+            Assert.That(first.GetComponent<VehicleFamilyVisual>().FamilyId, Is.EqualTo(VehicleFamilyId.Buggy));
+            Assert.That(remote.GetComponent<VehicleFamilyVisual>().FamilyId, Is.EqualTo(VehicleFamilyId.Drift));
             Assert.That(presentation.TryGetLocalCamera(roster.Racers[0].Id, out Camera upper), Is.True);
             Assert.That(presentation.TryGetLocalCamera(roster.Racers[1].Id, out Camera lower), Is.True);
             Assert.That(upper.rect, Is.EqualTo(new Rect(0, .5f, 1, .5f)));
@@ -183,10 +187,10 @@ namespace ReReVolt.Tests.Online
                     State(roster.Racers[1].Id, new WorldVector(5, .4f, -2)),
                     State(roster.Racers[2].Id, new WorldVector(-4, .5f, 3))
                 },
-                Pickups = new[] { new DrivingPickupState { Index = 0, Offering = WeaponKind.Bolt },
-                    new DrivingPickupState { Index = 1, Offering = WeaponKind.Oil },
-                    new DrivingPickupState { Index = 2, Offering = WeaponKind.Bolt },
-                    new DrivingPickupState { Index = 3, Offering = WeaponKind.Oil } },
+                Pickups = new[] { new DrivingPickupState { Index = 0 },
+                    new DrivingPickupState { Index = 1 },
+                    new DrivingPickupState { Index = 2 },
+                    new DrivingPickupState { Index = 3 } },
                 Weapons = System.Array.Empty<DrivingWeaponState>(),
                 CombatEvents = System.Array.Empty<DrivingCombatEvent>()
             };

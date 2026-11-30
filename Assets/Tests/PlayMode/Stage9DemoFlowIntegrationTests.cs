@@ -25,7 +25,7 @@ namespace Tests.PlayMode
         private GameObject root;
         private RaceManager race;
         private VehicleManager roster;
-        private Stage3RacePresentation presentation;
+        private LocalRacePresentation presentation;
         private PrototypeCircuitBuilder.Result circuit;
         private DemoFlowPreferences preferences;
         private MemoryStore store;
@@ -44,7 +44,7 @@ namespace Tests.PlayMode
             store = new MemoryStore();
             preferences = new DemoFlowPreferences(store);
             preferences.Load();
-            presentation = root.AddComponent<Stage3RacePresentation>();
+            presentation = root.AddComponent<LocalRacePresentation>();
             presentation.Configure(race, roster, preferenceSource: preferences);
             Physics.SyncTransforms();
         }
@@ -61,12 +61,12 @@ namespace Tests.PlayMode
         [UnityTest]
         public IEnumerator TitleSetupAndSlotPreferencesRemainOwnedAcrossOneToFourPlayers()
         {
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Title));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Title));
             Assert.That(presentation.TitleText, Is.EqualTo("AFTER-HOURS RC CLUB"));
             Assert.That(presentation.LobbyText, Does.Contain("JOIN WITH KEYBOARD"));
 
             HandlingModelId[] models =
-                { HandlingModelId.D, HandlingModelId.C, HandlingModelId.B, HandlingModelId.A };
+                { HandlingModelId.D, HandlingModelId.C, HandlingModelId.D, HandlingModelId.C };
             VehicleFamilyId[] families =
                 { VehicleFamilyId.Drift, VehicleFamilyId.RcTruck, VehicleFamilyId.Buggy, VehicleFamilyId.Touring };
             for (int i = 0; i < 4; i++)
@@ -84,7 +84,7 @@ namespace Tests.PlayMode
             }
             yield return Frames();
 
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Setup));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Setup));
             Assert.That(presentation.TitleText, Is.EqualTo("SET UP YOUR TEST RUN"));
             Assert.That(presentation.HudCount, Is.EqualTo(4));
             Assert.That(roster.Players, Has.Count.EqualTo(4));
@@ -97,7 +97,7 @@ namespace Tests.PlayMode
 
             for (int i = 3; i >= 0; i--) Assert.That(roster.TryLeavePlayer(i), Is.True);
             yield return Frames();
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Title));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Title));
             Assert.That(presentation.HudCount, Is.Zero);
         }
 
@@ -118,14 +118,14 @@ namespace Tests.PlayMode
             yield return Frames();
 
             Assert.That(player.FamilyVisual.FamilyId, Is.EqualTo(VehicleFamilyId.Buggy));
-            Assert.That(player.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.B));
+            Assert.That(player.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.C));
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Idle));
             Assert.That(race.Racers, Has.Count.EqualTo(1));
 
             DemoFlowPreferences reloaded = new(store);
             reloaded.Load();
             Assert.That(reloaded.GetVehicleFamily(0), Is.EqualTo(VehicleFamilyId.Buggy));
-            Assert.That(reloaded.GetHandlingModel(0), Is.EqualTo(HandlingModelId.B));
+            Assert.That(reloaded.GetHandlingModel(0), Is.EqualTo(HandlingModelId.C));
         }
 
         [UnityTest]
@@ -137,12 +137,12 @@ namespace Tests.PlayMode
             float deadline = Time.realtimeSinceStartup + 10f;
             while (!race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(race.RaceRunning, Is.True);
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Race));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Race));
 
             yield return PressAndRelease(pad, GamepadButton.Start);
             Assert.That(presentation.IsPaused, Is.True);
             Assert.That(presentation.ModalHeadingText, Is.EqualTo("RACE PAUSED / SETTINGS"));
-            Assert.That(presentation.ModalFooterText, Does.Contain("CHANGE DISPLAY STYLE"));
+            Assert.That(presentation.ModalFooterText, Does.Not.Contain("CHANGE DISPLAY STYLE"));
             yield return PressAndRelease(pad, GamepadButton.Start);
             Assert.That(presentation.IsPaused, Is.False);
 
@@ -160,12 +160,12 @@ namespace Tests.PlayMode
             for (int lap = 0; lap < race.TotalLaps; lap++)
                 for (int checkpoint = 0; checkpoint < race.CheckpointCount; checkpoint++)
                     Assert.That(race.ReportCheckpoint(player.Racer.RacerId, checkpoint), Is.True);
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Results));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Results));
             Assert.That(presentation.ModalHeadingText, Is.EqualTo("FINAL BOARD"));
 
             yield return PressAndRelease(pad, GamepadButton.East);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Idle));
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Setup));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Setup));
             Assert.That(roster.Players, Has.Count.EqualTo(1));
         }
 
@@ -355,11 +355,11 @@ namespace Tests.PlayMode
             for (int lap = 0; lap < race.TotalLaps; lap++)
                 for (int checkpoint = 0; checkpoint < race.CheckpointCount; checkpoint++)
                     Assert.That(race.ReportCheckpoint(player.Racer.RacerId, checkpoint), Is.True);
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Results));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Results));
 
             yield return PressAndRelease(pad, GamepadButton.South);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Race));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Race));
             Assert.That(player.Racer.CompletedLaps, Is.Zero);
             Assert.That(roster.Players, Has.Count.EqualTo(1));
             Assert.That(roster.Players[0], Is.SameAs(player));
@@ -394,7 +394,7 @@ namespace Tests.PlayMode
             yield return Frames();
             Assert.That(player.IsConnected, Is.True);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Finished));
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Results));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Results));
             Assert.That(presentation.ModalHeadingText, Is.EqualTo("FINAL BOARD"));
             Assert.That(presentation.ModalBodyText, Is.EqualTo(standings));
             Assert.That(presentation.ModalFooterText, Is.EqualTo(footer));

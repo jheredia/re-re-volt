@@ -56,6 +56,28 @@ namespace ReReVolt.Tests.Online
             Assert.That(lobby.OwnsHuman("friend", Id("friend", 1)), Is.True);
         }
 
+        [Test] public void OnlyTheOwningPeerCanChangeAValidCosmeticFamilyWithoutClearingReady()
+        {
+            lobby.AdmitPeer("friend");
+            ReadyAll();
+            uint guest = Id("friend");
+            var change = new LobbyCommand { Action = LobbyAction.SetVehicleFamily, RacerId = guest, VehicleFamily = 3 };
+            Assert.That(Apply("host", change), Is.EqualTo(OnlineError.NotOwner));
+            Assert.That(Apply("friend", change), Is.EqualTo(OnlineError.None));
+            var racer = Array.Find(lobby.Snapshot().Racers, value => value.Id == guest);
+            Assert.That(racer.VehicleFamily, Is.EqualTo(3));
+            Assert.That(racer.Ready, Is.True);
+
+            change.VehicleFamily = 4;
+            Assert.That(Apply("friend", change), Is.EqualTo(OnlineError.InvalidCommand));
+            Start();
+            lobby.CompleteRace();
+            Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.Rematch }), Is.EqualTo(OnlineError.None));
+            racer = Array.Find(lobby.Snapshot().Racers, value => value.Id == guest);
+            Assert.That(racer.VehicleFamily, Is.EqualTo(3));
+            Assert.That(racer.Ready, Is.False);
+        }
+
         [Test] public void RejectsWrongEpochStaleUnknownAndMalformedCommandsWithoutMutation()
         {
             ulong revision = lobby.Revision;
@@ -87,21 +109,22 @@ namespace ReReVolt.Tests.Online
         [Test] public void HostHandlingChoiceIsSharedAndRequiresRenewedReadiness()
         {
             lobby.AdmitPeer("friend");
+            Assert.That(lobby.Snapshot().HandlingModel, Is.EqualTo(3));
             ReadyAll();
             ulong before = lobby.Revision;
             Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SetHandlingModel,
-                HandlingModel = 3 }), Is.EqualTo(OnlineError.None));
+                HandlingModel = 2 }), Is.EqualTo(OnlineError.None));
             LobbySnapshot snapshot = lobby.Snapshot();
             Assert.That(snapshot.Revision, Is.GreaterThan(before));
-            Assert.That(snapshot.HandlingModel, Is.EqualTo(3));
+            Assert.That(snapshot.HandlingModel, Is.EqualTo(2));
             foreach (LobbyRacer racer in snapshot.Racers)
                 if (!racer.Bot) Assert.That(racer.Ready, Is.False);
             Assert.That(Apply("host", new LobbyCommand { Action = LobbyAction.SetHandlingModel,
-                HandlingModel = 3 }), Is.EqualTo(OnlineError.None));
+                HandlingModel = 2 }), Is.EqualTo(OnlineError.None));
             Assert.That(lobby.Revision, Is.EqualTo(snapshot.Revision),
                 "Selecting the existing model must not disturb the roster.");
             Start();
-            Assert.That(lobby.Snapshot().HandlingModel, Is.EqualTo(3));
+            Assert.That(lobby.Snapshot().HandlingModel, Is.EqualTo(2));
         }
 
         [Test] public void TrackRosterAndBotEditsInvalidateReadiness()

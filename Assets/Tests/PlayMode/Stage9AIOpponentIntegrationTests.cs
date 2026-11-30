@@ -19,7 +19,7 @@ namespace Tests.PlayMode
         private RaceManager race;
         private VehicleManager humans;
         private AIManager ai;
-        private Stage3RacePresentation presentation;
+        private LocalRacePresentation presentation;
         private PrototypeCircuitBuilder.Result circuit;
 
         public override void Setup()
@@ -35,7 +35,7 @@ namespace Tests.PlayMode
             humans.PlayerJoined += player => player.Recovery.ConfigureGroundMask(circuit.DrivableMask);
             ai = root.AddComponent<AIManager>();
             Assert.That(ai.Configure(race, humans, circuit.Grid, circuit.Checkpoints, circuit.DrivableMask), Is.True);
-            presentation = root.AddComponent<Stage3RacePresentation>();
+            presentation = root.AddComponent<LocalRacePresentation>();
             presentation.Configure(race, humans, aiManager: ai);
             Physics.SyncTransforms();
         }
@@ -118,7 +118,7 @@ namespace Tests.PlayMode
             Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
             Assert.That(humans.TryJoinKeyboard(keyboard, out LocalPlayer human), Is.True);
             Assert.That(humans.TryCycleHandlingModel(human.PlayerIndex, -1), Is.True);
-            Assert.That(human.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.D));
+            Assert.That(human.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.C));
             Assert.That(ai.TrySetSelectedBotCount(3), Is.True);
             Assert.That(ai.PrepareRaceRoster(), Is.True, ai.LastRosterError);
 
@@ -129,7 +129,7 @@ namespace Tests.PlayMode
             Assert.That(human.Camera.rect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
             Assert.That(humans.TryCycleHandlingModel(human.PlayerIndex, -1), Is.True);
             for (int i = 0; i < ai.Drivers.Count; i++)
-                Assert.That(ai.Drivers[i].Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.C));
+                Assert.That(ai.Drivers[i].Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.D));
             Assert.That(humans.TryCycleHandlingModel(human.PlayerIndex, 1), Is.True);
             Collider humanCollider = human.Vehicle.GetComponent<Collider>();
             for (int i = 0; i < ai.Drivers.Count; i++)
@@ -283,7 +283,7 @@ namespace Tests.PlayMode
                     $"Bot checkpoint trigger order diverged at accepted crossing {i}.");
             Assert.That(driver.Racer.SegmentProgress, Is.EqualTo(0f));
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Finished));
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Results));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Results));
             Assert.That(presentation.ModalBodyText, Does.Contain("CPU 1"));
 
             yield return PressAndRelease(keyboard, Key.Enter);

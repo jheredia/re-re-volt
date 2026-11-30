@@ -13,7 +13,7 @@ namespace ReReVolt.Online.Unity
         private sealed class WeaponView
         {
             internal GameObject Object;
-            internal Renderer Renderer;
+            internal Transform OilMarker;
             internal Vector3 From, To;
             internal double ReceivedAt;
             internal float BlendSeconds;
@@ -22,20 +22,23 @@ namespace ReReVolt.Online.Unity
         private sealed class ImpactPulse
         {
             internal GameObject Object;
-            internal Renderer Renderer;
             internal double BornAt;
+            internal bool Accepted;
         }
 
         private readonly Dictionary<uint, WeaponView> weaponViews = new Dictionary<uint, WeaponView>(16);
         private readonly List<ImpactPulse> pulses = new List<ImpactPulse>(16);
         private readonly HashSet<uint> seen = new HashSet<uint>();
         private readonly List<uint> stale = new List<uint>(16);
-        private readonly GameObject[] boltPickups = new GameObject[4], oilPickups = new GameObject[4];
-        private readonly Renderer[] pickupRenderers = new Renderer[8];
+        private GameObject[] pickups = Array.Empty<GameObject>();
+        private readonly GameObject[] wallSparks = new GameObject[8];
+        private readonly double[] sparkExpiry = new double[8];
+        private int nextSpark;
         private OnlineRaceMessageRouting routing;
         private VisualStyleController style;
         private GameObject root;
-        private Material boltMaterial, oilMaterial;
+        private CombatWeaponArt art;
+        private Material wallSparkMaterial;
         private bool host;
         private uint lastEventId;
 
@@ -46,11 +49,8 @@ namespace ReReVolt.Online.Unity
             get
             {
                 int count = 0;
-                for (int i = 0; i < 4; i++)
-                {
-                    if (boltPickups[i] != null && boltPickups[i].activeSelf) count++;
-                    if (oilPickups[i] != null && oilPickups[i].activeSelf) count++;
-                }
+                foreach (GameObject pickup in pickups)
+                    if (pickup != null && pickup.activeSelf) count++;
                 return count;
             }
         }
@@ -59,27 +59,25 @@ namespace ReReVolt.Online.Unity
             VisualStyleController visualStyle = null)
         {
             if (root != null) throw new InvalidOperationException("Combat presentation is already initialized.");
-            if (pickupPositions == null || pickupPositions.Count != 4)
-                throw new ArgumentException("Four authored pickup sites are required.", nameof(pickupPositions));
+            if (pickupPositions == null)
+                throw new ArgumentException("Authored pickup sites are required.", nameof(pickupPositions));
+            pickups = new GameObject[pickupPositions.Count];
             host = hostPeer;
             style = visualStyle;
             try
             {
                 root = new GameObject("Online Combat Presentation");
                 root.transform.SetParent(transform, false);
+                art = new CombatWeaponArt(style);
                 if (!host)
                 {
-                    for (int i = 0; i < 4; i++)
+                    for (int i = 0; i < pickups.Length; i++)
                     {
-                        boltPickups[i] = CreateVisual("Client Bolt pickup " + i, PrimitiveType.Cube,
-                            pickupPositions[i], new Vector3(.72f, .72f, .72f), WeaponKind.Bolt,
-                            out pickupRenderers[i * 2]);
-                        boltPickups[i].transform.rotation = Quaternion.Euler(0, 45, 25);
-                        oilPickups[i] = CreateVisual("Client Oil pickup " + i, PrimitiveType.Sphere,
-                            pickupPositions[i], new Vector3(.76f, .76f, .76f), WeaponKind.Oil,
-                            out pickupRenderers[i * 2 + 1]);
-                        boltPickups[i].SetActive(false);
-                        oilPickups[i].SetActive(false);
+                        var site = new GameObject("Client pickup " + i);
+                        site.transform.SetParent(root.transform, false);
+                        site.transform.position = pickupPositions[i];
+                        pickups[i] = art.BuildPickup(site.transform);
+                        pickups[i].SetActive(false);
                     }
                 }
             }
@@ -98,15 +96,14 @@ namespace ReReVolt.Online.Unity
 
         public void ApplySnapshot(DrivingWorldSnapshot snapshot)
         {
-            if (root == null || snapshot?.Pickups == null || snapshot.Pickups.Length != 4 ||
+            if (root == null || snapshot?.Pickups == null || snapshot.Pickups.Length != pickups.Length ||
                 snapshot.Weapons == null || snapshot.Weapons.Length > 16 ||
                 snapshot.CombatEvents == null || snapshot.CombatEvents.Length > 16) return;
             if (!host)
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < pickups.Length; i++)
                 {
                     DrivingPickupState pickup = snapshot.Pickups[i];
-                    boltPickups[i].SetActive(pickup.Available && pickup.Offering == WeaponKind.Bolt);
-                    oilPickups[i].SetActive(pickup.Available && pickup.Offering == WeaponKind.Oil);
+                    pickups[i].SetActive(pickup.Available);
                 }
             double now = Time.realtimeSinceStartupAsDouble;
             seen.Clear();
@@ -116,17 +113,18 @@ namespace ReReVolt.Online.Unity
                 Vector3 position = new Vector3(weapon.Position.X, weapon.Position.Y, weapon.Position.Z);
                 if (!weaponViews.TryGetValue(weapon.Id, out WeaponView view))
                 {
-                    GameObject visual = CreateVisual("Online " + weapon.Kind + " " + weapon.Id,
-                        weapon.Kind == WeaponKind.Bolt ? PrimitiveType.Sphere : PrimitiveType.Cylinder,
-                        position, weapon.Kind == WeaponKind.Bolt ? new Vector3(.48f, .48f, 1.2f) :
-                        new Vector3(2.7f, .025f, 2.7f), weapon.Kind, out Renderer renderer);
+                    var visual = new GameObject("Online " + weapon.Kind + " " + weapon.Id);
+                    visual.transform.SetParent(root.transform, false);
                     Vector3 direction = new(weapon.Direction.X, weapon.Direction.Y, weapon.Direction.Z);
-                    visual.transform.rotation = weapon.Kind == WeaponKind.Bolt ?
-                        Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction);
-                    weaponViews.Add(weapon.Id, new WeaponView { Object = visual, Renderer = renderer,
-                        From = position, To = position, ReceivedAt = now, BlendSeconds = 0 });
-                    continue;
+                    Quaternion rotation = weapon.Kind == WeaponKind.Bolt
+                        ? Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction);
+                    visual.transform.SetPositionAndRotation(position, rotation);
+                    Transform oilMarker = art.BuildLive(visual.transform, weapon.Kind, CombatTuning.OilRadius);
+                    view = new WeaponView { Object = visual, OilMarker = oilMarker, From = position, To = position };
+                    weaponViews.Add(weapon.Id, view);
                 }
+                if (view.OilMarker != null)
+                    CombatWeaponArt.ShowOilArming(view.OilMarker, weapon.Age, CombatTuning.OilArmingDelay);
                 Advance(view, now);
                 view.From = view.Object.transform.position;
                 view.To = position;
@@ -140,25 +138,74 @@ namespace ReReVolt.Online.Unity
             foreach (DrivingCombatEvent effect in snapshot.CombatEvents)
             {
                 if (effect.Id <= lastEventId) continue;
-                if (pulses.Count == 16) RemovePulse(0);
-                Vector3 point = new Vector3(effect.Position.X, effect.Position.Y, effect.Position.Z);
-                GameObject visual = CreateVisual("Online " + effect.Kind + " pulse " + effect.Id,
-                    PrimitiveType.Sphere, point, Vector3.one * .35f, effect.Weapon, out Renderer renderer);
-                pulses.Add(new ImpactPulse { Object = visual, Renderer = renderer, BornAt = now });
                 lastEventId = effect.Id;
+                Vector3 point = new Vector3(effect.Position.X, effect.Position.Y, effect.Position.Z);
+                if (effect.Kind == DrivingCombatEventKind.WallGrind)
+                {
+                    ShowWallGrind(snapshot, effect.ShooterId, point, now);
+                    continue;
+                }
+                if (pulses.Count == 16) RemovePulse(0);
+                var visual = new GameObject("Online " + effect.Kind + " pulse " + effect.Id);
+                visual.transform.SetParent(root.transform, false);
+                visual.transform.position = point;
+                visual.transform.localScale = Vector3.one * .35f;
+                art.BuildBurst(visual.transform, effect.Weapon);
+                pulses.Add(new ImpactPulse { Object = visual, BornAt = now,
+                    Accepted = effect.Kind == DrivingCombatEventKind.Hit });
             }
+        }
+
+        private void ShowWallGrind(DrivingWorldSnapshot snapshot, uint racerId, Vector3 point, double now)
+        {
+            int slot = nextSpark;
+            nextSpark = (nextSpark + 1) % wallSparks.Length;
+            GameObject spark = wallSparks[slot];
+            if (spark == null)
+            {
+                spark = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                spark.name = "Wall grind spark";
+                spark.transform.SetParent(root.transform, false);
+                spark.transform.localScale = new Vector3(.05f, .05f, .52f);
+                Collider collider = spark.GetComponent<Collider>();
+                collider.enabled = false;
+                Release(collider);
+                Renderer renderer = spark.GetComponent<Renderer>();
+                if (wallSparkMaterial == null && renderer.sharedMaterial != null)
+                    wallSparkMaterial = new Material(renderer.sharedMaterial) { color = new Color(1f, .42f, .05f) };
+                if (wallSparkMaterial != null) renderer.sharedMaterial = wallSparkMaterial;
+                style?.RegisterRenderer(renderer, false);
+                wallSparks[slot] = spark;
+            }
+            Vector3 direction = Vector3.forward;
+            foreach (DrivingRacerState racer in snapshot.Racers ?? Array.Empty<DrivingRacerState>())
+            {
+                if (racer.RacerId != racerId) continue;
+                var backwards = new Vector3(-racer.Velocity.X, 0f, -racer.Velocity.Z);
+                if (backwards.sqrMagnitude > .01f) direction = backwards.normalized;
+                break;
+            }
+            spark.transform.SetPositionAndRotation(point, Quaternion.LookRotation(direction + Vector3.up * .25f));
+            spark.SetActive(true);
+            sparkExpiry[slot] = now + .19;
         }
 
         private void LateUpdate()
         {
             double now = Time.realtimeSinceStartupAsDouble;
             foreach (WeaponView view in weaponViews.Values) Advance(view, now);
+            for (int i = 0; i < wallSparks.Length; i++)
+                if (wallSparks[i] != null && wallSparks[i].activeSelf && now >= sparkExpiry[i])
+                    wallSparks[i].SetActive(false);
             for (int i = pulses.Count - 1; i >= 0; i--)
             {
                 float age = (float)(now - pulses[i].BornAt);
                 if (age >= .4f) { RemovePulse(i); continue; }
                 if (pulses[i].Object != null)
-                    pulses[i].Object.transform.localScale = Vector3.one * (.35f + age * 3f);
+                {
+                    float radius = .35f + age * (pulses[i].Accepted ? 4f : 2f);
+                    pulses[i].Object.transform.localScale = Vector3.one * radius;
+                }
             }
         }
 
@@ -169,44 +216,17 @@ namespace ReReVolt.Online.Unity
             view.Object.transform.position = Vector3.LerpUnclamped(view.From, view.To, t);
         }
 
-        private GameObject CreateVisual(string name, PrimitiveType shape, Vector3 position, Vector3 scale,
-            WeaponKind kind, out Renderer renderer)
-        {
-            GameObject visual = GameObject.CreatePrimitive(shape);
-            visual.name = name;
-            visual.transform.SetParent(root.transform, true);
-            visual.transform.position = position;
-            visual.transform.localScale = scale;
-            Collider collider = visual.GetComponent<Collider>();
-            collider.enabled = false;
-            if (Application.isPlaying) Destroy(collider); else DestroyImmediate(collider);
-            renderer = visual.GetComponent<Renderer>();
-            Material material = kind == WeaponKind.Bolt ? boltMaterial : oilMaterial;
-            if (material == null && renderer.sharedMaterial != null)
-            {
-                material = new Material(renderer.sharedMaterial);
-                material.color = kind == WeaponKind.Bolt ? new Color(1f, .42f, .05f) :
-                    new Color(.62f, .17f, .9f);
-                if (kind == WeaponKind.Bolt) boltMaterial = material; else oilMaterial = material;
-            }
-            if (material != null) renderer.sharedMaterial = material;
-            style?.RegisterRenderer(renderer, true);
-            return visual;
-        }
-
         private void RemoveWeapon(uint id)
         {
             WeaponView view = weaponViews[id];
-            if (view.Renderer != null) style?.UnregisterRenderer(view.Renderer);
-            if (view.Object != null) Release(view.Object);
+            ReleaseVisual(view.Object);
             weaponViews.Remove(id);
         }
 
         private void RemovePulse(int index)
         {
             ImpactPulse pulse = pulses[index];
-            if (pulse.Renderer != null) style?.UnregisterRenderer(pulse.Renderer);
-            if (pulse.Object != null) Release(pulse.Object);
+            ReleaseVisual(pulse.Object);
             pulses.RemoveAt(index);
         }
 
@@ -222,20 +242,26 @@ namespace ReReVolt.Online.Unity
             foreach (uint id in weaponViews.Keys) stale.Add(id);
             for (int i = 0; i < stale.Count; i++) RemoveWeapon(stale[i]);
             for (int i = pulses.Count - 1; i >= 0; i--) RemovePulse(i);
-            for (int i = 0; i < pickupRenderers.Length; i++)
-                if (pickupRenderers[i] != null) style?.UnregisterRenderer(pickupRenderers[i]);
-            Array.Clear(boltPickups, 0, boltPickups.Length);
-            Array.Clear(oilPickups, 0, oilPickups.Length);
-            Array.Clear(pickupRenderers, 0, pickupRenderers.Length);
-            if (root != null) { root.SetActive(false); Release(root); }
+            Array.Clear(wallSparks, 0, wallSparks.Length);
+            Array.Clear(pickups, 0, pickups.Length);
+            nextSpark = 0;
+            ReleaseVisual(root);
             root = null;
-            if (boltMaterial != null) Release(boltMaterial);
-            if (oilMaterial != null) Release(oilMaterial);
-            boltMaterial = oilMaterial = null;
+            art = null;
+            if (wallSparkMaterial != null) Release(wallSparkMaterial);
+            wallSparkMaterial = null;
             style = null;
             seen.Clear();
             stale.Clear();
             lastEventId = 0;
+        }
+
+        private void ReleaseVisual(GameObject visual)
+        {
+            if (visual == null) return;
+            art?.UnregisterTree(visual);
+            visual.SetActive(false);
+            Release(visual);
         }
 
         private static void Release(UnityEngine.Object value)

@@ -18,22 +18,25 @@ namespace Presentation
     public delegate ITrackRuntime TrackRuntimeBuilder(RaceManager race, Transform parent,
         VisualStyleController visualStyle);
 
-    /// <summary>Stable metadata and construction seam for one fixed, authored circuit.</summary>
+    /// <summary>Stable metadata and construction seam for one authored race course.</summary>
     public sealed class TrackDefinition
     {
         public TrackDefinition(string id, string displayName, string flowDescription, string previewMetadata,
             int lapCount, int orderedCheckpointCount, TrackRuntimeBuilder builder, string scenePath = null,
-            string contentRevision = "code-v1")
+            string contentRevision = "code-v1", TrackRaceFormat raceFormat = TrackRaceFormat.Circuit)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A track needs a stable ID.", nameof(id));
             if (string.IsNullOrWhiteSpace(displayName)) throw new ArgumentException("A track needs a name.", nameof(displayName));
             if (lapCount < 1) throw new ArgumentOutOfRangeException(nameof(lapCount));
+            if (!RaceManager.IsValidRaceFormat(raceFormat, lapCount))
+                throw new ArgumentException("The race format is invalid for the supplied lap count.", nameof(raceFormat));
             if (orderedCheckpointCount < 1) throw new ArgumentOutOfRangeException(nameof(orderedCheckpointCount));
             Id = id.Trim();
             DisplayName = displayName.Trim();
             FlowDescription = string.IsNullOrWhiteSpace(flowDescription) ? "FLOW PREVIEW PENDING" : flowDescription.Trim();
             PreviewMetadata = string.IsNullOrWhiteSpace(previewMetadata) ? "NO PREVIEW" : previewMetadata.Trim();
             LapCount = lapCount;
+            RaceFormat = raceFormat;
             OrderedCheckpointCount = orderedCheckpointCount;
             Builder = builder;
             ScenePath = scenePath;
@@ -45,6 +48,8 @@ namespace Presentation
         public string FlowDescription { get; }
         public string PreviewMetadata { get; }
         public int LapCount { get; }
+        public TrackRaceFormat RaceFormat { get; }
+        public string RaceFormatLabel => RaceFormat == TrackRaceFormat.PointToPoint ? "POINT-TO-POINT" : $"{LapCount} LAPS";
         public int OrderedCheckpointCount { get; }
         public bool IsAvailable => Builder != null || !string.IsNullOrWhiteSpace(ScenePath);
         public bool IsSceneAuthored => !string.IsNullOrWhiteSpace(ScenePath);
@@ -54,8 +59,8 @@ namespace Presentation
     }
 
     /// <summary>
-    /// Generated definitions remain the fallback. Explicit scene overrides take their four stable selection
-    /// slots; additional scene IDs follow the built-in courses in ordinal ID order.
+    /// Generated definitions remain available to the editor and test harnesses.
+    /// The beta lineup uses the three finished scene slots and eligible custom scenes.
     /// </summary>
     public static class TrackCatalog
     {
@@ -86,20 +91,23 @@ namespace Presentation
                 3, 12, Stage9CAuthoredTrackBuilder.BuildBridgeExhibition)
         };
 
-        private static TrackDefinition[] localEntries = BuildSelectableEntries();
+        private static readonly string[] betaSceneIds = { GlasshouseRooftopId, MarketAislesId, PatioSweepId };
+        private static TrackDefinition[] registeredEntries = BuildRegisteredEntries();
+        private static TrackDefinition[] selectableEntries = BuildRaceLineup(registeredEntries);
 
         // Generated builders remain a useful synchronous subset for existing callers.
         public static IReadOnlyList<TrackDefinition> Entries => entries;
-        public static IReadOnlyList<TrackDefinition> SelectableEntries => localEntries;
-        public static IReadOnlyList<TrackDefinition> LocalEntries => localEntries;
+        public static IReadOnlyList<TrackDefinition> SelectableEntries => selectableEntries;
+        public static IReadOnlyList<TrackDefinition> LocalEntries => selectableEntries;
         public static TrackDefinition Default => entries[0];
+        public static TrackDefinition SelectableDefault => selectableEntries[0];
 
         /// <summary>Local-only saved layouts are deliberately excluded from Relay's selectable roster.</summary>
         public static IReadOnlyList<TrackDefinition> BuildLocalCatalog()
         {
-            var result = new List<TrackDefinition>(localEntries);
+            var result = new List<TrackDefinition>(selectableEntries);
             var registeredIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (TrackDefinition entry in localEntries) registeredIds.Add(entry.Id);
+            foreach (TrackDefinition entry in registeredEntries) registeredIds.Add(entry.Id);
             var store = new InGameTrackDraftStore();
             foreach (string localId in store.ListLocalIds())
             {
@@ -109,11 +117,13 @@ namespace Presentation
                 if (registeredIds.Contains(id)) continue;
                 if (!store.TryLoad(localId, out InGameTrackDraft draft, out _)) continue;
                 if (InGameTrackRouteValidator.Validate(draft).Count != 0) continue;
+                InGameTrackLayout layout = draft.Layout;
                 result.Add(new TrackDefinition(id, draft.Name.ToUpperInvariant(),
-                    "PLAYER-BUILT CLUB LOOP", "LOCAL SAVED LAYOUT / " + draft.Layout.Route.Count + " CHECKPOINTS",
-                    3, draft.Layout.Route.Count,
+                    layout.RaceFormat == TrackRaceFormat.PointToPoint ? "PLAYER-BUILT POINT-TO-POINT" : "PLAYER-BUILT CLUB LOOP",
+                    "LOCAL SAVED LAYOUT / " + layout.CheckpointCount + " CHECKPOINTS",
+                    layout.LapCount, layout.CheckpointCount,
                     (race, parent, style) => InGameTrackRuntimeBuilder.Build(draft, race, parent, style),
-                    contentRevision: InGameTrackDraftStore.ContentRevision(draft)));
+                    contentRevision: InGameTrackDraftStore.ContentRevision(draft), raceFormat: layout.RaceFormat));
             }
             return result;
         }
@@ -122,10 +132,30 @@ namespace Presentation
 
         /// <summary>Refresh after an Editor authoring command changes the manifest without a domain reload.</summary>
 #if UNITY_EDITOR
-        public static void ReloadSceneManifest(string json) => localEntries = BuildSelectableEntries(json);
+        public static void ReloadSceneManifest(string json)
+        {
+            registeredEntries = BuildRegisteredEntries(json);
+            selectableEntries = BuildRaceLineup(registeredEntries);
+        }
 #endif
 
-        private static TrackDefinition[] BuildSelectableEntries(string manifestJson = null)
+        private static TrackDefinition[] BuildRaceLineup(TrackDefinition[] registered)
+        {
+            var lineup = new List<TrackDefinition>();
+            foreach (string id in betaSceneIds)
+            {
+                TrackDefinition scene = Array.Find(registered, track => track.Id == id && track.IsSceneAuthored);
+                if (scene == null) return registered;
+                lineup.Add(scene);
+            }
+            foreach (TrackDefinition track in registered)
+                if (track.IsSceneAuthored && !SceneTrackManifest.IsBuiltInTrackId(track.Id) &&
+                    track.Id != GlasshouseRooftopId)
+                    lineup.Add(track);
+            return lineup.ToArray();
+        }
+
+        private static TrackDefinition[] BuildRegisteredEntries(string manifestJson = null)
         {
             var result = new List<TrackDefinition>(entries.Length);
             result.AddRange(entries);
@@ -153,20 +183,16 @@ namespace Presentation
                             if (string.Equals(entries[i].Id, track.Id, StringComparison.Ordinal))
                             { index = i; break; }
                         if (index < 0) throw new FormatException($"Unknown built-in override '{track.Id}'.");
-                        TrackDefinition builtIn = entries[index];
-                        if (track.LapCount != builtIn.LapCount ||
-                            track.OrderedCheckpointCount != builtIn.OrderedCheckpointCount)
-                            throw new FormatException($"Built-in override '{track.Id}' changes race metadata.");
-                        result[index] = new TrackDefinition(builtIn.Id, builtIn.DisplayName,
-                            builtIn.FlowDescription, builtIn.PreviewMetadata, builtIn.LapCount,
-                            builtIn.OrderedCheckpointCount, null, track.ScenePath, track.ContentRevision);
+                        result[index] = new TrackDefinition(track.Id, track.DisplayName,
+                            track.Description, track.PreviewMetadata, track.LapCount,
+                            track.OrderedCheckpointCount, null, track.ScenePath, track.ContentRevision, track.RaceFormat);
                         continue;
                     }
                     if (!ids.Add(track.Id))
                         throw new FormatException($"Scene track ID '{track.Id}' conflicts with an existing track.");
                     result.Add(new TrackDefinition(track.Id, track.DisplayName, track.Description,
                         track.PreviewMetadata, track.LapCount, track.OrderedCheckpointCount,
-                        null, track.ScenePath, track.ContentRevision));
+                        null, track.ScenePath, track.ContentRevision, track.RaceFormat));
                 }
             }
             catch (Exception exception)
@@ -181,10 +207,10 @@ namespace Presentation
         {
             definition = null;
             if (string.IsNullOrWhiteSpace(id)) return false;
-            for (int i = 0; i < localEntries.Length; i++)
+            for (int i = 0; i < registeredEntries.Length; i++)
             {
-                if (!string.Equals(localEntries[i].Id, id, StringComparison.Ordinal)) continue;
-                definition = localEntries[i];
+                if (!string.Equals(registeredEntries[i].Id, id, StringComparison.Ordinal)) continue;
+                definition = registeredEntries[i];
                 return true;
             }
             return false;

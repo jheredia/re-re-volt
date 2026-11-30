@@ -6,6 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Vehicle;
 
 namespace Tests.PlayMode
 {
@@ -74,6 +75,41 @@ namespace Tests.PlayMode
                 Assert.That(loaded.isLoaded, Is.False);
                 runtime = null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator RecoveryBelowAnOverpassStaysOnTheCheckpointDeck()
+        {
+            yield return LoadTemplate();
+            raceObject = new GameObject("Stacked track test race");
+            RaceManager race = raceObject.AddComponent<RaceManager>();
+            Assert.That(race.ConfigureRace(3, 8), Is.True);
+            runtime = SceneAuthoredTrackRuntime.BindLoadedScene(loaded, TemplateId, race,
+                null, SceneTrackMode.Authoritative);
+            runtime.Root.AddComponent<TrackAuthoringRoadLayout>();
+
+            var lowerCheckpoint = new Pose(new Vector3(700f, -19.35f, 0f), Quaternion.Euler(0f, 90f, 0f));
+            foreach (float roadHeight in new[] { -20f, -16.5f })
+            {
+                var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                road.transform.SetParent(runtime.Root.transform, false);
+                road.transform.position = new Vector3(700f, roadHeight - .1f, 0f);
+                road.transform.localScale = new Vector3(8f, .2f, 8f);
+                road.layer = PrototypeCircuitBuilder.DrivableLayer;
+            }
+
+            Pose grid = new Pose(runtime.Grid[0].position, runtime.Grid[0].rotation);
+            GameObject car = PrototypeVehicleFactory.Create(grid);
+            car.transform.SetParent(raceObject.transform, true);
+            VehicleRecovery recovery = car.AddComponent<VehicleRecovery>();
+            recovery.Initialize(grid, race);
+            recovery.ConfigureGroundMask(runtime.DrivableMask);
+            VehicleRecovery.ConfigureTrackFallRecovery(race, runtime);
+            recovery.RecordCheckpoint(lowerCheckpoint);
+
+            Assert.That(recovery.TryRecover(), Is.True);
+            Assert.That(car.transform.position.y, Is.EqualTo(lowerCheckpoint.position.y).Within(.1f));
+            Assert.That(Vector3.Dot(car.transform.forward, Vector3.right), Is.GreaterThan(.99f));
         }
 
         private IEnumerator LoadTemplate()

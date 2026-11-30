@@ -16,6 +16,8 @@ namespace AI
         private const float MinimumCornerSpeed = 3.6f;
 
         [SerializeField] private Vector3[] worldPoints = Array.Empty<Vector3>();
+        [SerializeField, Min(0f), Tooltip("Optional AI speed limit in km/h for this segment. Zero uses the cornering limit.")]
+        private float maximumSpeedKph;
         private float[] distances;
 
         public int Count => worldPoints?.Length ?? 0;
@@ -72,7 +74,8 @@ namespace AI
         private float ResolveSpeedLimit(int segment, float travelled, float horizon, AIBakedRacingLine nextLine)
         {
             Vector3 incoming = worldPoints[segment + 1] - worldPoints[segment];
-            float limitSquared = float.PositiveInfinity;
+            float maximumSpeed = maximumSpeedKph / 3.6f;
+            float limitSquared = maximumSpeed > 0f ? maximumSpeed * maximumSpeed : float.PositiveInfinity;
             for (int i = segment + 1; i < Count - 1 && distances[i] - travelled <= horizon; i++)
             {
                 Vector3 outgoing = worldPoints[i + 1] - worldPoints[i];

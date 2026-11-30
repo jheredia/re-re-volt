@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AI;
 using Core;
 using Presentation;
 using UnityEngine;
@@ -17,34 +18,42 @@ namespace Weapons
         public const int OilDisruptionRendererBudget = 3;
         public const int BurstRendererBudget = 3;
 
-        [SerializeField, Min(0f)] private float fireCooldown = .35f;
-        [SerializeField, Min(.1f)] private float projectileSpeed = 32f;
-        [SerializeField, Min(.1f)] private float projectileLifetime = 3f;
-        [SerializeField, Min(.05f)] private float projectileRadius = .3f;
-        [SerializeField, Min(0f)] private float impactDuration = 1f;
-        [SerializeField, Min(0f)] private float impactVelocityChange = 3f;
-        [SerializeField, Range(0f, 1f)] private float impactMotorMultiplier = .25f;
-        [SerializeField, Range(0f, 1f)] private float impactSteeringMultiplier = .5f;
-        [SerializeField, Min(.1f)] private float oilLifetime = 9f;
-        [SerializeField, Min(.1f)] private float oilRadius = 1.35f;
-        [SerializeField, Min(0f)] private float oilArmingDelay = .6f;
-        [SerializeField, Min(0f)] private float oilShooterGrace = 1.2f;
-        [SerializeField, Min(0f)] private float oilDuration = 2.5f;
-        [SerializeField, Range(0f, 1f)] private float oilGripMultiplier = .18f;
-        [SerializeField, Range(0f, 1f)] private float oilMotorMultiplier = .65f;
-        [SerializeField, Range(0f, 1f)] private float oilSteeringMultiplier = .45f;
-        [SerializeField, Min(0f)] private float recoveryGrace = .75f;
+        [SerializeField, Min(0f)] private float fireCooldown = (float)CombatTuning.FireCooldown;
+        [SerializeField, Min(.1f)] private float projectileSpeed = CombatTuning.BoltSpeed;
+        [SerializeField, Min(.1f)] private float projectileLifetime = CombatTuning.BoltLifetime;
+        [SerializeField, Min(.05f)] private float projectileRadius = CombatTuning.BoltRadius;
+        [SerializeField, Min(0f)] private float impactDuration = BoltImpactResponse.DisruptionSeconds;
+        [SerializeField, Min(0f)] private float impactVelocityChange = BoltImpactResponse.MaximumSpeedLoss;
+        [SerializeField, Range(0f, 1f)] private float impactMotorMultiplier = BoltImpactResponse.MotorMultiplier;
+        [SerializeField, Range(0f, 1f)] private float impactSteeringMultiplier = CombatTuning.BoltSteeringMultiplier;
+        [SerializeField, Min(.1f)] private float oilLifetime = CombatTuning.OilLifetime;
+        [SerializeField, Min(.1f)] private float oilRadius = CombatTuning.OilRadius;
+        [SerializeField, Min(0f)] private float oilArmingDelay = CombatTuning.OilArmingDelay;
+        [SerializeField, Min(0f)] private float oilShooterGrace = CombatTuning.OilShooterGrace;
+        [SerializeField, Min(0f)] private float oilDuration = CombatTuning.OilDuration;
+        [SerializeField, Range(0f, 1f)] private float oilGripMultiplier = CombatTuning.OilGripMultiplier;
+        [SerializeField, Range(0f, 1f)] private float oilMotorMultiplier = CombatTuning.OilMotorMultiplier;
+        [SerializeField, Range(0f, 1f)] private float oilSteeringMultiplier = CombatTuning.OilSteeringMultiplier;
+        [SerializeField, Min(0f)] private float recoveryGrace = CombatTuning.RecoveryGrace;
         [SerializeField, Min(1)] private int maximumLiveWeapons = 16;
         [SerializeField, Min(1)] private int maximumFeedbackEffects = 16;
         [SerializeField, Min(.1f)] private float feedbackLifetime = .45f;
 
-        private sealed class PlayerCombat
+        private class RacerCombat
         {
-            internal LocalPlayer Player;
-            internal readonly CombatInventory Inventory = new();
+            internal VehicleController Vehicle;
+            internal VehicleRecovery Recovery;
+            internal RacerState Racer;
+            internal int Slot;
             internal double ImpactUntil, OilUntil, SafeUntil;
             internal Action OnRecovered;
             internal GameObject Feedback;
+        }
+
+        private sealed class PlayerCombat : RacerCombat
+        {
+            internal LocalPlayer Player;
+            internal readonly CombatInventory Inventory = new();
         }
 
         private sealed class Burst
@@ -53,20 +62,22 @@ namespace Weapons
             internal double Until;
         }
 
+        private Func<int, WeaponKind> drawPickup;
         private readonly List<PickupSpawner> spawners = new();
         private readonly List<LiveCombatWeapon> liveWeapons = new();
         private readonly List<Burst> bursts = new();
         private readonly PlayerCombat[] players = new PlayerCombat[LocalPlayerRules.MaximumPlayers];
+        private readonly RacerCombat[] bots = new RacerCombat[LocalPlayerRules.MaximumPlayers - 1];
         private IReadOnlyList<PickupSpawner> spawnerView;
         private IReadOnlyList<LiveCombatWeapon> weaponView;
         private RaceManager race;
         private VehicleManager vehicles;
-        private Stage3RacePresentation presentation;
+        private AIManager ai;
+        private LocalRacePresentation presentation;
         private LayerMask drivableMask;
         private bool configured, subscribed;
         private bool externalTransientVfxOwner;
         private GameObject combatRoot;
-        private VisualStyleController visualStyle;
 
         public double SimulationTime { get; private set; }
         public IReadOnlyList<PickupSpawner> Pickups => spawnerView ??= spawners.AsReadOnly();
@@ -97,54 +108,64 @@ namespace Weapons
         public event Action<WeaponResolvedPresentationPayload> WeaponPresentationResolved;
         public event Action<PickupAcquiredPresentationPayload> PickupPresentationAcquired;
         public event Action CombatCleared;
-        internal Material BoltMaterial { get; private set; }
-        internal Material OilMaterial { get; private set; }
-        internal Material FeedbackMaterial { get; private set; }
-        private Material darkOilMaterial;
+        internal CombatWeaponArt Art { get; private set; }
 
         // Runtime triggers only, between checkpoints and clear of their recovery search lanes.
         public static Vector3 GetPickupPosition(int index) => PrototypeCircuitBuilder.GetPickupPosition(index);
 
-        /// <summary>Moves combat pickups and surface probes to the selected idle-session track.</summary>
+        /// <summary>Matches combat pickups and surface probes to the selected idle-session track.</summary>
         public bool TryReconfigureTrack(LayerMask groundMask, IReadOnlyList<Vector3> pickupPositions)
         {
             if (!configured || race == null || race.CurrentState != RaceManager.RaceState.Idle ||
-                pickupPositions == null || pickupPositions.Count != spawners.Count)
+                pickupPositions == null)
                 return false;
             ClearAllWeapons();
             drivableMask = groundMask;
+            for (int i = spawners.Count - 1; i >= pickupPositions.Count; i--)
+            {
+                PickupSpawner spawner = spawners[i];
+                spawners.RemoveAt(i);
+                if (spawner == null) continue;
+                spawner.gameObject.SetActive(false);
+                Destroy(spawner.gameObject);
+            }
+
             for (int i = 0; i < spawners.Count; i++)
                 if (spawners[i] != null) spawners[i].transform.position = pickupPositions[i];
+            for (int i = spawners.Count; i < pickupPositions.Count; i++)
+                AddPickup(i, pickupPositions[i]);
             return true;
         }
 
         public void Configure(RaceManager raceManager, VehicleManager roster,
-            Stage3RacePresentation hud, LayerMask groundMask, VisualStyleController visualStyleController = null)
+            LocalRacePresentation hud, LayerMask groundMask, VisualStyleController visualStyleController = null,
+            AIManager aiRoster = null, Func<int, WeaponKind> drawPickup = null)
         {
             if (configured) throw new InvalidOperationException("Combat is already configured.");
             if (raceManager == null || roster == null || hud == null) throw new ArgumentNullException();
             race = raceManager;
             vehicles = roster;
+            ai = aiRoster;
             presentation = hud;
             drivableMask = groundMask;
-            visualStyle = visualStyleController;
-            BoltMaterial = CreateMaterial("Combat amber", new Color(1f, .38f, .025f));
-            OilMaterial = CreateMaterial("Combat violet", new Color(.63f, .15f, 1f));
-            FeedbackMaterial = CreateMaterial("Combat white", new Color(.9f, 1f, 1f));
-            darkOilMaterial = CreateMaterial("Oil slick", new Color(.075f, .025f, .13f));
+            this.drawPickup = drawPickup;
+            Art = new CombatWeaponArt(visualStyleController);
             combatRoot = new GameObject("Stage4_RuntimeCombat");
             combatRoot.transform.SetParent(transform, false);
             for (int i = 0; i < 4; i++)
-            {
-                GameObject point = new GameObject($"Pickup_{i + 1}");
-                point.transform.SetParent(combatRoot.transform, false);
-                point.transform.position = GetPickupPosition(i);
-                PickupSpawner spawner = point.AddComponent<PickupSpawner>();
-                spawners.Add(spawner);
-                spawner.Configure(this, i);
-            }
+                AddPickup(i, GetPickupPosition(i));
             configured = true;
             if (isActiveAndEnabled) Subscribe();
+        }
+
+        private void AddPickup(int index, Vector3 position)
+        {
+            GameObject point = new GameObject($"Pickup_{index + 1}");
+            point.transform.SetParent(combatRoot.transform, false);
+            point.transform.position = position;
+            PickupSpawner spawner = point.AddComponent<PickupSpawner>();
+            spawners.Add(spawner);
+            spawner.Configure(this, index, drawPickup);
         }
 
         private void OnEnable()
@@ -162,18 +183,65 @@ namespace Weapons
             vehicles.PlayerJoined += OnPlayerJoined;
             vehicles.PlayerLeft += OnPlayerLeft;
             vehicles.FireRequested += OnFireRequested;
+            if (ai != null)
+            {
+                ai.BotPresentationAdded += OnBotAdded;
+                ai.BotPresentationRemoving += OnBotRemoving;
+            }
             subscribed = true;
             foreach (LocalPlayer player in vehicles.Players) OnPlayerJoined(player);
+            if (ai != null)
+                for (int i = 0; i < ai.Drivers.Count; i++)
+                {
+                    AIDriverController driver = ai.Drivers[i];
+                    if (driver != null)
+                        RegisterBot(i, driver.GetComponent<VehicleController>(), driver.GetComponent<VehicleRecovery>());
+                }
         }
 
         private void OnPlayerJoined(LocalPlayer player)
         {
             if (players[player.PlayerIndex] != null) return;
-            PlayerCombat state = new PlayerCombat { Player = player };
-            state.OnRecovered = () => Recover(state);
-            player.Recovery.Recovered += state.OnRecovered;
+            PlayerCombat state = new()
+            {
+                Player = player, Vehicle = player.Vehicle, Racer = player.Racer,
+                Recovery = player.Recovery, Slot = player.PlayerIndex
+            };
+            WatchRecovery(state);
             players[player.PlayerIndex] = state;
             PublishSlot(state);
+        }
+
+        private void OnBotAdded(AIVehiclePresentationHandle handle) =>
+            RegisterBot(handle.BotIndex, handle.Vehicle, handle.Recovery);
+
+        private void RegisterBot(int index, VehicleController vehicle, VehicleRecovery recovery)
+        {
+            if (bots[index] != null || vehicle == null || recovery == null ||
+                !race.TryGetRacer(vehicle.gameObject, out RacerState racer)) return;
+            RacerCombat state = new()
+            {
+                Vehicle = vehicle, Recovery = recovery, Racer = racer, Slot = players.Length + index
+            };
+            bots[index] = state;
+            WatchRecovery(state);
+        }
+
+        private void OnBotRemoving(AIVehiclePresentationHandle handle) => RemoveBot(handle.BotIndex);
+
+        private void RemoveBot(int index)
+        {
+            RacerCombat state = bots[index];
+            if (state == null) return;
+            ClearDisruption(state);
+            if (state.Recovery != null) state.Recovery.Recovered -= state.OnRecovered;
+            bots[index] = null;
+        }
+
+        private void WatchRecovery(RacerCombat state)
+        {
+            state.OnRecovered = () => Recover(state);
+            state.Recovery.Recovered += state.OnRecovered;
         }
 
         private void OnPlayerLeft(int index)
@@ -205,15 +273,20 @@ namespace Weapons
             state.Player.Input.isActiveAndEnabled && !state.Player.Input.GameplaySuspended &&
             state.Player.IsConnected && !state.Player.Racer.IsFinished;
 
-        internal LocalPlayer ResolvePlayer(Collider collider)
+        private RacerCombat ResolveRacer(Collider collider)
         {
-            Rigidbody body = collider.attachedRigidbody;
+            Rigidbody body = collider != null ? collider.attachedRigidbody : null;
             if (body == null) return null;
             for (int i = 0; i < players.Length; i++)
-                if (players[i] != null && players[i].Player.Vehicle != null &&
-                    players[i].Player.Vehicle.gameObject == body.gameObject) return players[i].Player;
+                if (players[i]?.Vehicle != null && players[i].Vehicle.gameObject == body.gameObject) return players[i];
+            for (int i = 0; i < bots.Length; i++)
+                if (bots[i]?.Vehicle != null && bots[i].Vehicle.gameObject == body.gameObject) return bots[i];
             return null;
         }
+
+        internal LocalPlayer ResolvePlayer(Collider collider) => (ResolveRacer(collider) as PlayerCombat)?.Player;
+        internal int ResolveTargetSlot(Collider collider) => ResolveRacer(collider)?.Slot ?? -1;
+        internal int TargetSlotCount => players.Length + bots.Length;
 
         internal void TryCollect(PickupSpawner spawner, Collider collider)
         {
@@ -241,10 +314,11 @@ namespace Weapons
             Vector3 direction;
             if (kind == WeaponKind.Bolt)
                 position = CombatWeaponPlacement.ResolveBolt(car, forward, drivableMask, projectileRadius, out direction);
-            else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, out position, out direction))
+            else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, oilRadius,
+                out position, out direction))
                 return;
             if (!state.Inventory.TryFire(SimulationTime, fireCooldown, out kind)) return;
-            GameObject weaponObject = new GameObject(kind == WeaponKind.Bolt ? "Live Bolt" : "Live Oil");
+            GameObject weaponObject = new GameObject(kind == WeaponKind.Bolt ? "Live Firework" : "Live Oil");
             weaponObject.transform.SetParent(combatRoot.transform, false);
             weaponObject.transform.SetPositionAndRotation(position, kind == WeaponKind.Bolt ?
                 Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction));
@@ -252,43 +326,13 @@ namespace Weapons
             weapon.Initialize(this, player, kind, direction, projectileSpeed, projectileRadius,
                 kind == WeaponKind.Bolt ? projectileLifetime : oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
             liveWeapons.Add(weapon);
-            BuildLiveWeaponVisual(weapon, kind);
+            weapon.SetOilMarker(Art.BuildLive(weapon.transform, kind, oilRadius));
             if (kind == WeaponKind.Bolt)
                 weaponObject.AddComponent<NearCameraPresentationOccludable>()
                     .Configure(NearCameraOcclusionKind.CombatOrPickup, player.Vehicle.transform);
             PublishSlot(state);
             PublishWeaponSpawned(new WeaponSpawnedPresentationPayload(weapon, player, kind, position, direction));
             WeaponFired?.Invoke(player, kind);
-        }
-
-        private void BuildLiveWeaponVisual(LiveCombatWeapon weapon, WeaponKind kind)
-        {
-            if (kind == WeaponKind.Bolt)
-            {
-                CreateVisual(weapon.transform, "Bolt arrow core", PrimitiveType.Sphere, Vector3.zero,
-                    new Vector3(.48f, .48f, 1.2f), BoltMaterial, true);
-                CreateVisual(weapon.transform, "Bolt white crossbar", PrimitiveType.Cube, Vector3.back * .32f,
-                    new Vector3(.9f, .13f, .4f), FeedbackMaterial, true);
-                CreateVisual(weapon.transform, "Bolt luminous tail", PrimitiveType.Sphere, Vector3.back * .8f,
-                    new Vector3(.24f, .24f, .8f), BoltMaterial, true);
-                GameObject leftRail = CreateVisual(weapon.transform, "Bolt left chevron", PrimitiveType.Cube,
-                    new Vector3(-.32f, 0f, .08f), new Vector3(.12f, .12f, .72f), FeedbackMaterial, true);
-                leftRail.transform.localRotation = Quaternion.Euler(0f, 28f, 0f);
-                GameObject rightRail = CreateVisual(weapon.transform, "Bolt right chevron", PrimitiveType.Cube,
-                    new Vector3(.32f, 0f, .08f), new Vector3(.12f, .12f, .72f), FeedbackMaterial, true);
-                rightRail.transform.localRotation = Quaternion.Euler(0f, -28f, 0f);
-                return;
-            }
-
-            CreateVisual(weapon.transform, "Oil warning ring", PrimitiveType.Cylinder, Vector3.zero,
-                new Vector3(oilRadius * 2f, .018f, oilRadius * 2f), OilMaterial, true);
-            CreateVisual(weapon.transform, "Oil dark puddle", PrimitiveType.Cylinder, Vector3.up * .025f,
-                new Vector3(oilRadius * 1.8f, .02f, oilRadius * 1.8f), darkOilMaterial);
-            CreateVisual(weapon.transform, "Oil violet glint", PrimitiveType.Cube, new Vector3(.3f, .055f, .2f),
-                new Vector3(.55f, .025f, .12f), OilMaterial, true);
-            GameObject drop = CreateVisual(weapon.transform, "Oil drop marker", PrimitiveType.Sphere,
-                Vector3.up * .22f, new Vector3(.38f, .5f, .38f), OilMaterial, true);
-            drop.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
         }
 
         private void FixedUpdate()
@@ -303,21 +347,8 @@ namespace Weapons
                 if (weapon != null && weapon.Step(delta)) continue;
                 RemoveWeapon(i);
             }
-            foreach (PlayerCombat state in players)
-            {
-                if (state == null || state.Player.Vehicle == null) continue;
-                ApplyCombatModifiers(state);
-                bool oil = SimulationTime < state.OilUntil;
-                bool impact = SimulationTime < state.ImpactUntil;
-                if (state.Feedback == null) continue;
-                if (!oil && !impact)
-                {
-                    UnregisterVisualTree(state.Feedback);
-                    Destroy(state.Feedback);
-                    state.Feedback = null;
-                }
-                else state.Feedback.transform.Rotate(Vector3.up, 180f * delta);
-            }
+            foreach (PlayerCombat state in players) StepDisruption(state, delta);
+            foreach (RacerCombat state in bots) StepDisruption(state, delta);
             for (int i = bursts.Count - 1; i >= 0; i--)
             {
                 Burst burst = bursts[i];
@@ -334,41 +365,58 @@ namespace Weapons
             }
         }
 
-        internal bool TryHit(LiveCombatWeapon source, LocalPlayer target)
+        private void StepDisruption(RacerCombat state, float delta)
         {
-            PlayerCombat state = players[target.PlayerIndex];
-            if (!CanParticipate(state) || SimulationTime < state.SafeUntil) return false;
+            if (state?.Vehicle == null || (state.ImpactUntil == 0 && state.OilUntil == 0)) return;
+            if (SimulationTime >= state.OilUntil && SimulationTime >= state.ImpactUntil)
+            {
+                state.ImpactUntil = state.OilUntil = 0;
+                state.Vehicle.ClearCombatModifiers();
+                ReleaseDisruptionFeedback(state);
+                return;
+            }
+            ApplyCombatModifiers(state);
+            if (state.Feedback != null) state.Feedback.transform.Rotate(Vector3.up, 180f * delta);
+        }
+
+        internal bool TryHit(LiveCombatWeapon source, Collider collider, out LocalPlayer target)
+        {
+            RacerCombat state = ResolveRacer(collider);
+            PlayerCombat playerState = state as PlayerCombat;
+            target = playerState?.Player;
+            if (state?.Vehicle == null || !state.Vehicle.isActiveAndEnabled || state.Racer.IsFinished ||
+                SimulationTime < state.SafeUntil || (playerState != null && !CanParticipate(playerState))) return false;
             if (source.Kind == WeaponKind.Bolt)
             {
                 state.ImpactUntil = SimulationTime + impactDuration;
-                Rigidbody body = target.Vehicle.GetComponent<Rigidbody>();
+                Rigidbody body = collider.attachedRigidbody;
                 body.linearVelocity = BoltImpactResponse.VelocityAfterHit(
                     body.linearVelocity, impactVelocityChange);
             }
             else state.OilUntil = SimulationTime + oilDuration;
             ApplyCombatModifiers(state);
-            if (state.Feedback != null)
-            {
-                UnregisterVisualTree(state.Feedback);
-                Destroy(state.Feedback);
-            }
+            ReleaseDisruptionFeedback(state);
             state.Feedback = new GameObject("Combat disruption feedback");
-            state.Feedback.transform.SetParent(target.Vehicle.transform, false);
-            BuildDisruptionFeedback(state.Feedback.transform, source.Kind);
-            ShowBurst(target.Vehicle.transform.position + Vector3.up * .7f, source.Kind);
-            presentation?.ShowCombatCallout(target.PlayerIndex,
-                source.Kind == WeaponKind.Bolt ? "BOLT HIT" : "OIL HIT");
+            state.Feedback.transform.SetParent(state.Vehicle.transform, false);
+            Art.BuildDisruption(state.Feedback.transform, source.Kind);
+            ShowBurst(state.Vehicle.transform.position + Vector3.up * .7f, source.Kind);
+            if (target != null)
+            {
+                presentation?.ShowCombatCallout(target.PlayerIndex,
+                    CombatLabels.ReceivedHit(source.Kind));
+                WeaponHit?.Invoke(target, source.Kind);
+            }
             if (source.Shooter != target)
-                presentation?.ShowCombatCallout(source.Shooter.PlayerIndex, "HIT!");
-            WeaponHit?.Invoke(target, source.Kind);
+                presentation?.ShowCombatCallout(source.Shooter.PlayerIndex,
+                    CombatLabels.LandedHit(source.Kind));
             return true;
         }
 
-        private void ApplyCombatModifiers(PlayerCombat state)
+        private void ApplyCombatModifiers(RacerCombat state)
         {
             bool oil = SimulationTime < state.OilUntil;
             bool impact = SimulationTime < state.ImpactUntil;
-            state.Player.Vehicle.SetCombatModifiers(oil ? oilGripMultiplier : 1f,
+            state.Vehicle.SetCombatModifiers(oil ? oilGripMultiplier : 1f,
                 impact ? impactMotorMultiplier : oil ? oilMotorMultiplier : 1f,
                 Mathf.Min(impact ? impactSteeringMultiplier : 1f, oil ? oilSteeringMultiplier : 1f));
         }
@@ -383,87 +431,39 @@ namespace Weapons
                 source.Kind, point, source.Direction, collider, acceptedHit));
         }
 
-        private void BuildDisruptionFeedback(Transform parent, WeaponKind kind)
-        {
-            if (kind == WeaponKind.Bolt)
-            {
-                for (int i = 0; i < BoltDisruptionRendererBudget; i++)
-                {
-                    float angle = i * 120f;
-                    float radians = angle * Mathf.Deg2Rad;
-                    GameObject arc = CreateVisual(parent, $"Bolt shock ray {i + 1}", PrimitiveType.Cube,
-                        new Vector3(Mathf.Cos(radians) * .82f, 1.08f, Mathf.Sin(radians) * .82f),
-                        new Vector3(.14f, .14f, .72f), i % 2 == 0 ? BoltMaterial : FeedbackMaterial, true);
-                    arc.transform.localRotation = Quaternion.Euler(0f, -angle, i % 2 == 0 ? 24f : -24f);
-                }
-                return;
-            }
-
-            for (int i = 0; i < OilDisruptionRendererBudget; i++)
-            {
-                float angle = i * 120f;
-                float radians = angle * Mathf.Deg2Rad;
-                GameObject drop = CreateVisual(parent, $"Oil skid drop {i + 1}", PrimitiveType.Sphere,
-                    new Vector3(Mathf.Cos(radians) * .76f, .72f + i * .1f, Mathf.Sin(radians) * .76f),
-                    new Vector3(.34f, .5f, .2f), OilMaterial, true);
-                drop.transform.localRotation = Quaternion.Euler(0f, -angle, 45f);
-            }
-        }
-
         internal void ShowBurst(Vector3 position, WeaponKind kind)
         {
             if (externalTransientVfxOwner) return;
             if (bursts.Count >= maximumFeedbackEffects) return;
-            GameObject visual = new GameObject(kind == WeaponKind.Bolt ? "Bolt impact pulse" : "Oil impact pulse");
+            GameObject visual = new GameObject(kind == WeaponKind.Bolt ? "Firework impact pulse" : "Oil impact pulse");
             visual.transform.SetParent(combatRoot.transform, false);
             visual.transform.localScale = Vector3.one * .3f;
             visual.transform.position = position;
-            BuildBurstVisual(visual.transform, kind);
+            Art.BuildBurst(visual.transform, kind);
             bursts.Add(new Burst { Visual = visual, Until = SimulationTime + feedbackLifetime });
-        }
-
-        private void BuildBurstVisual(Transform parent, WeaponKind kind)
-        {
-            if (kind == WeaponKind.Bolt)
-            {
-                for (int i = 0; i < BurstRendererBudget; i++)
-                {
-                    float angle = i * 120f;
-                    GameObject ray = CreateVisual(parent, $"Bolt pulse ray {i + 1}", PrimitiveType.Cube,
-                        Quaternion.Euler(0f, angle, 0f) * Vector3.forward * .36f,
-                        new Vector3(.1f, .1f, .72f), i == 1 ? FeedbackMaterial : BoltMaterial, true);
-                    ray.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
-                }
-                return;
-            }
-
-            CreateVisual(parent, "Oil pulse ring", PrimitiveType.Cylinder, Vector3.zero,
-                new Vector3(.85f, .035f, .85f), OilMaterial, true);
-            for (int i = 0; i < BurstRendererBudget - 1; i++)
-            {
-                float side = i == 0 ? -1f : 1f;
-                GameObject drop = CreateVisual(parent, $"Oil pulse drop {i + 1}", PrimitiveType.Sphere,
-                    new Vector3(side * .34f, .2f, .1f), new Vector3(.22f, .38f, .18f), FeedbackMaterial, true);
-                drop.transform.localRotation = Quaternion.Euler(0f, 0f, side * 35f);
-            }
         }
 
         private void PublishSlot(PlayerCombat state)
         {
             if (presentation != null) presentation.SetWeaponSlot(state.Player.PlayerIndex,
-                state.Inventory.Held == WeaponKind.None ? null : state.Inventory.Held.ToString());
+                CombatLabels.Name(state.Inventory.Held));
         }
 
-        private void Recover(PlayerCombat state)
+        private void Recover(RacerCombat state)
         {
             ClearDisruption(state);
             state.SafeUntil = SimulationTime + recoveryGrace;
         }
 
-        private void ClearDisruption(PlayerCombat state)
+        private void ClearDisruption(RacerCombat state)
         {
             state.ImpactUntil = state.OilUntil = state.SafeUntil = 0;
-            if (state.Player.Vehicle != null) state.Player.Vehicle.ClearCombatModifiers();
+            if (state.Vehicle != null) state.Vehicle.ClearCombatModifiers();
+            ReleaseDisruptionFeedback(state);
+        }
+
+        private void ReleaseDisruptionFeedback(RacerCombat state)
+        {
             if (state.Feedback != null)
             {
                 UnregisterVisualTree(state.Feedback);
@@ -497,8 +497,11 @@ namespace Weapons
 
         private void OnRacerFinished(RacerState racer)
         {
-            if (racer.PlayerIndex >= 0 && racer.PlayerIndex < players.Length && players[racer.PlayerIndex] != null)
+            if (racer.IsHuman && racer.PlayerIndex >= 0 && racer.PlayerIndex < players.Length && players[racer.PlayerIndex] != null)
                 ClearPlayer(players[racer.PlayerIndex]);
+            else
+                foreach (RacerCombat bot in bots)
+                    if (bot?.Racer == racer) ClearDisruption(bot);
         }
 
         private void OnRaceStateChanged(RaceManager.RaceState state)
@@ -510,6 +513,7 @@ namespace Weapons
         public void ClearAllWeapons()
         {
             foreach (PlayerCombat state in players) if (state != null) ClearPlayer(state);
+            foreach (RacerCombat state in bots) if (state != null) ClearDisruption(state);
             for (int i = liveWeapons.Count - 1; i >= 0; i--) RemoveWeapon(i);
             foreach (Burst burst in bursts)
                 if (burst.Visual != null)
@@ -578,6 +582,11 @@ namespace Weapons
             ClearAllWeapons();
             if (subscribed)
             {
+                if (ai != null)
+                {
+                    ai.BotPresentationAdded -= OnBotAdded;
+                    ai.BotPresentationRemoving -= OnBotRemoving;
+                }
                 if (race != null) { race.RaceStateChanged -= OnRaceStateChanged; race.RacerFinished -= OnRacerFinished; }
                 if (vehicles != null)
                 {
@@ -588,6 +597,7 @@ namespace Weapons
             }
             subscribed = false;
             for (int i = 0; i < players.Length; i++) OnPlayerLeft(i);
+            for (int i = 0; i < bots.Length; i++) RemoveBot(i);
             if (combatRoot != null) combatRoot.SetActive(false);
         }
 
@@ -598,53 +608,8 @@ namespace Weapons
                 UnregisterVisualTree(combatRoot);
                 Destroy(combatRoot);
             }
-            if (BoltMaterial != null) Destroy(BoltMaterial);
-            if (OilMaterial != null) Destroy(OilMaterial);
-            if (FeedbackMaterial != null) Destroy(FeedbackMaterial);
-            if (darkOilMaterial != null) Destroy(darkOilMaterial);
         }
 
-        internal GameObject CreateVisual(Transform parent, string label, PrimitiveType shape,
-            Vector3 position, Vector3 scale, Material material, bool outlineEligible = false)
-        {
-            GameObject visual = GameObject.CreatePrimitive(shape);
-            visual.name = label;
-            visual.transform.SetParent(parent, false);
-            visual.transform.localPosition = position;
-            visual.transform.localScale = scale;
-            Collider collider = visual.GetComponent<Collider>();
-            collider.enabled = false;
-            Destroy(collider);
-            Renderer renderer = visual.GetComponent<Renderer>();
-            renderer.sharedMaterial = material;
-            visualStyle?.RegisterRenderer(renderer, outlineEligible);
-            return visual;
-        }
-
-        internal void UpdateVisualSourceMaterial(Renderer renderer, Material sourceMaterial,
-            ref Material currentSourceMaterial)
-        {
-            if (ReferenceEquals(currentSourceMaterial, sourceMaterial)) return;
-            if (visualStyle != null) visualStyle.UpdateSourceMaterial(renderer, sourceMaterial);
-            else renderer.sharedMaterial = sourceMaterial;
-            currentSourceMaterial = sourceMaterial;
-        }
-
-        internal void UnregisterVisualTree(GameObject visualRoot)
-        {
-            if (visualStyle == null || visualRoot == null) return;
-            Renderer[] renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++) visualStyle.UnregisterRenderer(renderers[i]);
-        }
-
-        private static Material CreateMaterial(string label, Color color)
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material material = new Material(shader) { name = label, color = color };
-            material.SetColor("_BaseColor", color);
-            material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor", color * .35f);
-            return material;
-        }
+        internal void UnregisterVisualTree(GameObject visualRoot) => Art?.UnregisterTree(visualRoot);
     }
 }

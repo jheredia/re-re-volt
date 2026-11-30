@@ -1,6 +1,6 @@
 namespace Vehicle
 {
-    /// <summary>Neutral public identifiers used by the Stage 5.1 blind handling comparison.</summary>
+    /// <summary>Stable handling identifiers. A and B are retained for preference migration.</summary>
     public enum HandlingModelId
     {
         A = 0,
@@ -11,19 +11,18 @@ namespace Vehicle
 
     public static class HandlingModelCatalog
     {
-        public static bool IsDefined(HandlingModelId model)
-        {
-            int value = (int)model;
-            return value >= (int)HandlingModelId.A && value <= (int)HandlingModelId.D;
-        }
+        public const HandlingModelId Default = HandlingModelId.D;
 
-        // Candidate agents change only their own entry after their implementation is complete.
-        public static bool IsImplemented(HandlingModelId model) =>
-            model == HandlingModelId.A || model == HandlingModelId.B || model == HandlingModelId.C ||
-            model == HandlingModelId.D;
+        public static bool IsDefined(HandlingModelId model) =>
+            model is HandlingModelId.C or HandlingModelId.D;
+
+        public static bool IsImplemented(HandlingModelId model) => IsDefined(model);
 
         public static HandlingModelId ResolveImplementedModel(HandlingModelId selected) =>
-            IsDefined(selected) && IsImplemented(selected) ? selected : HandlingModelId.A;
+            IsDefined(selected) ? selected : Default;
+
+        public static HandlingModelId Cycle(HandlingModelId selected) =>
+            selected == HandlingModelId.C ? HandlingModelId.D : HandlingModelId.C;
 
         public static string GetPublicLabel(HandlingModelId model) => IsDefined(model) ? $"MODEL {model}" : "MODEL ?";
     }
@@ -41,33 +40,13 @@ namespace Vehicle
     {
         public static IVehicleHandlingModelRuntime Create(HandlingModelId selected)
         {
-            switch (HandlingModelCatalog.ResolveImplementedModel(selected))
-            {
-                case HandlingModelId.B:
-                    return new DirectionAwareWheelColliderHandlingModelRuntime();
-                case HandlingModelId.C:
-                    return new BalancedArcadeYawHandlingModelRuntime();
-                case HandlingModelId.D:
-                    return new DeliberateDriftHandlingModelRuntime();
-                default:
-                    return BaselineHandlingModelRuntime.Instance;
-            }
+            return selected == HandlingModelId.D
+                ? new DeliberateDriftHandlingModelRuntime()
+                : new BalancedArcadeYawHandlingModelRuntime();
         }
     }
 
-    internal sealed class BaselineHandlingModelRuntime : IVehicleHandlingModelRuntime
-    {
-        public static readonly BaselineHandlingModelRuntime Instance = new BaselineHandlingModelRuntime();
-
-        private BaselineHandlingModelRuntime() { }
-
-        public HandlingModelId Id => HandlingModelId.A;
-        public void FixedStep(VehicleController vehicle) => vehicle.FixedStepBaselineHandling();
-        public void OnCombatModifiersChanged(VehicleController vehicle) => vehicle.ApplyBaselineCombatGrip();
-        public void Reset(VehicleController vehicle) { }
-    }
-
-    /// <summary>Allocation-free drive result for the direction-aware WheelCollider candidate.</summary>
+    /// <summary>Allocation-free drive result shared by the wheel-based handling models.</summary>
     public readonly struct DirectionAwareDriveDecision
     {
         public DirectionAwareDriveDecision(float motorInput, float brakeFraction, bool isOpposingMotion)
@@ -85,8 +64,7 @@ namespace Vehicle
     }
 
     /// <summary>
-    /// Candidate B's complete tuning surface and deterministic decisions. It intentionally changes only
-    /// WheelCollider torque, brake torque and front-wheel steering; it never rotates or yaws the chassis.
+    /// Shared decisions for WheelCollider torque, braking and speed-sensitive steering.
     /// </summary>
     public static class DirectionAwareWheelColliderModel
     {
@@ -94,7 +72,7 @@ namespace Vehicle
         public const float DirectionSwitchSpeed = .75f;
         internal const float UphillRestartSpeed = 2.5f;
         public const float MinimumOpposeMotionBrakeFraction = .65f;
-        public const float HighSpeedSteeringMultiplier = .55f;
+        public const float HighSpeedSteeringMultiplier = .36f;
         public const float ReverseSteeringMultiplier = .72f;
         public const float SteeringResponsePerSecond = 7f;
 
@@ -139,7 +117,9 @@ namespace Vehicle
         {
             float normalizedSpeed = UnityEngine.Mathf.Clamp01(UnityEngine.Mathf.Abs(signedLongitudinalSpeed) /
                 UnityEngine.Mathf.Max(.01f, maximumSpeed));
-            float smoothSpeed = normalizedSpeed * normalizedSpeed * (3f - 2f * normalizedSpeed);
+            // Keep full lock at low speed, then ease it out before the front tires start scrubbing speed.
+            float turnSpeed = UnityEngine.Mathf.InverseLerp(.08f, .44f, normalizedSpeed);
+            float smoothSpeed = turnSpeed * turnSpeed * (3f - 2f * turnSpeed);
             float speedMultiplier = UnityEngine.Mathf.Lerp(1f, HighSpeedSteeringMultiplier, smoothSpeed);
             bool reversing = signedLongitudinalSpeed < -DirectionSwitchSpeed ||
                              UnityEngine.Mathf.Abs(signedLongitudinalSpeed) <= DirectionSwitchSpeed &&
@@ -155,33 +135,6 @@ namespace Vehicle
             float maximumDelta = UnityEngine.Mathf.Max(0f, maximumSteerAngle) * SteeringResponsePerSecond *
                                  UnityEngine.Mathf.Max(0f, deltaSeconds);
             return UnityEngine.Mathf.MoveTowards(currentAngle, targetAngle, maximumDelta);
-        }
-    }
-
-    internal sealed class DirectionAwareWheelColliderHandlingModelRuntime : IVehicleHandlingModelRuntime
-    {
-        private float currentSteerAngle;
-
-        public HandlingModelId Id => HandlingModelId.B;
-
-        public void FixedStep(VehicleController vehicle)
-        {
-            float signedLongitudinalSpeed = vehicle.SignedLongitudinalSpeed;
-            DirectionAwareDriveDecision drive = vehicle.EvaluateDirectionAwareDrive(signedLongitudinalSpeed);
-            float targetSteerAngle = DirectionAwareWheelColliderModel.CalculateTargetSteerAngle(
-                vehicle.SteerInput, vehicle.ThrottleInput, signedLongitudinalSpeed,
-                vehicle.MaximumSpeedMetersPerSecond, vehicle.MaximumSteerAngle, vehicle.CombatSteeringMultiplier);
-            currentSteerAngle = DirectionAwareWheelColliderModel.MoveSteerTowards(currentSteerAngle,
-                targetSteerAngle, vehicle.MaximumSteerAngle, UnityEngine.Time.fixedDeltaTime);
-            vehicle.FixedStepDirectionAwareWheelHandling(currentSteerAngle, drive.MotorInput, drive.BrakeFraction);
-        }
-
-        public void OnCombatModifiersChanged(VehicleController vehicle) => vehicle.ApplyBaselineCombatGrip();
-
-        public void Reset(VehicleController vehicle)
-        {
-            currentSteerAngle = 0f;
-            vehicle.ResetDirectionAwareWheelState();
         }
     }
 
@@ -220,8 +173,7 @@ namespace Vehicle
         public const float MaximumYawAccelerationDegreesPerSecondSquared = 320f;
 
         /// <summary>
-        /// Model C shares Model B's symmetric oppose-motion braking. Its difference is the bounded yaw-rate
-        /// assistance, not a second acceleration model.
+        /// Model C uses the shared direction-aware drive policy.
         /// </summary>
         public static DirectionAwareDriveDecision EvaluateDrive(float throttleInput, float manualBrakeInput,
             float signedLongitudinalSpeed, float totalSpeed, float maximumSpeed) =>
@@ -310,14 +262,16 @@ namespace Vehicle
     /// <summary>Small, allocation-free state carried by each Model D runtime.</summary>
     public readonly struct DeliberateDriftState
     {
-        public DeliberateDriftState(DeliberateDriftPhase phase, float recoverySeconds)
+        public DeliberateDriftState(DeliberateDriftPhase phase, float recoverySeconds, bool brakeHeld = false)
         {
             Phase = phase;
             RecoverySeconds = UnityEngine.Mathf.Max(0f, recoverySeconds);
+            BrakeHeld = brakeHeld;
         }
 
         public DeliberateDriftPhase Phase { get; }
         public float RecoverySeconds { get; }
+        public bool BrakeHeld { get; }
         public bool IsDrifting => Phase == DeliberateDriftPhase.Drift;
     }
 
@@ -360,15 +314,14 @@ namespace Vehicle
         public const float EntryBrakeInput = .72f;
         public const float HoldBrakeInput = .35f;
         public const float EntrySteeringInput = .32f;
-        public const float HoldSteeringInput = .12f;
         public const float EntryForwardSpeed = 5f;
         public const float HoldForwardSpeed = 3f;
         public const float MinimumRecoverySeconds = .25f;
         public const float MaximumRecoverySeconds = .8f;
         public const float RecoveryLateralSpeed = .5f;
-        public const float DriftRearGripMultiplier = .45f;
+        public const float DriftRearGripMultiplier = .55f;
         public const float RecoveryRearGripMultiplier = .78f;
-        public const float DriftWheelBrakeMultiplier = .2f;
+        public const float DriftWheelBrakeMultiplier = 0f;
         public const float MaximumTargetYawRateDegreesPerSecond = 105f;
         public const float YawErrorGainPerSecond = 6f;
         public const float MaximumYawAccelerationDegreesPerSecondSquared = 260f;
@@ -381,14 +334,14 @@ namespace Vehicle
         public static DeliberateDriftState InitialState =>
             new DeliberateDriftState(DeliberateDriftPhase.Grip, 0f);
 
-        /// <summary>Model D deliberately shares Model B's prompt, symmetric direction-change drive rules.</summary>
+        /// <summary>Model D uses the shared direction-aware drive policy.</summary>
         public static DirectionAwareDriveDecision EvaluateDrive(float throttleInput, float manualBrakeInput,
             float signedLongitudinalSpeed, float totalSpeed, float maximumSpeed) =>
             DirectionAwareWheelColliderModel.EvaluateDrive(throttleInput, manualBrakeInput,
                 signedLongitudinalSpeed, totalSpeed, maximumSpeed);
 
         public static DeliberateDriftDecision Evaluate(DeliberateDriftState previousState, float brakeInput,
-            float steerInput, float signedLongitudinalSpeed, float lateralSpeed,
+            float throttleInput, float steerInput, float signedLongitudinalSpeed, float lateralSpeed,
             float currentYawRateDegreesPerSecond, int groundedWheelCount, float steeringMultiplier,
             float gripMultiplier, float deltaSeconds)
         {
@@ -397,36 +350,46 @@ namespace Vehicle
             float absoluteSteering = UnityEngine.Mathf.Abs(steering);
             float stepSeconds = UnityEngine.Mathf.Max(0f, deltaSeconds);
             bool grounded = groundedWheelCount >= MinimumGroundedWheels;
+            bool onPower = throttleInput > DirectionAwareWheelColliderModel.ThrottleDeadZone;
+            bool brakeHeld = brake >= HoldBrakeInput;
+            bool brakePressed = brakeHeld && !previousState.BrakeHeld;
+            bool canEnter = grounded && onPower && signedLongitudinalSpeed >= EntryForwardSpeed &&
+                            brake >= EntryBrakeInput && brakePressed && absoluteSteering >= EntrySteeringInput;
 
-            DeliberateDriftState nextState = previousState;
+            DeliberateDriftPhase nextPhase;
+            float recoverySeconds = 0f;
             switch (previousState.Phase)
             {
                 case DeliberateDriftPhase.Drift:
-                    bool canHold = grounded && signedLongitudinalSpeed >= HoldForwardSpeed &&
-                                   brake >= HoldBrakeInput && absoluteSteering >= HoldSteeringInput;
-                    nextState = canHold
-                        ? new DeliberateDriftState(DeliberateDriftPhase.Drift, 0f)
-                        : new DeliberateDriftState(DeliberateDriftPhase.Recovery, 0f);
+                    bool reversing = throttleInput < -DirectionAwareWheelColliderModel.ThrottleDeadZone;
+                    bool brakeTapWhileCoasting = brakePressed && !onPower;
+                    bool stillSlidingOffPower = !onPower &&
+                        UnityEngine.Mathf.Abs(lateralSpeed) > RecoveryLateralSpeed;
+                    // A lift lets the car coast through the slide. A fresh brake press off power slows it.
+                    bool canHold = !reversing && !brakeTapWhileCoasting &&
+                                   signedLongitudinalSpeed >= HoldForwardSpeed &&
+                                   (brakeHeld || stillSlidingOffPower);
+                    nextPhase = canHold ? DeliberateDriftPhase.Drift : DeliberateDriftPhase.Recovery;
                     break;
                 case DeliberateDriftPhase.Recovery:
-                    float recoverySeconds = UnityEngine.Mathf.Min(MaximumRecoverySeconds,
+                    if (canEnter)
+                    {
+                        nextPhase = DeliberateDriftPhase.Drift;
+                        break;
+                    }
+                    recoverySeconds = UnityEngine.Mathf.Min(MaximumRecoverySeconds,
                         previousState.RecoverySeconds + stepSeconds);
                     bool recovered = recoverySeconds >= MaximumRecoverySeconds ||
                                      recoverySeconds >= MinimumRecoverySeconds &&
                                      UnityEngine.Mathf.Abs(lateralSpeed) <= RecoveryLateralSpeed;
-                    nextState = recovered
-                        ? InitialState
-                        : new DeliberateDriftState(DeliberateDriftPhase.Recovery, recoverySeconds);
+                    nextPhase = recovered ? DeliberateDriftPhase.Grip : DeliberateDriftPhase.Recovery;
                     break;
                 default:
-                    bool canEnter = grounded && signedLongitudinalSpeed >= EntryForwardSpeed &&
-                                    brake >= EntryBrakeInput && absoluteSteering >= EntrySteeringInput;
-                    nextState = canEnter
-                        ? new DeliberateDriftState(DeliberateDriftPhase.Drift, 0f)
-                        : InitialState;
+                    nextPhase = canEnter ? DeliberateDriftPhase.Drift : DeliberateDriftPhase.Grip;
                     break;
             }
 
+            DeliberateDriftState nextState = new DeliberateDriftState(nextPhase, recoverySeconds, brakeHeld);
             float rearGripMultiplier = 1f;
             float wheelBrakeMultiplier = 1f;
             if (nextState.Phase == DeliberateDriftPhase.Drift)
@@ -457,9 +420,14 @@ namespace Vehicle
                 float speedBlend = UnityEngine.Mathf.InverseLerp(HoldForwardSpeed,
                     EntryForwardSpeed * 2.5f, signedLongitudinalSpeed);
                 float yawSpeedMultiplier = UnityEngine.Mathf.Lerp(.65f, 1f, speedBlend);
+                // Stop adding yaw when the nose is already well ahead of the direction of travel.
+                float outwardSlip = -lateralSpeed * UnityEngine.Mathf.Sign(steering) / signedLongitudinalSpeed;
+                float slideLimit = UnityEngine.Mathf.Lerp(1f, .2f,
+                    UnityEngine.Mathf.InverseLerp(.22f, .55f, outwardSlip));
                 targetYawRate = steering * MaximumTargetYawRateDegreesPerSecond * yawSpeedMultiplier *
-                                effectiveSteering;
-                float targetLateralSpeed = steering * signedLongitudinalSpeed * DriftLateralVelocityRatio;
+                                effectiveSteering * slideLimit;
+                // While the nose turns in, the car's travel should lag toward the outside of the corner.
+                float targetLateralSpeed = -steering * signedLongitudinalSpeed * DriftLateralVelocityRatio;
                 lateralAcceleration = (targetLateralSpeed - lateralSpeed) * DriftAlignmentGainPerSecond *
                                       effectiveGrip;
                 maximumLateralAcceleration = MaximumDriftLateralAcceleration * effectiveGrip;
@@ -470,10 +438,12 @@ namespace Vehicle
                 maximumLateralAcceleration = MaximumRecoveryLateralAcceleration * effectiveGrip;
             }
 
-            float yawAcceleration = UnityEngine.Mathf.Clamp(
-                (targetYawRate - currentYawRateDegreesPerSecond) * YawErrorGainPerSecond,
-                -MaximumYawAccelerationDegreesPerSecondSquared * effectiveSteering,
-                MaximumYawAccelerationDegreesPerSecondSquared * effectiveSteering);
+            float yawAcceleration = nextState.IsDrifting
+                ? UnityEngine.Mathf.Clamp(
+                    (targetYawRate - currentYawRateDegreesPerSecond) * YawErrorGainPerSecond,
+                    -MaximumYawAccelerationDegreesPerSecondSquared * effectiveSteering,
+                    MaximumYawAccelerationDegreesPerSecondSquared * effectiveSteering)
+                : 0f;
             lateralAcceleration = UnityEngine.Mathf.Clamp(lateralAcceleration,
                 -maximumLateralAcceleration, maximumLateralAcceleration);
             return new DeliberateDriftDecision(nextState, rearGripMultiplier, wheelBrakeMultiplier,
@@ -501,7 +471,7 @@ namespace Vehicle
                 targetSteerAngle, vehicle.MaximumSteerAngle, UnityEngine.Time.fixedDeltaTime);
 
             DeliberateDriftDecision drift = DeliberateDriftModel.Evaluate(driftState, vehicle.BrakeInput,
-                vehicle.SteerInput, signedLongitudinalSpeed, vehicle.LateralSpeed,
+                vehicle.ThrottleInput, vehicle.SteerInput, signedLongitudinalSpeed, vehicle.LateralSpeed,
                 vehicle.CurrentYawRateDegreesPerSecond, vehicle.GroundedWheelCount,
                 vehicle.CombatSteeringMultiplier, vehicle.CombatGripMultiplier,
                 UnityEngine.Time.fixedDeltaTime);
@@ -516,6 +486,12 @@ namespace Vehicle
 
         public void OnCombatModifiersChanged(VehicleController vehicle) =>
             vehicle.ApplyDeliberateDriftGrip(rearGripMultiplier);
+
+        public void CancelDrift()
+        {
+            if (driftState.IsDrifting)
+                driftState = new DeliberateDriftState(DeliberateDriftPhase.Recovery, 0f, driftState.BrakeHeld);
+        }
 
         public void Reset(VehicleController vehicle)
         {

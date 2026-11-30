@@ -37,6 +37,15 @@ public static class ClubCarArtImport
     public static void ImportBatch()
     {
         string[] args = Environment.GetCommandLineArgs();
+        int fileIndex = Array.IndexOf(args, "-clubCarMeshFile");
+        if (fileIndex >= 0)
+        {
+            if (fileIndex + 1 >= args.Length)
+                throw new ArgumentException("Pass the Blender export path using -clubCarMeshFile.");
+            Import(args[fileIndex + 1]);
+            return;
+        }
+
         int index = Array.IndexOf(args, "-clubCarMeshDirectory");
         if (index < 0 || index + 1 >= args.Length)
             throw new ArgumentException("Pass the Blender export directory using -clubCarMeshDirectory.");

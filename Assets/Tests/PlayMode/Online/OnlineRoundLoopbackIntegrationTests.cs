@@ -37,18 +37,19 @@ namespace ReReVolt.Tests.Online
 
             protocol = new OnlineLobbyProtocol(network, Time.realtimeSinceStartupAsDouble);
             coordinator = root.AddComponent<OnlineRoundCoordinator>();
-            var bootstrap = root.AddComponent<Stage3Bootstrap>(); // An inert presentation dependency; do not initialize offline play.
+            var bootstrap = root.AddComponent<GameBootstrap>(); // An inert presentation dependency; do not initialize offline play.
             coordinator.Initialize(protocol, bootstrap);
             uint racerId = protocol.Snapshot.Racers[0].Id;
             protocol.Submit(new LobbyCommand { Action = LobbyAction.SetReady, RacerId = racerId, Ready = true });
             Assert.That(protocol.Snapshot.Racers[0].Ready, Is.True);
             protocol.Submit(new LobbyCommand { Action = LobbyAction.Start });
-            Assert.That(coordinator.IsHostRound, Is.True);
-            Assert.That(protocol.Snapshot.Phase, Is.EqualTo(OnlinePhase.Countdown));
+            Assert.That(protocol.Snapshot.Phase, Is.EqualTo(OnlinePhase.Loading));
 
-            deadline = Time.realtimeSinceStartup + 6;
-            while (protocol.Snapshot.Phase == OnlinePhase.Countdown && Time.realtimeSinceStartup < deadline)
+            deadline = Time.realtimeSinceStartup + 10;
+            while (protocol.Snapshot.Phase is OnlinePhase.Loading or OnlinePhase.Countdown &&
+                   Time.realtimeSinceStartup < deadline)
                 yield return null;
+            Assert.That(coordinator.IsHostRound, Is.True);
             Assert.That(protocol.Snapshot.Phase, Is.EqualTo(OnlinePhase.Racing),
                 "The host must publish its world-owned Racing transition to input senders.");
             deadline = Time.realtimeSinceStartup + 1;

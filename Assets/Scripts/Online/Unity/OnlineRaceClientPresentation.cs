@@ -99,7 +99,7 @@ namespace ReReVolt.Online.Unity
                 rulesObject.transform.SetParent(content.transform, false);
                 RaceManager visualRules = rulesObject.AddComponent<RaceManager>();
                 visualRules.ControlsGlobalGameState = false;
-                if (!visualRules.ConfigureRace(definition.LapCount, definition.OrderedCheckpointCount))
+                if (!visualRules.ConfigureRace(definition.LapCount, definition.OrderedCheckpointCount, definition.RaceFormat))
                     throw new InvalidOperationException("The visual track rejected its authored configuration.");
                 visualTrack = definition.IsSceneAuthored
                     ? (preload ?? throw new InvalidOperationException("Authored online track was not preloaded."))
@@ -108,7 +108,7 @@ namespace ReReVolt.Online.Unity
                         .BuildSelected(visualRules, content.transform, visualStyle);
                 foreach (Collider collider in visualTrack.Root.GetComponentsInChildren<Collider>(true))
                     collider.enabled = false;
-                for (int i = 0; i < roster.Racers.Length; i++) CreateProxy(roster.Racers[i], i);
+                foreach (LobbyRacer racer in roster.Racers) CreateProxy(racer);
                 for (int i = 0; i < localHumans.Count; i++) CreateLocalView(localHumans[i], i);
                 RefreshViewports();
                 initialized = true;
@@ -290,9 +290,10 @@ namespace ReReVolt.Online.Unity
             return false;
         }
 
-        private void CreateProxy(LobbyRacer racer, int rosterIndex)
+        private void CreateProxy(LobbyRacer racer)
         {
-            GameObject car = PrototypeVehicleFactory.CreatePresentationProxy(new Pose(Vector3.zero, Quaternion.identity), rosterIndex);
+            GameObject car = PrototypeVehicleFactory.CreatePresentationProxy(new Pose(Vector3.zero, Quaternion.identity),
+                (VehicleFamilyId)racer.VehicleFamily);
             car.name = "Online Presentation Racer " + racer.Id;
             car.transform.SetParent(content.transform, true);
             Renderer[] renderers = car.GetComponentsInChildren<Renderer>(true);
@@ -374,13 +375,17 @@ namespace ReReVolt.Online.Unity
             for (int i = 0; i < racers.Length; i++)
             {
                 LobbyRacer racer = source.Racers[i];
-                racers[i] = racer == null ? null : new LobbyRacer { Id = racer.Id, Peer = racer.Peer, Slot = racer.Slot, Bot = racer.Bot, Ready = racer.Ready };
+                racers[i] = racer == null ? null : new LobbyRacer
+                {
+                    Id = racer.Id, Peer = racer.Peer, Slot = racer.Slot, Bot = racer.Bot,
+                    Ready = racer.Ready, VehicleFamily = racer.VehicleFamily
+                };
             }
             return new LobbySnapshot
             {
                 Epoch = source.Epoch, Revision = source.Revision, Round = source.Round, HostPeer = source.HostPeer,
                 TrackId = source.TrackId, TrackContentRevision = source.TrackContentRevision,
-                Phase = source.Phase, Peers = source.Peers == null ? null : (string[])source.Peers.Clone(), Racers = racers
+                HandlingModel = source.HandlingModel, Phase = source.Phase, Peers = source.Peers == null ? null : (string[])source.Peers.Clone(), Racers = racers
             };
         }
 

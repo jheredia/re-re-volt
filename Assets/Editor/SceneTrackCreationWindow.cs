@@ -165,7 +165,7 @@ public sealed class SceneTrackCreationWindow : EditorWindow
 
             var record = new SceneTrackRecord(trackId, name, flow,
                 $"SCENE-AUTHORED / {checkpointCount} CHECKPOINTS", scenePath,
-                contentRevision, authoring.Laps, checkpointCount);
+                contentRevision, authoring.Laps, checkpointCount, raceFormat: authoring.RaceFormat);
             string updatedManifestJson = manifest.WithAdded(record).ToJson();
             manifestChanged = true;
             File.WriteAllText(SceneTrackManifest.AssetPath, updatedManifestJson);

@@ -38,22 +38,27 @@ namespace ReReVolt.Tests.Online
                 hud.ApplySnapshot(countdown);
                 Assert.That(hud.TryGetLocalStatus(11, out string first), Is.True);
                 Assert.That(first, Does.Contain("P1   START IN 3"));
+                Assert.That(first, Does.Contain("LAP 00:00.00"));
                 Assert.That(hud.TryGetLocalStatus(12, out string second), Is.True);
                 Assert.That(second, Does.Contain("P2   START IN 3"));
 
                 var racing = Snapshot(roster, DrivingPhase.Racing);
                 racing.Elapsed = 63.4f;
                 racing.Racers[0].CompletedLaps = 1;
+                racing.Racers[0].LapElapsed = 11.4f;
+                racing.Racers[1].LapElapsed = racing.Elapsed;
                 racing.Racers[0].PositionInRace = 2;
                 racing.Racers[0].HeldWeapon = WeaponKind.Bolt;
                 hud.ApplySnapshot(racing);
                 Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
                 Assert.That(first, Does.Contain("LAP 2/" + TrackCatalog.Default.LapCount));
                 Assert.That(first, Does.Contain("POS 2/3"));
-                Assert.That(first, Does.Contain("01:03.4"));
-                Assert.That(first, Does.Contain("BOLT"));
+                Assert.That(first, Does.Contain("LAP 00:11.40"));
+                Assert.That(first, Does.Contain("RACE 01:03.40"));
+                Assert.That(first, Does.Contain("FIREWORK"));
                 Assert.That(hud.TryGetLocalStatus(12, out second), Is.True);
                 Assert.That(second, Does.Contain("P2"));
+                Assert.That(second, Does.Contain("LAP 01:03.40"));
 
                 racing.CombatEvents = new[] { new DrivingCombatEvent
                 {
@@ -63,8 +68,9 @@ namespace ReReVolt.Tests.Online
                 hud.ApplySnapshot(racing);
                 Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
                 Assert.That(first, Does.Contain("HIT!"));
+                Assert.That(first, Does.Contain("LAP 00:11.40"));
                 Assert.That(hud.TryGetLocalStatus(12, out second), Is.True);
-                Assert.That(second, Does.Contain("BOLT HIT"));
+                Assert.That(second, Does.Contain("FIREWORK HIT"));
                 racing.CombatEvents = new[] { new DrivingCombatEvent
                 {
                     Id = 2, ShooterId = 11, Weapon = WeaponKind.Bolt,
@@ -76,9 +82,13 @@ namespace ReReVolt.Tests.Online
 
                 racing.Racers[0].FinishPosition = 1;
                 racing.Racers[0].FinishTime = 63.4f;
+                racing.Racers[0].LapElapsed = 23.4f;
+                racing.Elapsed = 70f;
                 hud.ApplySnapshot(racing);
                 Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
                 Assert.That(first, Does.Contain("TAB/RB NEXT"));
+                Assert.That(first, Does.Contain("LAP 00:23.40"));
+                Assert.That(first, Does.Contain("RACE 01:03.40"));
 
                 string accepted = first;
                 racing.Epoch++;

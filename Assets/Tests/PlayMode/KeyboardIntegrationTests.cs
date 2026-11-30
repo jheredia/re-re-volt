@@ -18,7 +18,7 @@ namespace Tests.PlayMode
         private GameObject root;
         private RaceManager race;
         private VehicleManager roster;
-        private Stage3RacePresentation hud;
+        private LocalRacePresentation hud;
         private WeaponManager combat;
         private PrototypeCircuitBuilder.Result circuit;
         private Keyboard keyboard;
@@ -34,10 +34,10 @@ namespace Tests.PlayMode
             roster = root.AddComponent<VehicleManager>();
             Assert.That(roster.Configure(race, circuit.Grid), Is.True);
             roster.PlayerJoined += player => player.Recovery.ConfigureGroundMask(circuit.DrivableMask);
-            hud = root.AddComponent<Stage3RacePresentation>();
+            hud = root.AddComponent<LocalRacePresentation>();
             hud.Configure(race, roster);
             combat = root.AddComponent<WeaponManager>();
-            combat.Configure(race, roster, hud, circuit.DrivableMask);
+            combat.Configure(race, roster, hud, circuit.DrivableMask, drawPickup: _ => WeaponKind.Bolt);
             keyboard = InputSystem.AddDevice<Keyboard>();
             Physics.SyncTransforms();
         }
@@ -227,33 +227,33 @@ namespace Tests.PlayMode
             yield return Frames();
 
             foreach (LocalPlayer player in roster.Players)
-                Assert.That(player.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.A));
+                Assert.That(player.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.D));
 
             yield return Press(Key.LeftArrow);
-            AssertModels(HandlingModelId.D, HandlingModelId.D, HandlingModelId.D, HandlingModelId.D);
+            AssertModels(HandlingModelId.C, HandlingModelId.C, HandlingModelId.C, HandlingModelId.C);
             yield return PressPad(pads[0], GamepadButton.DpadRight);
-            AssertModels(HandlingModelId.A, HandlingModelId.A, HandlingModelId.A, HandlingModelId.A);
+            AssertModels(HandlingModelId.D, HandlingModelId.D, HandlingModelId.D, HandlingModelId.D);
             yield return PressPad(pads[1], GamepadButton.RightShoulder);
-            AssertModels(HandlingModelId.B, HandlingModelId.B, HandlingModelId.B, HandlingModelId.B);
+            AssertModels(HandlingModelId.C, HandlingModelId.C, HandlingModelId.C, HandlingModelId.C);
             yield return PressPad(pads[2], GamepadButton.LeftShoulder);
-            AssertModels(HandlingModelId.A, HandlingModelId.A, HandlingModelId.A, HandlingModelId.A);
+            AssertModels(HandlingModelId.D, HandlingModelId.D, HandlingModelId.D, HandlingModelId.D);
             yield return Press(Key.E);
-            AssertModels(HandlingModelId.B, HandlingModelId.B, HandlingModelId.B, HandlingModelId.B);
+            AssertModels(HandlingModelId.C, HandlingModelId.C, HandlingModelId.C, HandlingModelId.C);
 
             string lobbyText = FindText("PlayersAndControls");
-            Assert.That(lobbyText, Does.Contain("P1  KEYBOARD  MODEL B  READY"));
-            Assert.That(lobbyText, Does.Contain("P2  GAMEPAD  MODEL B  READY"));
-            Assert.That(lobbyText, Does.Contain("P3  GAMEPAD  MODEL B  READY"));
-            Assert.That(lobbyText, Does.Contain("P4  GAMEPAD  MODEL B  READY"));
+            Assert.That(lobbyText, Does.Contain("P1  KEYBOARD  MODEL C  READY"));
+            Assert.That(lobbyText, Does.Contain("P2  GAMEPAD  MODEL C  READY"));
+            Assert.That(lobbyText, Does.Contain("P3  GAMEPAD  MODEL C  READY"));
+            Assert.That(lobbyText, Does.Contain("P4  GAMEPAD  MODEL C  READY"));
             Assert.That(lobbyText, Does.Contain("RACE MODEL: LEFT/RIGHT OR Q/E"));
 
             yield return Press(Key.Enter);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
-            Assert.That(FindText("RaceData", 0), Does.Contain("P1   MODEL B"));
-            Assert.That(FindText("RaceData", 1), Does.Contain("P2   MODEL B"));
-            Assert.That(FindText("RaceData", 2), Does.Contain("P3   MODEL B"));
-            Assert.That(FindText("RaceData", 3), Does.Contain("P4   MODEL B"));
-            Assert.That(keyboardPlayer.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.B));
+            Assert.That(FindText("RaceData", 0), Does.Contain("P1   MODEL C"));
+            Assert.That(FindText("RaceData", 1), Does.Contain("P2   MODEL C"));
+            Assert.That(FindText("RaceData", 2), Does.Contain("P3   MODEL C"));
+            Assert.That(FindText("RaceData", 3), Does.Contain("P4   MODEL C"));
+            Assert.That(keyboardPlayer.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.C));
         }
 
         [UnityTest]
@@ -265,17 +265,17 @@ namespace Tests.PlayMode
             yield return Frames();
             Assert.That(roster.TryCycleHandlingModel(first.PlayerIndex, 1), Is.True);
             Assert.That(roster.TryCycleHandlingModel(second.PlayerIndex, 1), Is.True);
-            AssertModels(HandlingModelId.C, HandlingModelId.C);
+            AssertModels(HandlingModelId.D, HandlingModelId.D);
 
             yield return Press(Key.Enter);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
             Assert.That(roster.TryCycleHandlingModel(first.PlayerIndex, 1), Is.False);
             yield return PressPad(pad, GamepadButton.DpadRight);
-            AssertModels(HandlingModelId.C, HandlingModelId.C);
+            AssertModels(HandlingModelId.D, HandlingModelId.D);
             yield return Racing();
             Assert.That(roster.TryCycleHandlingModel(first.PlayerIndex, 1), Is.False);
             yield return Press(Key.LeftArrow);
-            AssertModels(HandlingModelId.C, HandlingModelId.C);
+            AssertModels(HandlingModelId.D, HandlingModelId.D);
 
             yield return Press(Key.Escape);
             Assert.That(hud.IsPaused, Is.True);
@@ -292,26 +292,26 @@ namespace Tests.PlayMode
             yield return Frames();
             Assert.That(second.IsConnected, Is.True);
             Assert.That(hud.IsPaused, Is.False);
-            AssertModels(HandlingModelId.C, HandlingModelId.C);
+            AssertModels(HandlingModelId.D, HandlingModelId.D);
 
             CompleteProgress(first);
             Finish(second);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Finished));
             Assert.That(roster.TryCycleHandlingModel(first.PlayerIndex, 1), Is.False);
             yield return PressPad(pad, GamepadButton.LeftShoulder);
-            AssertModels(HandlingModelId.C, HandlingModelId.C);
+            AssertModels(HandlingModelId.D, HandlingModelId.D);
 
             yield return Press(Key.Enter);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
-            AssertModels(HandlingModelId.C, HandlingModelId.C);
+            AssertModels(HandlingModelId.D, HandlingModelId.D);
             yield return Racing();
             CompleteProgress(first);
             Finish(second);
             yield return Press(Key.Escape);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Idle));
-            AssertModels(HandlingModelId.C, HandlingModelId.C);
+            AssertModels(HandlingModelId.D, HandlingModelId.D);
             Assert.That(roster.TryCycleHandlingModel(first.PlayerIndex, -1), Is.True);
-            AssertModels(HandlingModelId.B, HandlingModelId.B);
+            AssertModels(HandlingModelId.C, HandlingModelId.C);
         }
 
         [UnityTest]

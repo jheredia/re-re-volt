@@ -1,5 +1,6 @@
 using System;
 using Core;
+using Presentation;
 using UnityEngine;
 
 namespace Vehicle
@@ -18,6 +19,9 @@ namespace Vehicle
     [RequireComponent(typeof(VehicleController), typeof(Rigidbody))]
     public sealed class VehicleRecovery : MonoBehaviour
     {
+        private const float DropBelowGrid = 15f;
+        private const float DropBelowLowestRoad = 5f;
+        private const float RecoveryDeckTolerance = 1.5f;
         [SerializeField] private LayerMask groundMask = ~0;
         [SerializeField] private Vector3 clearanceHalfExtents = new Vector3(.72f, .35f, 1f);
         [SerializeField] private float groundClearance = .65f;
@@ -45,7 +49,7 @@ namespace Vehicle
             nextRecoveryTime = 0f;
         }
 
-        /// <summary>Call only for an accepted checkpoint. Anchor forward must point along the circuit.</summary>
+        /// <summary>Call only for an accepted checkpoint. Anchor forward must point along the route.</summary>
         public void RecordCheckpoint(Pose pose)
         {
             checkpointPose = pose;
@@ -54,10 +58,24 @@ namespace Vehicle
 
         public void ConfigureGroundMask(LayerMask mask) => groundMask = mask;
 
+        public static void ConfigureTrackFallRecovery(RaceManager race, ITrackRuntime track)
+        {
+            float lowest = float.PositiveInfinity;
+            if (InGameTrackRuntimeBuilder.IsLayoutRuntime(track) || track.Root.TryGetComponent<TrackAuthoringRoadLayout>(out _))
+            {
+                Physics.SyncTransforms();
+                foreach (Collider collider in track.Root.GetComponentsInChildren<Collider>())
+                    if (collider.enabled && !collider.isTrigger && (track.DrivableMask.value & (1 << collider.gameObject.layer)) != 0)
+                        lowest = Mathf.Min(lowest, collider.bounds.min.y);
+            }
+            race.LowestRecoveryRoadHeight = lowest;
+        }
+
         private void Update()
         {
             if (initialized && race != null && race.RaceRunning && Time.timeScale > 0f &&
-                transform.position.y < gridPose.position.y - 15f) TryRecover();
+                transform.position.y < Mathf.Min(gridPose.position.y - DropBelowGrid,
+                    race.LowestRecoveryRoadHeight - DropBelowLowestRoad)) TryRecover();
         }
 
         public bool TryRecover()
@@ -87,6 +105,8 @@ namespace Vehicle
         {
             result = default;
             Quaternion rotation = Quaternion.Euler(0f, anchor.rotation.eulerAngles.y, 0f);
+            bool useAnchorDeck = race != null && !float.IsPositiveInfinity(race.LowestRecoveryRoadHeight);
+            float expectedRoadHeight = anchor.position.y - groundClearance;
             // Search beside and behind the anchor, never forward through the next checkpoint.
             for (int attempt = 0; attempt < 7; attempt++)
             {
@@ -101,9 +121,11 @@ namespace Vehicle
                 for (int i = 0; i < count; i++)
                 {
                     RaycastHit hit = groundHits[i];
-                    if (hit.collider.GetComponentInParent<VehicleController>() != null || hit.normal.y < .8f || hit.distance >= nearest) continue;
+                    float distance = useAnchorDeck ? Mathf.Abs(hit.point.y - expectedRoadHeight) : hit.distance;
+                    if (hit.collider.GetComponentInParent<VehicleController>() != null || hit.normal.y < .8f ||
+                        distance >= nearest || (useAnchorDeck && distance > RecoveryDeckTolerance)) continue;
                     support = i;
-                    nearest = hit.distance;
+                    nearest = distance;
                 }
                 if (support < 0) continue;
                 Vector3 position = groundHits[support].point + Vector3.up * groundClearance;

@@ -21,7 +21,7 @@ namespace Tests.PlayMode
         private RaceManager race;
         private PrototypeCircuitBuilder.Result circuit;
         private VehicleManager roster;
-        private Stage3RacePresentation presentation;
+        private LocalRacePresentation presentation;
         private WeaponManager combat;
         private Keyboard keyboard;
         private Camera lobbyCamera;
@@ -50,10 +50,10 @@ namespace Tests.PlayMode
             cameraObject.AddComponent<AudioListener>();
             Assert.That(roster.Configure(race, circuit.Grid, null, lobbyCamera, style), Is.True);
             roster.PlayerJoined += player => player.Recovery.ConfigureGroundMask(circuit.DrivableMask);
-            presentation = root.AddComponent<Stage3RacePresentation>();
+            presentation = root.AddComponent<LocalRacePresentation>();
             presentation.Configure(race, roster, style);
             combat = root.AddComponent<WeaponManager>();
-            combat.Configure(race, roster, presentation, circuit.DrivableMask, style);
+            combat.Configure(race, roster, presentation, circuit.DrivableMask, style, drawPickup: index => index % 2 == 0 ? WeaponKind.Bolt : WeaponKind.Oil);
             keyboard = InputSystem.AddDevice<Keyboard>();
             Physics.SyncTransforms();
         }
@@ -71,11 +71,11 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator KeyboardAndGamepadShareOneGatedSessionStyleAndLiveLabels()
+        public IEnumerator FullInkStaysActiveThroughSetupPauseFinishAndRematch()
         {
             Gamepad pad = InputSystem.AddDevice<Gamepad>();
             yield return PressPad(pad, GamepadButton.RightStick);
-            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.Clean3D), "An unpaired device must not own menu input.");
+            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.FullInk), "An unpaired device must not own menu input.");
             Assert.That(roster.TryJoinKeyboard(keyboard, out LocalPlayer keyboardPlayer), Is.True);
             Assert.That(roster.TryJoinGamepad(pad, out LocalPlayer gamepadPlayer), Is.True);
             yield return Frames();
@@ -91,14 +91,14 @@ namespace Tests.PlayMode
             MaterialPropertyBlock playerColor = new MaterialPropertyBlock();
             playerColor.SetColor("_BaseColor", Color.green);
             body.SetPropertyBlock(playerColor);
-            Assert.That(FindText("PlayersAndControls"), Does.Contain("VISUAL STYLE  CLEAN 3D  [V / R3]"));
+            Assert.That(FindText("PlayersAndControls"), Does.Not.Contain("V / R3"));
 
             yield return Press(Key.V);
-            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.InkLite));
-            Assert.That(FindText("PlayersAndControls"), Does.Contain("VISUAL STYLE  INK LITE  [V / R3]"));
+            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.FullInk));
+            Assert.That(FindText("PlayersAndControls"), Does.Not.Contain("V / R3"));
             yield return PressPad(pad, GamepadButton.RightStick);
             Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.FullInk),
-                "A second paired player must operate the same global style authority.");
+                "The old style shortcut must leave Full Ink active.");
             AssertPropertyColor(body, Color.green);
 
             yield return Press(Key.Enter);
@@ -132,11 +132,11 @@ namespace Tests.PlayMode
             yield return Press(Key.Escape);
             Assert.That(presentation.IsPaused, Is.True);
             yield return PressPad(pad, GamepadButton.RightStick);
-            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.Clean3D));
-            Assert.That(FindText("Body"), Does.Contain("VISUAL STYLE  CLEAN 3D  [V / R3]"));
+            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.FullInk));
+            Assert.That(FindText("Body"), Does.Not.Contain("V / R3"));
             yield return Press(Key.V);
-            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.InkLite));
-            Assert.That(FindText("Body"), Does.Contain("VISUAL STYLE  INK LITE  [V / R3]"));
+            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.FullInk));
+            Assert.That(FindText("Body"), Does.Not.Contain("V / R3"));
             AssertPropertyColor(body, Color.green);
 
             yield return PressPad(pad, GamepadButton.Start);
@@ -145,15 +145,15 @@ namespace Tests.PlayMode
             CompleteProgress(gamepadPlayer);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Finished));
             yield return Press(Key.V);
-            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.InkLite), "Results must reject style changes.");
+            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.FullInk), "Results must reject style changes.");
 
             yield return Press(Key.Enter);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
-            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.InkLite), "Rematch must preserve the session style.");
+            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.FullInk), "Rematch must preserve the session style.");
             race.ResetRace();
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Idle));
-            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.InkLite));
-            Assert.That(FindText("PlayersAndControls"), Does.Contain("VISUAL STYLE  INK LITE  [V / R3]"));
+            Assert.That(style.Mode, Is.EqualTo(VisualStyleMode.FullInk));
+            Assert.That(FindText("PlayersAndControls"), Does.Not.Contain("V / R3"));
             Assert.That(EnabledAudioListenerCount(), Is.EqualTo(1));
         }
 
@@ -191,19 +191,17 @@ namespace Tests.PlayMode
             yield return WaitForRacing();
             PickupSpawner pickup = combat.Pickups[0];
             Renderer pickupBox = pickup.transform.Find("Pickup box").GetComponent<Renderer>();
-            Material boltInk = pickupBox.sharedMaterial;
+            Material crateInk = pickupBox.sharedMaterial;
             player.Vehicle.Teleport(new Pose(WeaponManager.GetPickupPosition(0), Quaternion.identity));
             Physics.SyncTransforms();
             yield return new WaitForSeconds(.15f);
             Assert.That(combat.HeldWeapon(0), Is.EqualTo(WeaponKind.Bolt));
-            Assert.That(pickup.Offering, Is.EqualTo(WeaponKind.Oil));
-            Material oilInk = pickupBox.sharedMaterial;
-            Assert.That(oilInk, Is.Not.SameAs(boltInk));
-            int materialsAfterSwap = style.InkMaterialCount;
+            Assert.That(pickupBox.sharedMaterial, Is.SameAs(crateInk));
+            int materialsAfterCollection = style.InkMaterialCount;
             for (int i = 0; i < 12; i++) yield return new WaitForFixedUpdate();
-            Assert.That(pickupBox.sharedMaterial, Is.SameAs(oilInk),
+            Assert.That(pickupBox.sharedMaterial, Is.SameAs(crateInk),
                 "Unchanged FixedUpdate refreshes must retain the styled material reference.");
-            Assert.That(style.InkMaterialCount, Is.EqualTo(materialsAfterSwap));
+            Assert.That(style.InkMaterialCount, Is.EqualTo(materialsAfterCollection));
 
             yield return new WaitForSeconds(.5f);
             int baselineRegistrations = style.RegisteredRendererCount;
@@ -226,8 +224,8 @@ namespace Tests.PlayMode
             Object.Destroy(destroyedSpawner.gameObject);
             yield return null;
             Assert.That(style.RegisteredRendererCount,
-                Is.EqualTo(beforeSpawnerDestroy - 3 - PickupSpawner.IdentityRendererBudget),
-                "Spawner destruction must unregister box, band, base, and both identity icons.");
+                Is.EqualTo(beforeSpawnerDestroy - 2),
+                "Spawner destruction must unregister the crate and question marks.");
 
             int beforeRosterDisable = style.RegisteredRendererCount;
             int playerRendererCount = CountSourceRenderers(player.Vehicle.gameObject);
@@ -378,8 +376,8 @@ namespace Tests.PlayMode
             Object.DestroyImmediate(root);
             root = null;
 
-            GameObject bootstrapObject = new GameObject("Stage3_RuntimeBootstrap");
-            Stage3Bootstrap bootstrap = bootstrapObject.AddComponent<Stage3Bootstrap>();
+            GameObject bootstrapObject = new GameObject("GameBootstrap");
+            GameBootstrap bootstrap = bootstrapObject.AddComponent<GameBootstrap>();
             Assert.That(bootstrap.InitializeNow(), Is.True);
             Assert.That(bootstrapObject.GetComponents<VisualStyleController>(), Has.Length.EqualTo(1));
             Assert.That(bootstrap.VisualStyle, Is.SameAs(bootstrapObject.GetComponent<VisualStyleController>()));
@@ -390,12 +388,12 @@ namespace Tests.PlayMode
             if (GameManager.Instance != null) Object.DestroyImmediate(GameManager.Instance.gameObject);
             Object.DestroyImmediate(bootstrapObject);
 
-            GameObject duplicateObject = new GameObject("Stage3_RuntimeBootstrap_DuplicateTest");
-            Stage3Bootstrap duplicateBootstrap = duplicateObject.AddComponent<Stage3Bootstrap>();
+            GameObject duplicateObject = new GameObject("GameBootstrap_DuplicateTest");
+            GameBootstrap duplicateBootstrap = duplicateObject.AddComponent<GameBootstrap>();
             duplicateObject.AddComponent<VisualStyleController>();
             duplicateObject.AddComponent<VisualStyleController>();
             LogAssert.Expect(LogType.Error,
-                "[Stage3] Runtime bootstrap requires exactly one VisualStyleController; duplicate components were found.");
+                "[GameBootstrap] Runtime bootstrap requires exactly one VisualStyleController; duplicate components were found.");
             Assert.That(duplicateBootstrap.InitializeNow(), Is.False);
             Assert.That(duplicateBootstrap.CircuitRoot, Is.Null);
             Assert.That(duplicateBootstrap.RaceManager, Is.Null);

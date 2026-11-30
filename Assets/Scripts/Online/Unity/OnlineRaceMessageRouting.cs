@@ -45,7 +45,7 @@ namespace ReReVolt.Online.Unity
 
         /// <param name="lockedRoster">The exact countdown/race roster used to initialize the host world.</param>
         /// <param name="hostWorld">Required only on the NGO host; clients must pass null.</param>
-        public OnlineRaceMessageRouting(NetworkManager network, LobbySnapshot lockedRoster, OnlineRaceHostWorld hostWorld = null)
+        public OnlineRaceMessageRouting(NetworkManager network, LobbySnapshot lockedRoster, OnlineRaceHostWorld hostWorld = null, int pickupCount = 4)
         {
             this.network = network != null ? network : throw new ArgumentNullException(nameof(network));
             if (!network.IsConnectedClient || !network.IsListening)
@@ -65,7 +65,7 @@ namespace ReReVolt.Online.Unity
             {
                 throw new ArgumentException("Only the NGO host may own an online race world.", nameof(hostWorld));
             }
-            receiver = network.IsHost ? null : new OnlineDrivingSnapshotReceiver(lockedRoster, track.LapCount, track.OrderedCheckpointCount);
+            receiver = network.IsHost ? null : new OnlineDrivingSnapshotReceiver(lockedRoster, track.LapCount, track.OrderedCheckpointCount, pickupCount);
             network.CustomMessagingManager.RegisterNamedMessageHandler(InputChannel, ReceiveInput);
             network.CustomMessagingManager.RegisterNamedMessageHandler(SnapshotChannel, ReceiveSnapshot);
         }
@@ -163,7 +163,7 @@ namespace ReReVolt.Online.Unity
     public static class OnlineRaceWireCodec
     {
         private const int InputVersion = 4;
-        private const int SnapshotVersion = 6;
+        private const int SnapshotVersion = 9;
         private const int MaximumInputBytes = 2048;
         private const int MaximumSnapshotBytes = 8192;
 

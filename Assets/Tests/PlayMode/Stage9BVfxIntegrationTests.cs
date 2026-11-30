@@ -19,7 +19,7 @@ namespace Tests.PlayMode
         private RaceManager race;
         private VehicleManager roster;
         private WeaponManager weapons;
-        private Stage9BVfxPresentation vfx;
+        private LocalRaceVfxPresentation vfx;
         private GameObject surface;
         private Collider surfaceCollider;
 
@@ -32,10 +32,10 @@ namespace Tests.PlayMode
             Assert.That(race.ConfigureRace(3, 1), Is.True);
             roster = root.AddComponent<VehicleManager>();
             Assert.That(roster.Configure(race, null, null, null, style), Is.True);
-            Stage3RacePresentation hud = root.AddComponent<Stage3RacePresentation>();
+            LocalRacePresentation hud = root.AddComponent<LocalRacePresentation>();
             weapons = root.AddComponent<WeaponManager>();
             weapons.Configure(race, roster, hud, ~0, style);
-            vfx = root.AddComponent<Stage9BVfxPresentation>();
+            vfx = root.AddComponent<LocalRaceVfxPresentation>();
             vfx.Configure(race, roster, null, weapons, style, VfxDensityLevel.Full);
 
             surface = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -53,21 +53,21 @@ namespace Tests.PlayMode
         [Test]
         public void CollisionPoolDropsNewestAtHardCapAndReusesReleasedEntries()
         {
-            for (int i = 0; i < Stage9BVfxPresentation.CollisionHardActiveCap; i++)
+            for (int i = 0; i < LocalRaceVfxPresentation.CollisionHardActiveCap; i++)
                 Assert.That(vfx.TryPresentCollision(CollisionPayload(1, i)), Is.True);
 
             Assert.That(vfx.TryPresentCollision(CollisionPayload(1, 99)), Is.False);
-            VfxPoolMetrics saturated = vfx.GetPoolMetrics(Stage9BVfxFamily.Collision);
-            Assert.That(saturated.WarmCapacity, Is.EqualTo(Stage9BVfxPresentation.CollisionWarmCapacity));
+            VfxPoolMetrics saturated = vfx.GetPoolMetrics(RaceVfxFamily.Collision);
+            Assert.That(saturated.WarmCapacity, Is.EqualTo(LocalRaceVfxPresentation.CollisionWarmCapacity));
             Assert.That(saturated.Active, Is.EqualTo(saturated.HardActiveCap));
             Assert.That(saturated.HighWater, Is.EqualTo(saturated.HardActiveCap));
             Assert.That(saturated.Drops, Is.EqualTo(1));
             Assert.That(saturated.Created, Is.EqualTo(saturated.WarmCapacity));
 
             vfx.ClearActiveEffects();
-            Assert.That(vfx.GetPoolMetrics(Stage9BVfxFamily.Collision).Active, Is.Zero);
+            Assert.That(vfx.GetPoolMetrics(RaceVfxFamily.Collision).Active, Is.Zero);
             Assert.That(vfx.TryPresentCollision(CollisionPayload(1, 100)), Is.True);
-            Assert.That(vfx.GetPoolMetrics(Stage9BVfxFamily.Collision).Created,
+            Assert.That(vfx.GetPoolMetrics(RaceVfxFamily.Collision).Created,
                 Is.EqualTo(saturated.Created), "A returned entry must be reused rather than recreated.");
         }
 
@@ -77,18 +77,18 @@ namespace Tests.PlayMode
             vfx.SetDensity(VfxDensityLevel.Off);
             Assert.That(vfx.TryPresentCollision(CollisionPayload(2, 0)), Is.False);
             Assert.That(vfx.SuppressedRequestCount, Is.EqualTo(1));
-            Assert.That(vfx.GetPoolMetrics(Stage9BVfxFamily.Collision).Active, Is.Zero);
+            Assert.That(vfx.GetPoolMetrics(RaceVfxFamily.Collision).Active, Is.Zero);
 
             vfx.SetDensity(VfxDensityLevel.Reduced);
             Assert.That(vfx.TryPresentCollision(CollisionPayload(2, 1)), Is.True);
-            Assert.That(vfx.GetActiveElementCount(Stage9BVfxFamily.Collision), Is.EqualTo(1));
+            Assert.That(vfx.GetActiveElementCount(RaceVfxFamily.Collision), Is.EqualTo(1));
             Assert.That(vfx.GetActiveRecipientCount(2), Is.EqualTo(1));
 
             vfx.ClearActiveEffects();
             vfx.SetDensity(VfxDensityLevel.Full);
             Assert.That(vfx.TryPresentCollision(CollisionPayload(2, 2)), Is.True);
-            Assert.That(vfx.GetActiveElementCount(Stage9BVfxFamily.Collision),
-                Is.EqualTo(Stage9BVfxPresentation.RenderersPerEntry));
+            Assert.That(vfx.GetActiveElementCount(RaceVfxFamily.Collision),
+                Is.EqualTo(LocalRaceVfxPresentation.RenderersPerEntry));
             Assert.That(vfx.GetComponentsInChildren<Camera>(true), Is.Empty);
             Assert.That(vfx.GetComponentsInChildren<Canvas>(true), Is.Empty);
         }
@@ -157,14 +157,14 @@ namespace Tests.PlayMode
         [UnityTest]
         public IEnumerator WarmRenderersRegisterOnceAndUnregisterOnFinalDisposal()
         {
-            int expectedWarmEntries = Stage9BVfxPresentation.CollisionWarmCapacity +
-                                      Stage9BVfxPresentation.SkidWarmCapacity +
-                                      Stage9BVfxPresentation.BoltTravelWarmCapacity +
-                                      Stage9BVfxPresentation.BoltImpactWarmCapacity +
-                                      Stage9BVfxPresentation.OilImpactWarmCapacity +
-                                      Stage9BVfxPresentation.CueWarmCapacity;
+            int expectedWarmEntries = LocalRaceVfxPresentation.CollisionWarmCapacity +
+                                      LocalRaceVfxPresentation.SkidWarmCapacity +
+                                      LocalRaceVfxPresentation.BoltTravelWarmCapacity +
+                                      LocalRaceVfxPresentation.BoltImpactWarmCapacity +
+                                      LocalRaceVfxPresentation.OilImpactWarmCapacity +
+                                      LocalRaceVfxPresentation.CueWarmCapacity;
             Assert.That(vfx.RegisteredSourceRendererCount,
-                Is.EqualTo(expectedWarmEntries * Stage9BVfxPresentation.RenderersPerEntry));
+                Is.EqualTo(expectedWarmEntries * LocalRaceVfxPresentation.RenderersPerEntry));
             int withVfx = style.RegisteredRendererCount;
             style.SetMode(VisualStyleMode.InkLite);
             style.SetMode(VisualStyleMode.FullInk);
@@ -187,7 +187,7 @@ namespace Tests.PlayMode
 
             vfx.ClearActiveEffects();
 
-            foreach (Stage9BVfxFamily family in System.Enum.GetValues(typeof(Stage9BVfxFamily)))
+            foreach (RaceVfxFamily family in System.Enum.GetValues(typeof(RaceVfxFamily)))
                 Assert.That(vfx.GetPoolMetrics(family).Active, Is.Zero);
             Assert.That(vfx.GetActiveRecipientCount(3), Is.Zero);
             Assert.That(vfx.GetActiveRecipientCount(-1), Is.Zero);

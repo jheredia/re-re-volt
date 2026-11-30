@@ -12,16 +12,19 @@ namespace ReReVolt.Online.Contracts
     public sealed class OnlineCombatInventoryAuthority
     {
         public const int PickupCount = 4;
-        public const double FireCooldown = .35;
-        public const double PickupRespawn = 5;
+        public const double FireCooldown = CombatTuning.FireCooldown;
+        public const double PickupRespawn = CombatTuning.PickupRespawn;
 
         private readonly OnlineLobbyAuthority lobby;
         private readonly uint round;
         private readonly Dictionary<uint, CombatInventory> humanInventory = new Dictionary<uint, CombatInventory>(4);
-        private readonly PickupCycle[] pickups = new PickupCycle[PickupCount];
+        private readonly PickupCycle[] pickups;
 
-        public OnlineCombatInventoryAuthority(OnlineLobbyAuthority hostLobby)
+        public OnlineCombatInventoryAuthority(OnlineLobbyAuthority hostLobby, int pickupCount = PickupCount,
+            Func<int, WeaponKind> drawPickup = null)
         {
+            if (pickupCount < 0) throw new ArgumentOutOfRangeException(nameof(pickupCount));
+            pickups = new PickupCycle[pickupCount];
             lobby = hostLobby ?? throw new ArgumentNullException(nameof(hostLobby));
             if (lobby.Phase != OnlinePhase.Countdown || lobby.Round == 0)
                 throw new ArgumentException("A locked host countdown is required.", nameof(hostLobby));
@@ -34,14 +37,11 @@ namespace ReReVolt.Online.Contracts
                     throw new ArgumentException("Human racer IDs must be unique.", nameof(hostLobby));
             if (humanInventory.Count == 0)
                 throw new ArgumentException("The round needs at least one human racer.", nameof(hostLobby));
-            for (int i = 0; i < pickups.Length; i++) pickups[i] = new PickupCycle(i, PickupRespawn);
+            for (int i = 0; i < pickups.Length; i++) pickups[i] = new PickupCycle(i, PickupRespawn, drawPickup);
         }
 
         public WeaponKind HeldWeapon(uint racerId) => humanInventory.TryGetValue(racerId, out CombatInventory inventory)
             ? inventory.Held : WeaponKind.None;
-
-        public WeaponKind Offering(int pickupIndex) => ValidPickup(pickupIndex)
-            ? pickups[pickupIndex].Offering : WeaponKind.None;
 
         public bool IsPickupAvailable(int pickupIndex, double hostTime) =>
             Active(hostTime) && ValidPickup(pickupIndex) && pickups[pickupIndex].IsAvailable(hostTime);
@@ -51,9 +51,8 @@ namespace ReReVolt.Online.Contracts
             collected = WeaponKind.None;
             if (!IsPickupAvailable(pickupIndex, hostTime) ||
                 !humanInventory.TryGetValue(racerId, out CombatInventory inventory)) return false;
-            WeaponKind offered = pickups[pickupIndex].Offering;
             if (!pickups[pickupIndex].TryCollect(inventory, hostTime)) return false;
-            collected = offered;
+            collected = inventory.Held;
             return true;
         }
 
@@ -84,6 +83,6 @@ namespace ReReVolt.Online.Contracts
 
         private bool Active(double time) => lobby.Round == round && lobby.Phase == OnlinePhase.Racing &&
             !double.IsNaN(time) && !double.IsInfinity(time) && time >= 0;
-        private static bool ValidPickup(int index) => index >= 0 && index < PickupCount;
+        private bool ValidPickup(int index) => index >= 0 && index < pickups.Length;
     }
 }

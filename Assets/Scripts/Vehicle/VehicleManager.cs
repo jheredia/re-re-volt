@@ -30,11 +30,12 @@ namespace Vehicle
         private VisualStyleController visualStyle;
         private PresentationResponseLevel cameraMotionLevel = PresentationResponseLevel.Full;
         private PresentationResponseLevel vehicleMotionLevel = PresentationResponseLevel.Full;
-        private HandlingModelId raceHandlingModel = HandlingModelId.A;
+        private HandlingModelId raceHandlingModel = HandlingModelCatalog.Default;
 
         public IReadOnlyList<LocalPlayer> Players => playersView ??= players.AsReadOnly();
         public IReadOnlyList<VehicleController> AllVehicles => vehiclesView ??= allVehicles.AsReadOnly();
         public VehicleController PlayerVehicle => players.Count > 0 ? players[0].Vehicle : null;
+        public bool ClubMenuOwnsInput { get; set; }
         public bool AllowControllerJoining { get => allowControllerJoining; set => allowControllerJoining = value; }
         public PresentationResponseLevel CameraMotionLevel => cameraMotionLevel;
         public PresentationResponseLevel VehicleMotionLevel => vehicleMotionLevel;
@@ -48,7 +49,6 @@ namespace Vehicle
         public event Action<LocalPlayer> BackRequested;
         public event Action<LocalPlayer> HandlingModelChanged;
         public event Action<LocalPlayer> VehicleFamilyChanged;
-        public event Action<LocalPlayer> VisualStyleCycleRequested;
 
         private void Awake()
         {
@@ -177,11 +177,6 @@ namespace Vehicle
                 return false;
             }
 
-            // The stable slot marker is presentation-only and remains outside family-owned geometry, but it must
-            // join the same visual-style registration transaction as the rest of the car so every style mode and
-            // release path retains one coherent renderer owner.
-            PrototypeVehicleFactory.CreatePlayerIdentityMarker(car, index);
-
             if (!TryRegisterVehicleRenderers(car, out string registrationError))
             {
                 raceManager.UnregisterRacer(car);
@@ -219,12 +214,12 @@ namespace Vehicle
             response.Initialize(index, chase, vehicle, recovery, raceManager, impactEmitter);
             response.SetLevels(cameraMotionLevel, vehicleMotionLevel);
             response.SetSuspended(gameplaySuspended);
+            input.ClubMenuOwnsInput = ClubMenuOwnsInput;
             LocalPlayer joined = new LocalPlayer(index, user, vehicle, input, recovery, chase, listener, racer, response);
             input.FireRequested += () => FireRequested?.Invoke(joined);
             input.PauseRequested += () => PauseRequested?.Invoke(joined);
             input.ConfirmRequested += () => ConfirmRequested?.Invoke(joined);
             input.BackRequested += () => BackRequested?.Invoke(joined);
-            input.VisualStyleCycleRequested += () => VisualStyleCycleRequested?.Invoke(joined);
             input.HandlingModelCycleRequested += direction => TryCycleHandlingModel(joined.PlayerIndex, direction);
             input.VehicleFamilyCycleRequested += direction => TryCycleVehicleFamily(joined.PlayerIndex, direction);
             input.LeaveRequested += () => TryLeavePlayer(joined.PlayerIndex);
@@ -259,12 +254,7 @@ namespace Vehicle
             LocalPlayer player = players.Find(candidate => candidate.PlayerIndex == playerIndex);
             if (player == null || !player.IsConnected) return false;
 
-            int first = (int)HandlingModelId.A;
-            int count = (int)HandlingModelId.D - first + 1;
-            int step = direction < 0 ? -1 : 1;
-            int current = (int)raceHandlingModel - first;
-            int wrapped = (current + step + count) % count;
-            HandlingModelId next = (HandlingModelId)(first + wrapped);
+            HandlingModelId next = HandlingModelCatalog.Cycle(raceHandlingModel);
             for (int i = 0; i < players.Count; i++)
                 if (!players[i].Vehicle.TrySelectHandlingModel(next)) return false;
             raceHandlingModel = next;
@@ -272,18 +262,24 @@ namespace Vehicle
             return true;
         }
 
-        /// <summary>Replaces only one connected lobby player's generated silhouette.</summary>
         public bool TryCycleVehicleFamily(int playerIndex, int direction)
         {
-            if (raceManager == null || raceManager.CurrentState != RaceManager.RaceState.Idle || direction == 0)
-                return false;
+            LocalPlayer player = players.Find(candidate => candidate.PlayerIndex == playerIndex);
+            return direction != 0 && player?.FamilyVisual != null && TrySelectVehicleFamily(playerIndex,
+                VehicleFamilyCatalog.Wrap(player.FamilyVisual.FamilyId, direction < 0 ? -1 : 1));
+        }
+
+        /// <summary>Replaces one connected player's visual hierarchy while retaining its shared physics rig.</summary>
+        public bool TrySelectVehicleFamily(int playerIndex, VehicleFamilyId nextFamily)
+        {
+            if (raceManager == null || raceManager.CurrentState != RaceManager.RaceState.Idle ||
+                !VehicleFamilyCatalog.IsDefined(nextFamily)) return false;
             for (int i = 0; i < players.Count; i++)
                 if (!players[i].IsConnected) return false;
             LocalPlayer player = players.Find(candidate => candidate.PlayerIndex == playerIndex);
-            if (player == null || !player.IsConnected || player.FamilyVisual == null) return false;
-
+            if (player == null || player.FamilyVisual == null) return false;
             VehicleFamilyVisual familyVisual = player.FamilyVisual;
-            VehicleFamilyId nextFamily = VehicleFamilyCatalog.Wrap(familyVisual.FamilyId, direction < 0 ? -1 : 1);
+            if (nextFamily == familyVisual.FamilyId) return true;
             Renderer[] oldSourceRenderers = CopyRenderers(familyVisual.SourceRenderers);
             MaterialPropertyBlock playerProperties = new MaterialPropertyBlock();
             if (familyVisual.ColorableBodyRenderers.Count > 0)

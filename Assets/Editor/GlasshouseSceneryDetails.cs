@@ -145,7 +145,7 @@ public static partial class GlasshouseRooftopAuthoring
                     float side = i % 2 == 0 ? -1f : 1f;
                     float leafX = start + Mathf.Sin(i * .54f + vine) * .19f;
                     float y = 1.38f - t * length;
-                    float z = edge * (27.09f + .024f * i % .09f);
+                    float z = (edge < 0 ? -27.09f : MainNorthEdge - .02f) + edge * (.024f * i % .09f);
                     float width = Mathf.Lerp(.29f, .10f, t);
                     int index = vertices.Count;
                     vertices.Add(P(leafX, z, y));
@@ -245,7 +245,7 @@ public static partial class GlasshouseRooftopAuthoring
             Transform wing = Group("Potting wing underpass and closed storage", parent);
             float columnHeight = RoofHeight - .38f;
             foreach (float x in new[] { -14.85f, -2.65f })
-            foreach (float z in new[] { -8.7f, -6.6f, 2.8f, 9f, 15.2f, 22.8f })
+            foreach (float z in new[] { -8.7f, -6.6f, 2.8f, 9f, 14.35f })
                 Box(wing, "Potting wing column", P(x, z, columnHeight * .5f),
                     new Vector3(.23f, columnHeight, .25f), green, true);
 
@@ -255,14 +255,14 @@ public static partial class GlasshouseRooftopAuthoring
                     new Vector3(12.58f, 1.20f, .58f), green, true);
             foreach (float x in new[] { -14.78f, -2.72f })
             {
-                Box(wing, "North storage slat wall", P(x, 12.7f, .62f),
-                    new Vector3(.46f, 1.30f, 20.48f), wood, true);
+                Box(wing, "North storage slat wall", P(x, 9.2f, .62f),
+                    new Vector3(.46f, 1.30f, 11.9f), wood, true);
                 Box(wing, "South storage slat wall", P(x, -7.4f, .62f),
                     new Vector3(.46f, 1.30f, 3.10f), wood, true);
             }
             PlantBed(wing, "Shaded fern bed", -8.75f, 3.13f, 9.45f, 1.35f);
             PlantBed(wing, "Shaded seedling bed", -8.75f, -7.24f, 9.45f, 1.52f);
-            Box(wing, "North storage end wall", P(-8.75f, 22.76f, .62f),
+            Box(wing, "North storage end wall", P(-8.75f, 14.78f, .62f),
                 new Vector3(12.52f, 1.30f, .46f), wood, true);
             Box(wing, "South storage end wall", P(-8.75f, -8.95f, .55f),
                 new Vector3(12.52f, 1.16f, .46f), wood, true);
@@ -341,7 +341,7 @@ public static partial class GlasshouseRooftopAuthoring
                 details.Crate(services, P(-25 + i * 2.7f, 16.35f),
                     new Vector3(2.68f, .73f, 1.74f));
 
-            int rampExit = Nearest(P(-15, 20, RoofHeight));
+            int rampExit = Nearest(P(-18.1f, 19.2f, RoofHeight));
             GuardRoute(parent, approach, rampExit, "Crate climb guard");
             for (int i = 0; i < 3; i++)
             {
@@ -358,20 +358,20 @@ public static partial class GlasshouseRooftopAuthoring
             Material aluminum = Mat("Galvanized tool metal", new Color(.57f, .62f, .60f));
             Material handle = Mat("Orange tool grips", new Color(.89f, .35f, .094f));
             Transform roofProps = Group("Potting wing maintenance equipment", parent);
-            for (int panel = 0; panel < 3; panel++)
+            for (int panel = 0; panel < 2; panel++)
             {
-                float z = 11.9f - panel * 4.2f;
-                Box(roofProps, "Solar feet", P(-13.32f, z, RoofHeight + .22f),
+                float z = 5.2f - panel * 4.2f;
+                Box(roofProps, "Solar feet", P(-3.48f, z, RoofHeight + .22f),
                     new Vector3(1.55f, .43f, 2.8f), charcoal);
-                Box(roofProps, "Solar panel frame", P(-13.32f, z, RoofHeight + .48f),
+                Box(roofProps, "Solar panel frame", P(-3.48f, z, RoofHeight + .48f),
                     new Vector3(2.25f, .16f, 3.1f), aluminum);
-                Box(roofProps, "Photovoltaic surface", P(-13.32f, z, RoofHeight + .568f),
+                Box(roofProps, "Photovoltaic surface", P(-3.48f, z, RoofHeight + .568f),
                     new Vector3(2.10f, .026f, 2.95f), cell);
                 for (int i = 0; i < 6; i++)
-                    Box(roofProps, "Solar busbar", P(-13.32f, z - 1.19f + i * .48f, RoofHeight + .587f),
+                    Box(roofProps, "Solar busbar", P(-3.48f, z - 1.19f + i * .48f, RoofHeight + .587f),
                         new Vector3(2.07f, .010f, .017f), aluminum);
                 for (int i = 0; i < 4; i++)
-                    Box(roofProps, "Solar cell seam", P(-14.10f + i * .52f, z, RoofHeight + .586f),
+                    Box(roofProps, "Solar cell seam", P(-4.26f + i * .52f, z, RoofHeight + .586f),
                         new Vector3(.017f, .009f, 2.94f), aluminum);
             }
             details.Crate(roofProps, P(-3.14f, 2.7f, RoofHeight), new Vector3(.67f, .56f, 1.05f));
@@ -382,12 +382,12 @@ public static partial class GlasshouseRooftopAuthoring
             details.HoseReel(roofProps, P(-13.13f, -.4f, RoofHeight), 22f, 1.15f);
             details.Can(roofProps, P(-12.64f, -2.08f, RoofHeight), -21f, 1.15f);
             details.HoseReel(parent, P(-14.4f, -15.5f), 145f, 1.35f);
-            const float westGuardX = -8f - LaneWidth * .5f - .09f;
+            const float westGuardX = -8f - 8.55f * .5f;
             AddGuard(parent, "West drop guard", P(westGuardX, -9, RoofHeight), P(westGuardX, -17));
             for (int i = 0; i < 3; i++)
             {
                 float z = -9.65f - i * 3.43f;
-                details.Planter(parent, P(-12.48f - i * .16f, z), 1.35f + i % 2 * .24f);
+                details.Planter(parent, P(-13.34f - i * .16f, z), 1.35f + i % 2 * .24f);
 
             }
             Box(parent, "Low landing planter", P(-12.2f, -19.1f, .39f),
@@ -395,13 +395,14 @@ public static partial class GlasshouseRooftopAuthoring
             LeafClump(parent, P(-12.2f, -19.1f, .8f), 1.05f, 49);
         }
 
-        private void GuardRoute(Transform parent, int first, int last, string name)
+        private void GuardRoute(Transform parent, int first, int last, string name,
+            float edgeOffset = LaneWidth * .5f + .09f)
         {
             for (int i = first; i < last; i += 3)
             foreach (int side in new[] { -1, 1 })
             {
                 int next = Mathf.Min(last, i + 3);
-                float offset = side * (LaneWidth * .5f + .09f);
+                float offset = side * edgeOffset;
                 Vector3 a = route[i] + Vector3.Cross(Vector3.up, Direction(i)) * offset;
                 Vector3 b = route[next] + Vector3.Cross(Vector3.up, Direction(next)) * offset;
                 AddGuard(parent, name, a, b);

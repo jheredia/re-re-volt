@@ -124,11 +124,12 @@ namespace ReReVolt.Online.Unity
                 DrivingCombatEvent effect = snapshot.CombatEvents[i];
                 if (!first && effect.Id > lastEventId && snapshot.Phase == DrivingPhase.Racing)
                 {
-                    if (effect.Kind == DrivingCombatEventKind.Hit && TryLocalIndex(effect.TargetId, out int victim))
-                        audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.OilHit, victim);
+                    if (effect.Kind == DrivingCombatEventKind.Hit &&
+                        (TryLocalIndex(effect.TargetId, out int listener) || TryLocalIndex(effect.ShooterId, out listener)))
+                        audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.OilHit, listener);
                     else if (effect.Kind == DrivingCombatEventKind.WorldImpact &&
                         TryLocalIndex(effect.ShooterId, out int shooter))
-                        audio.TryPlayPlayerCue(AudioCueId.Impact, shooter);
+                        audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.Impact, shooter);
                 }
                 lastEventId = Math.Max(lastEventId, effect.Id);
             }

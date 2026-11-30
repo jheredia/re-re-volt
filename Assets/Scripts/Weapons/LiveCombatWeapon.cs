@@ -8,8 +8,10 @@ namespace Weapons
     {
         private readonly RaycastHit[] hits = new RaycastHit[32];
         private readonly Collider[] overlaps = new Collider[32];
+        private readonly int[] overlapTargetSlots = new int[32];
         private WeaponManager owner;
         private float speed, radius, lifetime, oilRadius, armingDelay, shooterGrace;
+        private Transform oilMarker;
 
         public WeaponKind Kind { get; private set; }
         public LocalPlayer Shooter { get; private set; }
@@ -60,12 +62,17 @@ namespace Weapons
             return true;
         }
 
+        internal void SetOilMarker(Transform marker)
+        {
+            oilMarker = marker;
+            if (oilMarker != null) CombatWeaponArt.ShowOilArming(oilMarker, Age, armingDelay);
+        }
+
         private bool IsShooter(Collider collider) => Shooter.Vehicle != null && collider.transform.IsChildOf(Shooter.Vehicle.transform);
 
         private bool Impact(Collider collider, Vector3 point)
         {
-            LocalPlayer target = owner.ResolvePlayer(collider);
-            bool accepted = target != null && owner.TryHit(this, target);
+            bool accepted = owner.TryHit(this, collider, out LocalPlayer target);
             owner.NotifyWeaponResolved(this, target, point, collider, accepted);
             owner.ShowBurst(point, Kind);
             return false;
@@ -73,22 +80,29 @@ namespace Weapons
 
         private bool StepOil()
         {
+            if (oilMarker != null)
+            {
+                CombatWeaponArt.ShowOilArming(oilMarker, Age, armingDelay);
+                if (IsArmed) oilMarker = null;
+            }
             if (!IsArmed) return true;
             // A shallow volume prevents hitting cars that jump over the slick.
             Vector3 center = transform.position + transform.up * .35f;
             int count = Physics.OverlapBoxNonAlloc(center,
                 new Vector3(oilRadius, .5f, oilRadius), overlaps, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
             if (count == overlaps.Length) return false;
+            for (int i = 0; i < count; i++)
+                overlapTargetSlots[i] = Age < shooterGrace && IsShooter(overlaps[i])
+                    ? -1 : owner.ResolveTargetSlot(overlaps[i]);
             // Stable slot ordering resolves simultaneous entrants independently of PhysX query order.
-            for (int slot = 0; slot < 4; slot++)
+            for (int slot = 0; slot < owner.TargetSlotCount; slot++)
                 for (int i = 0; i < count; i++)
                 {
-                    LocalPlayer target = owner.ResolvePlayer(overlaps[i]);
-                    if (target == null || target.PlayerIndex != slot || (target == Shooter && Age < shooterGrace)) continue;
+                    if (overlapTargetSlots[i] != slot) continue;
                     Vector3 nearest = overlaps[i].ClosestPoint(center);
                     Vector3 radial = Vector3.ProjectOnPlane(nearest - transform.position, transform.up);
                     if (radial.sqrMagnitude > oilRadius * oilRadius) continue;
-                    if (owner.TryHit(this, target))
+                    if (owner.TryHit(this, overlaps[i], out LocalPlayer target))
                     {
                         owner.NotifyWeaponResolved(this, target, nearest, overlaps[i], true);
                         return false;

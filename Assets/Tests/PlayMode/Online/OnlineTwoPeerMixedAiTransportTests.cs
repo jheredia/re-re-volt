@@ -51,8 +51,8 @@ namespace ReReVolt.Tests.Online
             clientLobby = new OnlineLobbyProtocol(clientNetwork, Time.realtimeSinceStartupAsDouble);
             hostRound = hostRoot.AddComponent<OnlineRoundCoordinator>();
             clientRound = clientRoot.AddComponent<OnlineRoundCoordinator>();
-            hostRound.Initialize(hostLobby, hostRoot.AddComponent<Stage3Bootstrap>());
-            clientRound.Initialize(clientLobby, clientRoot.AddComponent<Stage3Bootstrap>());
+            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>());
+            clientRound.Initialize(clientLobby, clientRoot.AddComponent<GameBootstrap>());
             deadline = Time.realtimeSinceStartup + 5f;
             while ((clientLobby.Snapshot == null || hostLobby.Snapshot.Racers.Length != 2) &&
                    Time.realtimeSinceStartup < deadline)
@@ -120,14 +120,21 @@ namespace ReReVolt.Tests.Online
 
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.Start });
             Assert.That(hostLobby.LastError, Is.EqualTo(OnlineError.None));
-            Assert.That(hostRound.IsHostRound, Is.True);
-            Assert.That(hostLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Countdown));
+            Assert.That(hostLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Loading));
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.SetBots, BotCount = 1 });
             Assert.That(hostLobby.LastError, Is.EqualTo(OnlineError.Locked),
                 "The round's four-racer roster must remain locked through countdown and racing.");
             Assert.That(hostLobby.Snapshot.Racers, Has.Length.EqualTo(4));
 
-            var world = hostRoot.GetComponent<OnlineRaceHostWorld>();
+            OnlineRaceHostWorld world = null;
+            deadline = Time.realtimeSinceStartup + 10f;
+            while (world == null && Time.realtimeSinceStartup < deadline)
+            {
+                TickLobbies();
+                yield return null;
+                world = hostRoot.GetComponent<OnlineRaceHostWorld>();
+            }
+            Assert.That(hostRound.IsHostRound, Is.True);
             Assert.That(world, Is.Not.Null);
             Assert.That(world.RacerCount, Is.EqualTo(4));
             Assert.That(world.GetComponentsInChildren<AIDriverController>(true), Has.Length.EqualTo(2));

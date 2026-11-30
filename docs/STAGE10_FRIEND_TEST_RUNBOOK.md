@@ -1,10 +1,10 @@
 # Stage 10 private Relay friend test
 
-**Status:** experimental. The current same-Mac native-player/Editor checks prove
-hosting, joining, driving, pickup, Fire consumption, one host-owned AI, and
-host-loss messaging. They do **not** prove a race through Results/rematch, a
-weapon hit, or a connection between separate machines or networks. Record the
-build commit and test date with every result.
+**Status:** experimental. Same-Mac native-player/Editor checks cover hosting,
+joining, driving, pickup, Fire consumption, one host-owned AI, and host loss.
+The native Editor/WebGL menu smoke also covers car selection, readiness,
+Results, and Rematch using ordered checkpoint reports. Record the build commit,
+test date, and whether the peers used the same network with each result.
 
 ## Before starting
 
@@ -13,8 +13,8 @@ build commit and test date with every result.
   client. Both need internet access. The project must already be linked to
   enabled Unity Multiplayer Services. Do not accept new service terms or add
   billing as part of this test.
-- Start at the empty title screen, with no local racer joined. Press **F8** or
-  **controller Select** to open the private online lobby.
+- From the main menu, select **Multiplayer**. The online column has
+  **Host Private Game** and **Join by Code**.
 - A keyboard can own the first local racer. Each extra racer on the same peer
   needs a separate, unpaired gamepad. A solo racer can use the first gamepad
   instead of the keyboard. The lobby shows available local input capacity.
@@ -23,18 +23,16 @@ build commit and test date with every result.
 
 ## Connect and race
 
-1. The host selects **HOST PRIVATE SESSION** and privately sends the displayed
-   share code to the friend. Keep the code out of public screenshots and logs.
-2. The friend selects **JOIN BY CODE**, enters the code, then confirms. Keyboard
-   typing works. On a controller, Up/Down chooses a character, Right or X adds
-   it, Left deletes it, and A confirms. Wait until **both peers show the same
-   roster and track**.
-3. On each peer, choose a local slot and mark its human **READY**. The host may
-   cycle **NEXT TRACK** and **AI OPPONENTS** before starting. A track or bot
-   change clears readiness, so everyone must ready again. The four tracks are
-   RC Club Workshop, Sunset Patio Sweep, Market Aisle Dash, and Club Bridge
-   Exhibition.
-4. The host selects **START ONLINE RACE (ALL HUMANS READY)**. Check that both
+1. The host selects **Host Private Game** and privately sends the displayed
+   join code to the friend. Keep the code out of public screenshots and logs.
+2. The friend selects **Join by Code**, types the code or selects characters
+   on the on-screen keypad, then selects **Join Game**. Wait until both peers
+   show the same roster and track.
+3. On each peer, select an owned racer, choose an appearance with **Change My Car**,
+   then select **Mark Ready**. The host can choose the track, AI count, and shared
+   handling model. Track, AI, handling, or roster changes clear readiness. The
+   packaged tracks are Glasshouse Rooftop, Market Aisle Dash, and Sunset Patio Sweep.
+4. The host selects **Start Race** once all human racers are ready. Check that both
    screens enter countdown, show their own chase view and lap/position/item
    HUD, and accept movement after GO. The host owns physics and AI; a client
    should see the other cars move without getting extra local viewports.
@@ -56,8 +54,8 @@ build commit and test date with every result.
    return to the online menu with a clear message; host migration is not
    supported.
 
-Lobby navigation is Up/Down to select, A/Enter to confirm, and B/Escape to go
-back. If a required controller is missing, connect it before Ready/Start. If
+Use the D-pad or arrow keys to move, A/Enter to confirm, and B/Esc to go back.
+Buttons also support mouse clicks. If a required controller is missing, connect it before Ready/Start. If
 joining stalls or fails, cancel, record the message, and retry with a fresh
 host code. Do not keep pressing Start while a connection is pending.
 
@@ -65,9 +63,10 @@ host code. Do not keep pressing Start while a connection is pending.
 
 For a **UI/transport-only** Results/rematch smoke, the Editor host can choose
 `Tools > ReReVolt > Online Smoke > Complete Host Race` during Racing. It reports
-ordered checkpoints through the host race API. This shortcut has not yet been
-run over live Relay and does **not** test driving, physical checkpoint crossing,
-or AI route completion. It is absent from player builds.
+ordered checkpoints through the host race API. A native Editor host and WebGL
+client used ordered checkpoint reports to verify Results, Rematch, and host loss
+in the redesigned menu. Test physical crossings and AI route completion with a
+driven race. The command is Editor-only.
 
 ## Evidence to keep
 

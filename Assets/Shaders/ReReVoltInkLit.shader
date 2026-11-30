@@ -11,6 +11,7 @@ Shader "ReReVolt/InkLit"
         _BandCount("Light Bands", Range(2,4)) = 3
         _InkContrast("Ink Contrast", Range(0,2)) = 0.82
         _AmbientFloor("Ambient Floor", Range(0,1)) = 0.28
+        [HideInInspector] _MenuStudioLight("Menu Studio Light", Float) = 0
         [HideInInspector] _SrcBlend("Source Blend", Float) = 1
         [HideInInspector] _DstBlend("Destination Blend", Float) = 0
         [HideInInspector] _ZWrite("Depth Write", Float) = 1
@@ -46,6 +47,7 @@ Shader "ReReVolt/InkLit"
             half _BandCount;
             half _InkContrast;
             half _AmbientFloor;
+            half _MenuStudioLight;
         CBUFFER_END
         ENDHLSL
 
@@ -110,6 +112,15 @@ Shader "ReReVolt/InkLit"
                 half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
+                half3 ambient = max(SampleSH(normalWS), _AmbientFloor.xxx);
+                if (_MenuStudioLight > 0.5h)
+                {
+                    mainLight.direction = normalize(half3(0.36h, 0.84h, 0.42h));
+                    mainLight.color = half3(0.84h, 0.79h, 0.71h);
+                    mainLight.shadowAttenuation = 1.0h;
+                    mainLight.distanceAttenuation = 1.0;
+                    ambient = half3(0.45h, 0.47h, 0.51h);
+                }
 
                 half diffuse = saturate(dot(normalWS, mainLight.direction));
                 diffuse *= mainLight.shadowAttenuation * mainLight.distanceAttenuation;
@@ -117,7 +128,6 @@ Shader "ReReVolt/InkLit"
                 half quantized = floor(diffuse * (bands - 1.0h) + 0.5h) / (bands - 1.0h);
                 half shaped = lerp(diffuse, quantized, saturate(_InkContrast));
                 shaped = saturate((shaped - 0.5h) * max(1.0h, _InkContrast) + 0.5h);
-                half3 ambient = max(SampleSH(normalWS), _AmbientFloor.xxx);
                 half3 direct = mainLight.color * shaped;
 
                 half3 viewDirection = GetWorldSpaceNormalizeViewDir(input.positionWS);

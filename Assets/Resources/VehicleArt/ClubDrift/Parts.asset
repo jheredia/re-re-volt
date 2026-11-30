@@ -14,26 +14,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: ReReVolt.Runtime::Vehicle.VehicleArtDefinition
   parts:
   - Mesh: {fileID: 4300000, guid: c4d4dc55a75964d94be349ecc5b6e93b, type: 2}
-    Color: {r: 0.27, g: 0.42, b: 0.68, a: 1}
+    Color: {r: 0.47, g: 0.36, b: 0.77, a: 1}
     TintWithDriver: 1
-  - Mesh: {fileID: 4300000, guid: 93969c41d7cb64b9ca19911e82b5b38d, type: 2}
-    Color: {r: 0.046, g: 0.088, b: 0.106, a: 1}
-    TintWithDriver: 0
   - Mesh: {fileID: 4300000, guid: 9dd5be3ab70de4b95a8745fce862a0ae, type: 2}
-    Color: {r: 0.27, g: 0.42, b: 0.68, a: 1}
+    Color: {r: 0.47, g: 0.36, b: 0.77, a: 1}
     TintWithDriver: 1
   - Mesh: {fileID: 4300000, guid: 622dba48f9867424b9fd1f930e1d3aba, type: 2}
-    Color: {r: 0.27, g: 0.42, b: 0.68, a: 1}
+    Color: {r: 0.47, g: 0.36, b: 0.77, a: 1}
     TintWithDriver: 1
   - Mesh: {fileID: 4300000, guid: 17df8e012e87347fbb551a265a2bd53f, type: 2}
-    Color: {r: 0.27, g: 0.42, b: 0.68, a: 1}
+    Color: {r: 0.47, g: 0.36, b: 0.77, a: 1}
     TintWithDriver: 1
-  - Mesh: {fileID: 4300000, guid: 63166df6f73e240b8837ffe5b3cae47c, type: 2}
-    Color: {r: 0.066, g: 0.078, b: 0.086, a: 1}
+  - Mesh: {fileID: 4300000, guid: 93969c41d7cb64b9ca19911e82b5b38d, type: 2}
+    Color: {r: 0.073, g: 0.124, b: 0.156, a: 1}
     TintWithDriver: 0
   - Mesh: {fileID: 4300000, guid: cab33c5397ea4432593787986624147c, type: 2}
-    Color: {r: 0.88, g: 0.88, b: 0.74, a: 1}
+    Color: {r: 0.71, g: 0.79, b: 0.82, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: 63166df6f73e240b8837ffe5b3cae47c, type: 2}
+    Color: {r: 0.033, g: 0.042, b: 0.049, a: 1}
     TintWithDriver: 0
   - Mesh: {fileID: 4300000, guid: a684613c96ef040ce9715762ddbc19fa, type: 2}
-    Color: {r: 0.87, g: 0.83, b: 0.71, a: 1}
+    Color: {r: 0.99, g: 0.84, b: 0.2, a: 1}
     TintWithDriver: 0

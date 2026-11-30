@@ -158,7 +158,7 @@ namespace AI
                 return;
             }
             if (race.CurrentState != RaceManager.RaceState.Idle || humans.Players.Count == 0 ||
-                bots.Count != 0)
+                bots.Count != 0 || humans.ClubMenuOwnsInput)
                 return;
 
             LocalPlayer owner = humans.Players[0];

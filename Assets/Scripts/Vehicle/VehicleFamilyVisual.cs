@@ -22,9 +22,10 @@ namespace Vehicle
         public IReadOnlyList<Renderer> SourceRenderers => sourceRenderersView;
         public IReadOnlyList<Renderer> ColorableBodyRenderers => colorableBodyRenderersView;
         public Transform PresentationPivot => presentationPivot;
+        public float ModelScale { get; private set; } = 1f;
 
         internal void Initialize(VehicleFamilyId familyId, IReadOnlyList<Renderer> familySourceRenderers,
-            IReadOnlyList<Renderer> colorableRenderers, Transform visualPivot)
+            IReadOnlyList<Renderer> colorableRenderers, Transform visualPivot, float modelScale)
         {
             if (!VehicleFamilyCatalog.IsDefined(familyId))
                 throw new ArgumentOutOfRangeException(nameof(familyId), familyId, "Unknown vehicle family.");
@@ -45,6 +46,7 @@ namespace Vehicle
                         nameof(familySourceRenderers));
 
             FamilyId = familyId;
+            ModelScale = modelScale;
             sourceRenderers = sourceCopy;
             colorableBodyRenderers = colorableCopy;
             presentationPivot = visualPivot;

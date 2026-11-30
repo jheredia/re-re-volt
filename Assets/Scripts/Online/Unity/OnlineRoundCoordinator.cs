@@ -16,7 +16,7 @@ namespace ReReVolt.Online.Unity
     public sealed class OnlineRoundCoordinator : MonoBehaviour
     {
         private OnlineLobbyProtocol protocol;
-        private Stage3Bootstrap bootstrap;
+        private GameBootstrap bootstrap;
         private OnlineRaceHostWorld hostWorld;
         private OnlineHostLocalPresentation hostPresentation;
         private OnlineRaceClientPresentation clientPresentation;
@@ -41,7 +41,7 @@ namespace ReReVolt.Online.Unity
         public event Action RoundStarted;
         public event Action<string> RoundStopped;
 
-        public void Initialize(OnlineLobbyProtocol lobbyProtocol, Stage3Bootstrap stageBootstrap)
+        public void Initialize(OnlineLobbyProtocol lobbyProtocol, GameBootstrap stageBootstrap)
         {
             if (initialized) throw new InvalidOperationException("This online round coordinator is already initialized.");
             protocol = lobbyProtocol ?? throw new ArgumentNullException(nameof(lobbyProtocol));
@@ -116,10 +116,10 @@ namespace ReReVolt.Online.Unity
             if (protocol.IsHost || IsRoundActive) return;
             try
             {
-                routing = new OnlineRaceMessageRouting(protocol.Network, snapshot);
                 clientPresentation = gameObject.AddComponent<OnlineRaceClientPresentation>();
                 clientPresentation.Initialize(snapshot, protocol.LocalPeer, bootstrap.VisualStyle, scenePreload);
                 scenePreload = null;
+                routing = new OnlineRaceMessageRouting(protocol.Network, snapshot, pickupCount: clientPresentation.PickupPositions.Count);
                 clientPresentation.BindAcceptedSnapshots(routing);
                 localInput = gameObject.AddComponent<OnlineLocalInputSender>();
                 localInput.Initialize(snapshot, protocol.LocalPeer, protocol, routing);
@@ -161,7 +161,8 @@ namespace ReReVolt.Online.Unity
             try
             {
                 SceneAuthoredTrackPreload loaded = await SceneAuthoredTrackPreload.LoadAsync(
-                    definition.ScenePath, definition.Id, definition.ContentRevision, cancellation.Token);
+                    definition.ScenePath, definition.Id, definition.ContentRevision, cancellation.Token,
+                    definition.RaceFormat);
                 if (cancellation.IsCancellationRequested || protocol == null ||
                     protocol.Snapshot?.Phase != OnlinePhase.Loading ||
                     protocol.Snapshot.Round != snapshot.Round)

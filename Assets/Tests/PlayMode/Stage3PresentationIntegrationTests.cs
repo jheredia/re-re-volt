@@ -21,7 +21,7 @@ namespace Tests.PlayMode
         private RaceManager race;
         private VehicleManager roster;
         private AIManager ai;
-        private Stage3RacePresentation presentation;
+        private LocalRacePresentation presentation;
         private VisualStyleController visualStyle;
         private PrototypeCircuitBuilder.Result circuit;
         private Camera lobbyCamera;
@@ -48,7 +48,7 @@ namespace Tests.PlayMode
             ai = root.AddComponent<AIManager>();
             Assert.That(ai.Configure(race, roster, circuit.Grid, circuit.Checkpoints, circuit.DrivableMask), Is.True);
             visualStyle = root.AddComponent<VisualStyleController>();
-            presentation = root.AddComponent<Stage3RacePresentation>();
+            presentation = root.AddComponent<LocalRacePresentation>();
             presentation.Configure(race, roster, visualStyle, aiManager: ai);
             Physics.SyncTransforms();
         }
@@ -129,7 +129,7 @@ namespace Tests.PlayMode
             pads.Add(first);
             Assert.That(roster.TryJoinGamepad(first, out _), Is.True);
             yield return WaitForPlayerLoop();
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Setup));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Setup));
             AssertSetupContentFits(1, "AI TEST CARS  0 / 3");
             yield return WaitForPlayerLoop();
             yield return Capture("setup-selections", hidePresentation: false);
@@ -148,12 +148,13 @@ namespace Tests.PlayMode
             }
             yield return WaitForPlayerLoop();
             Assert.That(presentation.HudCount, Is.EqualTo(4));
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Setup));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Setup));
             AssertSetupContentFits(4, "AI TEST CARS  0 / 0");
             yield return PressAndRelease(first, GamepadButton.South);
             yield return new WaitForSecondsRealtime(4.1f);
             Assert.That(race.RaceRunning, Is.True);
             AssertCompactFourPlayerIdentity();
+            visualStyle.SetMode(VisualStyleMode.Clean3D);
             yield return Capture("four-player-split", hidePresentation: false);
             visualStyle.SetMode(VisualStyleMode.InkLite);
             Assert.That(visualStyle.Mode, Is.EqualTo(VisualStyleMode.InkLite));
@@ -218,7 +219,7 @@ namespace Tests.PlayMode
                 Assert.That(setup.text, Does.Contain($"P{i}  "));
             Assert.That(setup.text, Does.Contain("START 3-LAP RACE"));
             Assert.That(setup.text, Does.Contain(expectedAiCount));
-            Assert.That(setup.text, Does.Contain("VISUAL STYLE  CLEAN 3D  [V / R3]"));
+            Assert.That(setup.text, Does.Not.Contain("V / R3"));
             Assert.That(setup.text, Does.Contain("LOBBY CAR: UP/DOWN OR W/S"));
             Assert.That(setup.text, Does.Contain("RACE MODEL: LEFT/RIGHT OR Q/E"));
             Assert.That(setup.text, Does.Contain("DRIVE: WASD/ARROWS"));
@@ -234,7 +235,8 @@ namespace Tests.PlayMode
             {
                 Transform badge = presentation.PresentationCanvas.transform.Find(
                     $"SplitHUD/Player_{playerIndex + 1}_HUD/WorkshopLabel");
-                Assert.That(badge.GetComponent<RectTransform>().sizeDelta, Is.EqualTo(new Vector2(420f, 88f)));
+                RectTransform badgeRect = badge.GetComponent<RectTransform>();
+                Assert.That(badgeRect.sizeDelta, Is.EqualTo(new Vector2(420f, 88f)));
                 TextMeshProUGUI raceData = badge.Find("RaceData").GetComponent<TextMeshProUGUI>();
                 raceData.ForceMeshUpdate();
                 Assert.That(raceData.text, Does.Contain($"P{playerIndex + 1}"));
@@ -242,8 +244,16 @@ namespace Tests.PlayMode
                     DriverPersonaCatalog.GetForPlayerSlot(playerIndex).Callsign));
                 Assert.That(raceData.isTextOverflowing, Is.False);
 
+                var timing = badge.parent.Find("Race Timing").GetComponent<RectTransform>();
+                Assert.That(timing.anchoredPosition.y, Is.LessThan(badgeRect.anchoredPosition.y - badgeRect.sizeDelta.y));
+                foreach (TextMeshProUGUI clock in timing.GetComponentsInChildren<TextMeshProUGUI>())
+                {
+                    clock.ForceMeshUpdate();
+                    Assert.That(clock.isTextOverflowing, Is.False);
+                }
+
                 VehicleFamilyVisual family = roster.Players[playerIndex].FamilyVisual;
-                Assert.That(family.PresentationPivot.Find($"PlayerIdentityMarker_P{playerIndex + 1}"), Is.Not.Null);
+                Assert.That(family.PresentationPivot.Find($"PlayerIdentityMarker_P{playerIndex + 1}"), Is.Null);
             }
         }
 

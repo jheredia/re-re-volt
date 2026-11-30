@@ -3,7 +3,7 @@ using Presentation;
 
 namespace AudioPresentation
 {
-    public enum AudioRecipe { Engine, Tone, HarmonicTone, Noise }
+    public enum AudioRecipe { Engine, Tone, HarmonicTone, Noise, Weapon }
 
     /// <summary>Authored immutable recipe and mix bounds. All cues use the accepted central 2D policy.</summary>
     public readonly struct AudioCueDefinition
@@ -62,10 +62,10 @@ namespace AudioPresentation
             D(AudioRecipe.Noise, .14f, 850, 850, .12f, .35f, .06f, .08f, .22f, 1, 18), // SkidScrub
             D(AudioRecipe.Tone, .1f, 720, 340, .1f, .3f, .05f, .06f, .1f, 1, 19), // SkidEnd
             D(AudioRecipe.Noise, .22f, 48, 48, .28f, 1, .04f, .04f, .14f, 3, 20), // HeavyImpact
-            D(AudioRecipe.Tone, .13f, 1450, 380, .2f, .85f, .04f, .04f, .08f, 2, 21), // BoltLaunch
-            D(AudioRecipe.Noise, .16f, 420, 420, .22f, .9f, .04f, .04f, .1f, 2, 22), // BoltHit
-            D(AudioRecipe.HarmonicTone, .18f, 260, 90, .17f, .75f, .04f, .04f, .1f, 2, 23), // OilDrop
-            D(AudioRecipe.Noise, .24f, 105, 105, .16f, .8f, .05f, .05f, .12f, 2, 24), // OilHit
+            D(AudioRecipe.Weapon, .23f, 600, 2180, .2f, .85f, .04f, .04f, .08f, 2, 21), // BoltLaunch
+            D(AudioRecipe.Weapon, .19f, 430, 115, .22f, .9f, .04f, .04f, .1f, 2, 22), // BoltHit
+            D(AudioRecipe.Weapon, .21f, 335, 126, .17f, .75f, .04f, .04f, .1f, 2, 23), // OilDrop
+            D(AudioRecipe.Weapon, .27f, 280, 92, .16f, .8f, .05f, .05f, .12f, 2, 24), // OilHit
             D(AudioRecipe.HarmonicTone, .32f, 340, 1020, .18f, .95f, .02f, .03f, .3f, 3, 25), // Recovery
             D(AudioRecipe.Noise, .32f, 135, 135, .08f, .18f, .08f, .1f, 8f, 0, 26) // ClubAmbience
         };

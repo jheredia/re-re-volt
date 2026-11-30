@@ -49,8 +49,8 @@ namespace ReReVolt.Tests.Online
             clientLobby = new OnlineLobbyProtocol(clientNetwork, Time.realtimeSinceStartupAsDouble);
             hostRound = hostRoot.AddComponent<OnlineRoundCoordinator>();
             clientRound = clientRoot.AddComponent<OnlineRoundCoordinator>();
-            hostRound.Initialize(hostLobby, hostRoot.AddComponent<Stage3Bootstrap>());
-            clientRound.Initialize(clientLobby, clientRoot.AddComponent<Stage3Bootstrap>());
+            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>());
+            clientRound.Initialize(clientLobby, clientRoot.AddComponent<GameBootstrap>());
             deadline = Time.realtimeSinceStartup + 5f;
             while ((clientLobby.Snapshot == null || hostLobby.Snapshot.Racers.Length != 2) &&
                    Time.realtimeSinceStartup < deadline)
@@ -193,7 +193,7 @@ namespace ReReVolt.Tests.Online
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.Start });
             Assert.That(hostLobby.LastError, Is.EqualTo(OnlineError.None));
             Assert.That(hostLobby.Snapshot.Round, Is.EqualTo(expectedRound));
-            Assert.That(hostRound.IsHostRound, Is.True);
+            Assert.That(hostLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Loading));
 
             deadline = Time.realtimeSinceStartup + 7f;
             while ((!clientRound.IsRoundActive || clientLobby.Snapshot?.Phase != OnlinePhase.Racing) &&
@@ -202,7 +202,7 @@ namespace ReReVolt.Tests.Online
                 TickLobbies();
                 yield return null;
             }
-            Assert.That(clientRound.IsRoundActive, Is.True);
+            Assert.That(hostRound.IsHostRound && clientRound.IsRoundActive, Is.True);
             Assert.That(clientLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Racing));
             Assert.That(clientLobby.Snapshot.Round, Is.EqualTo(expectedRound));
             AssertStableOwnership(hostLobby.Snapshot, hostId, clientId);

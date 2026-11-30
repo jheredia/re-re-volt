@@ -7,7 +7,8 @@ namespace Weapons
         private const float MuzzleDistance = 1.25f;
         private const float ProbeHeadroom = .55f;
         private const float FirstStepLookAhead = .75f;
-        private static readonly float[] OilDropDistances = { 1.85f, 1.2f, 0f };
+        private const float MinimumOilDropDistance = 1.85f;
+        private const float OilDropClearance = .15f;
 
         public static Vector3 ResolveBolt(Transform car, Vector3 flatForward, LayerMask drivableMask,
             float radius, out Vector3 direction)
@@ -31,13 +32,20 @@ namespace Weapons
             return muzzle;
         }
 
-        public static bool TryResolveOil(Transform car, Vector3 flatForward, LayerMask mask,
+        public static bool TryResolveOil(Transform car, Vector3 flatForward, LayerMask mask, float radius,
             out Vector3 position, out Vector3 normal)
         {
-            foreach (float distance in OilDropDistances)
+            float distance = MinimumOilDropDistance;
+            if (car.TryGetComponent(out BoxCollider chassis))
             {
-                Vector3 drop = car.position - flatForward * distance;
-                if (!TryRoadAt(drop, mask, out RaycastHit road)) continue;
+                // Leave room for the full slick so a parked car survives its own drop.
+                Vector3 rear = car.TransformPoint(chassis.center - Vector3.forward * (chassis.size.z * .5f));
+                float rearOffset = Vector3.Dot(car.position - rear, flatForward);
+                distance = Mathf.Max(distance, rearOffset + radius + OilDropClearance);
+            }
+
+            if (TryRoadAt(car.position - flatForward * distance, mask, out RaycastHit road))
+            {
                 normal = road.normal;
                 position = road.point + normal * .085f;
                 return true;

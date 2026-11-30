@@ -40,7 +40,7 @@ namespace ReReVolt.Online.Contracts
         public WorldVector Position, Velocity, AngularVelocity;
         public WorldRotation Rotation;
         // Host measured, bounded display telemetry. Never used for client simulation.
-        public float SpeedKph, EngineRpm;
+        public float SpeedKph, EngineRpm, LapElapsed;
         public int CompletedLaps, NextCheckpoint, PositionInRace, FinishPosition;
         public float FinishTime;
         public ulong AcknowledgedInput;
@@ -52,7 +52,6 @@ namespace ReReVolt.Online.Contracts
     public struct DrivingPickupState
     {
         public int Index;
-        public WeaponKind Offering;
         public bool Available;
     }
 
@@ -65,7 +64,7 @@ namespace ReReVolt.Online.Contracts
         public float Age;
     }
 
-    public enum DrivingCombatEventKind { Hit, WorldImpact }
+    public enum DrivingCombatEventKind { Hit, WorldImpact, WallGrind }
 
     [Serializable]
     public struct DrivingCombatEvent
@@ -98,16 +97,16 @@ namespace ReReVolt.Online.Contracts
         private readonly ulong epoch;
         private readonly uint round;
         private readonly string track;
-        private readonly int laps, checkpoints;
+        private readonly int laps, checkpoints, pickupCount;
         private readonly HashSet<uint> racers = new HashSet<uint>();
         private readonly HashSet<uint> humans = new HashSet<uint>();
         private DrivingWorldSnapshot latest;
 
-        public OnlineDrivingSnapshotReceiver(LobbySnapshot lobby, int totalLaps, int checkpointCount)
+        public OnlineDrivingSnapshotReceiver(LobbySnapshot lobby, int totalLaps, int checkpointCount, int pickupCount = 4)
         {
             if (lobby == null || lobby.Epoch == 0 || lobby.Round == 0 || string.IsNullOrEmpty(lobby.TrackId) ||
                 (lobby.Phase == OnlinePhase.Lobby || lobby.Phase == OnlinePhase.Loading) ||
-                lobby.Racers == null || lobby.Racers.Length < 1 || lobby.Racers.Length > 4 || totalLaps < 1 || checkpointCount < 1)
+                lobby.Racers == null || lobby.Racers.Length < 1 || lobby.Racers.Length > 4 || totalLaps < 1 || checkpointCount < 1 || pickupCount < 0)
                 throw new ArgumentException("A locked race roster and valid track rules are required.");
             foreach (var racer in lobby.Racers)
             {
@@ -115,7 +114,7 @@ namespace ReReVolt.Online.Contracts
                 if (!racer.Bot) humans.Add(racer.Id);
             }
             epoch = lobby.Epoch; round = lobby.Round; track = lobby.TrackId;
-            laps = totalLaps; checkpoints = checkpointCount;
+            laps = totalLaps; checkpoints = checkpointCount; this.pickupCount = pickupCount;
         }
 
         // Defensive copies prevent caller mutation from changing the ordering/repair baseline.
@@ -134,14 +133,13 @@ namespace ReReVolt.Online.Contracts
                 (latest != null && (candidate.Elapsed < latest.Elapsed || (int)candidate.Phase < (int)latest.Phase)))
                 return SnapshotError.InvalidState;
             if (candidate.Racers == null || candidate.Racers.Length != racers.Count) return SnapshotError.InvalidRoster;
-            if (candidate.Pickups == null || candidate.Pickups.Length != OnlineCombatInventoryAuthority.PickupCount ||
+            if (candidate.Pickups == null || candidate.Pickups.Length != pickupCount ||
                 candidate.Weapons == null || candidate.Weapons.Length > 16 ||
                 candidate.CombatEvents == null || candidate.CombatEvents.Length > 16) return SnapshotError.InvalidState;
             for (int i = 0; i < candidate.Pickups.Length; i++)
             {
                 DrivingPickupState pickup = candidate.Pickups[i];
-                if (pickup.Index != i || (pickup.Offering != WeaponKind.Bolt && pickup.Offering != WeaponKind.Oil) ||
-                    (candidate.Phase != DrivingPhase.Racing && pickup.Available)) return SnapshotError.InvalidState;
+                if (pickup.Index != i || (candidate.Phase != DrivingPhase.Racing && pickup.Available)) return SnapshotError.InvalidState;
             }
             var weaponIds = new HashSet<uint>();
             foreach (DrivingWeaponState weapon in candidate.Weapons)
@@ -150,7 +148,7 @@ namespace ReReVolt.Online.Contracts
                     !humans.Contains(weapon.ShooterId) ||
                     (weapon.Kind != WeaponKind.Bolt && weapon.Kind != WeaponKind.Oil) ||
                     !weapon.Position.IsFinite || !weapon.Direction.IsFinite || !WorldVector.Finite(weapon.Age) ||
-                    weapon.Age < 0 || weapon.Age >= (weapon.Kind == WeaponKind.Bolt ? 3f : 9f))
+                    weapon.Age < 0 || weapon.Age >= (weapon.Kind == WeaponKind.Bolt ? CombatTuning.BoltLifetime : CombatTuning.OilLifetime))
                     return SnapshotError.InvalidState;
                 double directionLength = (double)weapon.Direction.X * weapon.Direction.X +
                     (double)weapon.Direction.Y * weapon.Direction.Y + (double)weapon.Direction.Z * weapon.Direction.Z;
@@ -159,8 +157,16 @@ namespace ReReVolt.Online.Contracts
             uint previousEventId = 0;
             foreach (DrivingCombatEvent effect in candidate.CombatEvents)
             {
-                if (candidate.Phase != DrivingPhase.Racing || effect.Id <= previousEventId || effect.WeaponId == 0 ||
-                    !humans.Contains(effect.ShooterId) || !effect.Position.IsFinite ||
+                if (candidate.Phase != DrivingPhase.Racing || effect.Id <= previousEventId || !effect.Position.IsFinite)
+                    return SnapshotError.InvalidState;
+                if (effect.Kind == DrivingCombatEventKind.WallGrind)
+                {
+                    if (effect.WeaponId != 0 || effect.Weapon != WeaponKind.None ||
+                        effect.TargetId != 0 || !racers.Contains(effect.ShooterId))
+                        return SnapshotError.InvalidState;
+                }
+                else if (effect.WeaponId == 0 ||
+                    !humans.Contains(effect.ShooterId) ||
                     (effect.Weapon != WeaponKind.Bolt && effect.Weapon != WeaponKind.Oil) ||
                     (effect.Kind != DrivingCombatEventKind.Hit && effect.Kind != DrivingCombatEventKind.WorldImpact) ||
                     (effect.Kind == DrivingCombatEventKind.Hit && !racers.Contains(effect.TargetId)) ||
@@ -183,6 +189,7 @@ namespace ReReVolt.Online.Contracts
                 if (!racer.Position.IsFinite || !racer.Velocity.IsFinite || !racer.AngularVelocity.IsFinite || !racer.Rotation.IsValid ||
                     !WorldVector.Finite(racer.SpeedKph) || racer.SpeedKph < 0 || racer.SpeedKph > DrivingRacerState.MaximumSpeedKph ||
                     !WorldVector.Finite(racer.EngineRpm) || racer.EngineRpm < 0 || racer.EngineRpm > DrivingRacerState.MaximumEngineRpm ||
+                    !WorldVector.Finite(racer.LapElapsed) || racer.LapElapsed < 0 || racer.LapElapsed > candidate.Elapsed ||
                     (racer.HeldWeapon != WeaponKind.None && racer.HeldWeapon != WeaponKind.Bolt && racer.HeldWeapon != WeaponKind.Oil) ||
                     racer.CompletedLaps < 0 || racer.CompletedLaps > laps || racer.NextCheckpoint < 0 || racer.NextCheckpoint >= checkpoints ||
                     racer.PositionInRace < 1 || racer.PositionInRace > racers.Count || !positions.Add(racer.PositionInRace) ||
@@ -191,12 +198,13 @@ namespace ReReVolt.Online.Contracts
                 if (racer.FinishPosition > 0)
                 {
                     if (racer.PositionInRace != racer.FinishPosition || racer.CompletedLaps != laps || racer.NextCheckpoint != 0 || racer.FinishTime < 0 || racer.FinishTime > candidate.Elapsed ||
+                        racer.LapElapsed > racer.FinishTime ||
                         !finishes.Add(racer.FinishPosition)) return SnapshotError.InvalidState;
                 }
                 else if (racer.CompletedLaps >= laps || racer.FinishTime != -1 || candidate.Phase == DrivingPhase.Results)
                     return SnapshotError.InvalidState;
                 if (candidate.Phase == DrivingPhase.Countdown &&
-                    (racer.CompletedLaps != 0 || racer.NextCheckpoint != 0 || racer.FinishPosition != 0 ||
+                    (racer.CompletedLaps != 0 || racer.NextCheckpoint != 0 || racer.FinishPosition != 0 || racer.LapElapsed != 0 ||
                      racer.HeldWeapon != WeaponKind.None)) return SnapshotError.InvalidState;
                 if (latest != null)
                     foreach (var previous in latest.Racers)
@@ -204,8 +212,10 @@ namespace ReReVolt.Online.Contracts
                         if (previous.RacerId != racer.RacerId) continue;
                         if (racer.AcknowledgedInput < previous.AcknowledgedInput || racer.RecoveryRevision < previous.RecoveryRevision ||
                             racer.CompletedLaps < previous.CompletedLaps ||
-                            (racer.CompletedLaps == previous.CompletedLaps && racer.NextCheckpoint < previous.NextCheckpoint) ||
-                            (previous.FinishPosition > 0 && (racer.FinishPosition != previous.FinishPosition || racer.FinishTime != previous.FinishTime)))
+                            (racer.CompletedLaps == previous.CompletedLaps &&
+                                (racer.NextCheckpoint < previous.NextCheckpoint || racer.LapElapsed < previous.LapElapsed)) ||
+                            (previous.FinishPosition > 0 && (racer.FinishPosition != previous.FinishPosition ||
+                                racer.FinishTime != previous.FinishTime || racer.LapElapsed != previous.LapElapsed)))
                             return SnapshotError.InvalidState;
                     }
             }

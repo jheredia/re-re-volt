@@ -133,8 +133,8 @@ public static class TrackAuthoringEditorTools
                 sceneRoot.GetComponentInChildren<AudioListener>(true) != null)
                 issues.AppendLine("Remove cameras and AudioListeners from the track scene.");
             if (sceneRoot.GetComponentInChildren<RaceManager>(true) != null ||
-                sceneRoot.GetComponentInChildren<Stage3Bootstrap>(true) != null)
-                issues.AppendLine("Remove RaceManager and Stage3Bootstrap from the track scene.");
+                sceneRoot.GetComponentInChildren<GameBootstrap>(true) != null)
+                issues.AppendLine("Remove RaceManager and GameBootstrap from the track scene.");
         }
         if (root == null) issues.AppendLine("Add one TrackAuthoringRoot to the track scene.");
         else

@@ -30,16 +30,13 @@ namespace ReReVolt.Tests.Online
         private OnlineRoundCoordinator hostRound, clientRound;
 
         [UnityTest]
-        public IEnumerator WorkshopBotFinishesMixedPeerRace() => ValidateTrack(TrackCatalog.WorkshopCircuitId);
+        public IEnumerator RooftopBotFinishesMixedPeerRace() => ValidateTrack(TrackCatalog.GlasshouseRooftopId);
 
         [UnityTest]
         public IEnumerator PatioBotFinishesMixedPeerRace() => ValidateTrack(TrackCatalog.PatioSweepId);
 
         [UnityTest]
         public IEnumerator MarketBotFinishesMixedPeerRace() => ValidateTrack(TrackCatalog.MarketAislesId);
-
-        [UnityTest]
-        public IEnumerator BridgeBotFinishesMixedPeerRace() => ValidateTrack(TrackCatalog.BridgeExhibitionId);
 
         private IEnumerator ValidateTrack(string trackId)
         {
@@ -69,8 +66,8 @@ namespace ReReVolt.Tests.Online
             clientLobby = new OnlineLobbyProtocol(clientNetwork, Time.realtimeSinceStartupAsDouble);
             hostRound = hostRoot.AddComponent<OnlineRoundCoordinator>();
             clientRound = clientRoot.AddComponent<OnlineRoundCoordinator>();
-            hostRound.Initialize(hostLobby, hostRoot.AddComponent<Stage3Bootstrap>());
-            clientRound.Initialize(clientLobby, clientRoot.AddComponent<Stage3Bootstrap>());
+            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>());
+            clientRound.Initialize(clientLobby, clientRoot.AddComponent<GameBootstrap>());
             deadline = Time.realtimeSinceStartup + 5f;
             while ((clientLobby.Snapshot == null || hostLobby.Snapshot.Racers.Length != 2) &&
                    Time.realtimeSinceStartup < deadline)
@@ -122,7 +119,14 @@ namespace ReReVolt.Tests.Online
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.Start });
             Assert.That(hostLobby.LastError, Is.EqualTo(OnlineError.None));
 
-            var world = hostRoot.GetComponent<OnlineRaceHostWorld>();
+            OnlineRaceHostWorld world = null;
+            deadline = Time.realtimeSinceStartup + 10f;
+            while (world == null && Time.realtimeSinceStartup < deadline)
+            {
+                TickLobbies();
+                yield return null;
+                world = hostRoot.GetComponent<OnlineRaceHostWorld>();
+            }
             Assert.That(world, Is.Not.Null);
             Assert.That(world.RacerCount, Is.EqualTo(3));
             AIDriverController[] drivers = world.GetComponentsInChildren<AIDriverController>(true);

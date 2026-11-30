@@ -5,7 +5,7 @@ using Core;
 namespace ReReVolt.Online.Contracts
 {
     public enum OnlinePhase { Lobby, Countdown, Racing, Results, Loading }
-    public enum LobbyAction { AddHuman, RemoveHuman, SetReady, SelectTrack, SetBots, Start, Rematch, SetHandlingModel }
+    public enum LobbyAction { AddHuman, RemoveHuman, SetReady, SelectTrack, SetBots, Start, Rematch, SetHandlingModel, SetVehicleFamily }
     public enum OnlineError
     {
         None, WrongEpoch, StaleRevision, UnknownPeer, NotHost, NotOwner, Capacity,
@@ -23,6 +23,7 @@ namespace ReReVolt.Online.Contracts
         public bool Ready;
         public int BotCount;
         public int HandlingModel;
+        public int VehicleFamily;
         public string TrackId;
     }
 
@@ -34,6 +35,7 @@ namespace ReReVolt.Online.Contracts
         public int Slot;
         public bool Bot;
         public bool Ready;
+        public int VehicleFamily;
     }
 
     [Serializable]
@@ -61,8 +63,13 @@ namespace ReReVolt.Online.Contracts
         private readonly Func<string, bool> requiresLoad;
         private readonly List<string> peers = new List<string>(4);
         private readonly HashSet<uint> ready = new HashSet<uint>();
+        private readonly Dictionary<uint, int> families = new Dictionary<uint, int>();
         private string track;
-        private int handlingModel;
+        // Keep existing wire IDs 2 (C) and 3 (D).
+        private int handlingModel = 3;
+        public static bool SupportsHandlingModel(int id) => id is 2 or 3;
+        // Stable wire indices match the four entries in VehicleFamilyCatalog. Zero remains Touring.
+        public static bool SupportsVehicleFamily(int id) => id is >= 0 and <= 3;
         public ulong Epoch => roster.Epoch;
         public ulong Revision { get; private set; }
         public uint Round { get; private set; }
@@ -107,6 +114,8 @@ namespace ReReVolt.Online.Contracts
         {
             if (authenticatedPeer == host || !peers.Contains(authenticatedPeer)) return false;
             roster.SetLocked(host, false, Epoch, roster.Revision);
+            foreach (var racer in roster.Snapshot())
+                if (racer.PeerId == authenticatedPeer) families.Remove(racer.Id);
             roster.RemovePeer(host, authenticatedPeer, Epoch, roster.Revision);
             peers.Remove(authenticatedPeer);
             Phase = OnlinePhase.Lobby;
@@ -146,7 +155,17 @@ namespace ReReVolt.Online.Contracts
                     if (owned <= 1) return OnlineError.InvalidCommand; // Leave the peer session to remove its final human.
                     rosterError = roster.RemoveHuman(authenticatedPeer, command.RacerId, Epoch, roster.Revision);
                     if (rosterError != OnlineRosterError.None) return Map(rosterError);
+                    families.Remove(command.RacerId);
                     Changed();
+                    return OnlineError.None;
+                case LobbyAction.SetVehicleFamily:
+                    if (!roster.OwnsHuman(authenticatedPeer, command.RacerId)) return OnlineError.NotOwner;
+                    if (!SupportsVehicleFamily(command.VehicleFamily)) return OnlineError.InvalidCommand;
+                    int previousFamily = families.TryGetValue(command.RacerId, out var family) ? family : 0;
+                    if (previousFamily == command.VehicleFamily) return OnlineError.None;
+                    if (command.VehicleFamily == 0) families.Remove(command.RacerId);
+                    else families[command.RacerId] = command.VehicleFamily;
+                    Revision++;
                     return OnlineError.None;
                 case LobbyAction.SetReady:
                     if (!roster.OwnsHuman(authenticatedPeer, command.RacerId)) return OnlineError.NotOwner;
@@ -169,7 +188,7 @@ namespace ReReVolt.Online.Contracts
                     return OnlineError.None;
                 case LobbyAction.SetHandlingModel:
                     if (authenticatedPeer != host) return OnlineError.NotHost;
-                    if (command.HandlingModel < 0 || command.HandlingModel > 3)
+                    if (!SupportsHandlingModel(command.HandlingModel))
                         return OnlineError.InvalidCommand;
                     if (handlingModel == command.HandlingModel) return OnlineError.None;
                     handlingModel = command.HandlingModel;
@@ -233,7 +252,8 @@ namespace ReReVolt.Online.Contracts
             for (int i = 0; i < racers.Length; i++)
                 result[i] = new LobbyRacer { Id = racers[i].Id, Peer = racers[i].PeerId,
                     Slot = racers[i].LocalSlot.HasValue ? racers[i].LocalSlot.Value : -1,
-                    Bot = racers[i].IsBot, Ready = racers[i].IsBot || ready.Contains(racers[i].Id) };
+                    Bot = racers[i].IsBot, Ready = racers[i].IsBot || ready.Contains(racers[i].Id),
+                    VehicleFamily = families.TryGetValue(racers[i].Id, out var family) ? family : 0 };
             return new LobbySnapshot { Epoch = Epoch, Revision = Revision, Round = Round,
                 HostPeer = host, TrackId = track, TrackContentRevision = trackRevision(track),
                 HandlingModel = handlingModel,

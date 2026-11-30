@@ -58,6 +58,7 @@ public static class OpenAuthoredTrackPlaytestCommand
             throw new InvalidOperationException("Register this saved track for play first. Baked built-in tracks must be activated.");
         int checkpointCount = authoring.GetComponentsInChildren<RaceCheckpoint>(true).Length;
         if (!string.Equals(definition.ContentRevision, authoring.ContentRevision, StringComparison.Ordinal) ||
+            definition.RaceFormat != authoring.RaceFormat ||
             definition.LapCount != authoring.Laps || definition.OrderedCheckpointCount != checkpointCount)
             throw new InvalidOperationException("Track metadata changed. Sync its registration and content revision first.");
         if (!EditorBuildSettings.scenes.Any(entry => entry.enabled &&

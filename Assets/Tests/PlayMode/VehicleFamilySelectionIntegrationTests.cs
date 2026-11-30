@@ -19,7 +19,7 @@ namespace Tests.PlayMode
         private VisualStyleController style;
         private RaceManager race;
         private VehicleManager roster;
-        private Stage3RacePresentation presentation;
+        private LocalRacePresentation presentation;
         private Keyboard keyboard;
         private GameObject bootstrapGameManager;
 
@@ -33,7 +33,7 @@ namespace Tests.PlayMode
             Assert.That(race.ConfigureRace(1, 1), Is.True);
             roster = root.AddComponent<VehicleManager>();
             Assert.That(roster.Configure(race, null, null, null, style), Is.True);
-            presentation = root.AddComponent<Stage3RacePresentation>();
+            presentation = root.AddComponent<LocalRacePresentation>();
             presentation.Configure(race, roster, style);
             keyboard = InputSystem.AddDevice<Keyboard>();
         }
@@ -62,8 +62,9 @@ namespace Tests.PlayMode
             RacerState racer = keyboardPlayer.Racer;
             ChaseCamera chase = keyboardPlayer.ChaseCamera;
             HandlingModelId handling = vehicle.SelectedHandlingModel;
-            Transform identityMarker = keyboardPlayer.FamilyVisual.PresentationPivot.Find("PlayerIdentityMarker_P1");
-            Assert.That(identityMarker, Is.Not.Null);
+            Transform pivot = keyboardPlayer.FamilyVisual.PresentationPivot;
+            Assert.That(pivot.Find("PlayerIdentityMarker_P1"), Is.Null);
+            style.SetMode(VisualStyleMode.Clean3D);
             Renderer wheelVisual = vehicle.transform.Find("Wheel_FL/WheelVisual").GetComponent<Renderer>();
             Material retainedVehicleMaterial = Resources.Load<Material>("VehicleOpaqueMaterial");
             Assert.That(retainedVehicleMaterial, Is.Not.Null);
@@ -74,6 +75,11 @@ namespace Tests.PlayMode
                     "Code-built vehicle parts need a retained URP material in player builds.");
             Transform wheelOutline = wheelVisual.transform.Find("WheelVisual_InkOutline");
             Assert.That(wheelOutline, Is.Not.Null);
+            MeshFilter tire = wheelVisual.GetComponent<MeshFilter>();
+            MeshFilter hub = wheelVisual.transform.Find("WheelHub").GetComponent<MeshFilter>();
+            Mesh touringTire = tire.sharedMesh;
+            Mesh touringHub = hub.sharedMesh;
+            style.SetMode(VisualStyleMode.FullInk);
 
             Color playerColor = new Color(.17f, .64f, .91f);
             ApplyColor(keyboardPlayer.FamilyVisual.ColorableBodyRenderers, playerColor);
@@ -101,7 +107,14 @@ namespace Tests.PlayMode
             Assert.That(style.OutlineObjectCount,
                 Is.EqualTo(outlinesBefore - oldFamilyRendererCount + newFamilyRendererCount));
             Assert.That(wheelVisual.transform.Find("WheelVisual_InkOutline"), Is.SameAs(wheelOutline),
-                "Family replacement must not enumerate or rebuild controller-owned wheel outlines.");
+                "Family replacement keeps the controller-owned wheel outline.");
+            Assert.That(tire.sharedMesh, Is.Not.SameAs(touringTire));
+            Assert.That(hub.sharedMesh, Is.Not.SameAs(touringHub));
+            Assert.That(tire.sharedMesh, Is.SameAs(Resources.Load<Mesh>("VehicleArt/ClubDrift/Tire")));
+            Assert.That(hub.sharedMesh, Is.SameAs(Resources.Load<Mesh>("VehicleArt/ClubDrift/WheelHub")));
+            Assert.That(wheelOutline.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(tire.sharedMesh));
+            Assert.That(hub.transform.Find("WheelHub_InkOutline").GetComponent<MeshFilter>().sharedMesh,
+                Is.SameAs(hub.sharedMesh));
             foreach (Renderer colorable in keyboardPlayer.FamilyVisual.ColorableBodyRenderers)
                 AssertPropertyColor(colorable, playerColor);
 
@@ -111,10 +124,8 @@ namespace Tests.PlayMode
             Assert.That(keyboardPlayer.Racer, Is.SameAs(racer));
             Assert.That(keyboardPlayer.ChaseCamera, Is.SameAs(chase));
             Assert.That(vehicle.SelectedHandlingModel, Is.EqualTo(handling));
-            Assert.That(keyboardPlayer.FamilyVisual.PresentationPivot.Find("PlayerIdentityMarker_P1"),
-                Is.SameAs(identityMarker), "Family replacement must preserve the stable player marker.");
-            foreach (Renderer markerRenderer in identityMarker.GetComponentsInChildren<Renderer>(true))
-                Assert.That(keyboardPlayer.FamilyVisual.SourceRenderers, Has.None.SameAs(markerRenderer));
+            Assert.That(keyboardPlayer.FamilyVisual.PresentationPivot, Is.SameAs(pivot));
+            Assert.That(pivot.Find("PlayerIdentityMarker_P1"), Is.Null);
 
             yield return PressPad(pad, GamepadButton.DpadDown);
             Assert.That(keyboardPlayer.FamilyVisual.FamilyId, Is.EqualTo(VehicleFamilyId.Drift));
@@ -124,8 +135,8 @@ namespace Tests.PlayMode
             Assert.That(lastChanged, Is.SameAs(gamepadPlayer));
 
             string lobbyText = FindText("PlayersAndControls");
-            Assert.That(lobbyText, Does.Contain("P1  KEYBOARD  MODEL A  READY  DRIFT"));
-            Assert.That(lobbyText, Does.Contain("P2  GAMEPAD  MODEL A  READY  BUGGY"));
+            Assert.That(lobbyText, Does.Contain("P1  KEYBOARD  MODEL D  READY  DRIFT"));
+            Assert.That(lobbyText, Does.Contain("P2  GAMEPAD  MODEL D  READY  BUGGY"));
             Assert.That(lobbyText, Does.Contain("LOBBY CAR: UP/DOWN OR W/S"));
         }
 
@@ -136,10 +147,8 @@ namespace Tests.PlayMode
             Assert.That(roster.TryJoinKeyboard(keyboard, out LocalPlayer first), Is.True);
             Assert.That(roster.TryJoinGamepad(pad, out LocalPlayer second), Is.True);
             yield return Frames();
-            Transform firstIdentity = first.FamilyVisual.PresentationPivot.Find("PlayerIdentityMarker_P1");
-            Transform secondIdentity = second.FamilyVisual.PresentationPivot.Find("PlayerIdentityMarker_P2");
-            Assert.That(firstIdentity, Is.Not.Null);
-            Assert.That(secondIdentity, Is.Not.Null);
+            Transform firstPivot = first.FamilyVisual.PresentationPivot;
+            Transform secondPivot = second.FamilyVisual.PresentationPivot;
             Assert.That(roster.TryCycleVehicleFamily(first.PlayerIndex, 1), Is.True);
             Assert.That(roster.TryCycleVehicleFamily(second.PlayerIndex, -1), Is.True);
             AssertFamilies(VehicleFamilyId.Buggy, VehicleFamilyId.Drift);
@@ -165,7 +174,7 @@ namespace Tests.PlayMode
 
             yield return Press(Key.Enter);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
-            Assert.That(FindText("RaceData"), Does.Contain("P1   MODEL A   BUGGY"));
+            Assert.That(FindText("RaceData"), Does.Contain("P1   MODEL D   BUGGY"));
             Assert.That(roster.TryCycleVehicleFamily(first.PlayerIndex, 1), Is.False);
             yield return Press(Key.S);
             AssertFamilies(VehicleFamilyId.Buggy, VehicleFamilyId.Drift);
@@ -193,9 +202,39 @@ namespace Tests.PlayMode
             yield return Press(Key.Escape);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Idle));
             AssertFamilies(VehicleFamilyId.Buggy, VehicleFamilyId.Drift);
-            Assert.That(first.FamilyVisual.PresentationPivot.Find("PlayerIdentityMarker_P1"), Is.SameAs(firstIdentity));
-            Assert.That(second.FamilyVisual.PresentationPivot.Find("PlayerIdentityMarker_P2"), Is.SameAs(secondIdentity));
-            Assert.That(FindText("PlayersAndControls"), Does.Contain("MODEL A  READY  BUGGY"));
+            Assert.That(first.FamilyVisual.PresentationPivot, Is.SameAs(firstPivot));
+            Assert.That(second.FamilyVisual.PresentationPivot, Is.SameAs(secondPivot));
+            Assert.That(FindText("PlayersAndControls"), Does.Contain("MODEL D  READY  BUGGY"));
+        }
+
+        [UnityTest]
+        public IEnumerator WheelVisualsFollowSuspensionWhileCountdownLocksInput()
+        {
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.SetParent(root.transform, false);
+            floor.transform.localPosition = Vector3.down * .1f;
+            floor.transform.localScale = new Vector3(10f, .2f, 10f);
+            Physics.SyncTransforms();
+            Assert.That(roster.TryJoinKeyboard(keyboard, out LocalPlayer player), Is.True);
+            Assert.That(race.StartRace(), Is.True);
+
+            VehicleController vehicle = player.Vehicle;
+            WheelCollider[] wheels = vehicle.GetComponentsInChildren<WheelCollider>();
+            float deadline = Time.realtimeSinceStartup + 1.5f;
+            while (!System.Array.TrueForAll(wheels, wheel => wheel.isGrounded) && Time.realtimeSinceStartup < deadline)
+                yield return new WaitForFixedUpdate();
+            Assert.That(System.Array.TrueForAll(wheels, wheel => wheel.isGrounded), Is.True);
+            yield return new WaitForSeconds(.25f);
+            Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
+
+            foreach (WheelCollider wheel in wheels)
+            {
+                wheel.GetWorldPose(out Vector3 center, out _);
+                Transform tire = wheel.transform.Find("WheelVisual");
+                float visualBottom = (tire.position - vehicle.transform.up * (wheel.radius * tire.localScale.y)).y;
+                float simulatedBottom = (center - vehicle.transform.up * wheel.radius).y;
+                Assert.That(visualBottom, Is.EqualTo(simulatedBottom).Within(.025f), wheel.name);
+            }
         }
 
         [UnityTest]
@@ -203,7 +242,7 @@ namespace Tests.PlayMode
         {
             Object.DestroyImmediate(root);
             root = new GameObject("MarkerlessBootstrapTest");
-            Stage3Bootstrap bootstrap = root.AddComponent<Stage3Bootstrap>();
+            GameBootstrap bootstrap = root.AddComponent<GameBootstrap>();
             Assert.That(bootstrap.InitializeNow(), Is.True);
             AssertSingleEnabledAudioListener("after bootstrap initialization");
             bootstrapGameManager = GameManager.Instance != null ? GameManager.Instance.gameObject : null;

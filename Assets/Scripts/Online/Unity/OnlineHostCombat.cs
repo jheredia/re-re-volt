@@ -12,9 +12,6 @@ namespace ReReVolt.Online.Unity
     public sealed class OnlineHostCombat
     {
         private const int MaximumLiveWeapons = 16;
-        private const float BoltSpeed = 32f, BoltLifetime = 3f, BoltRadius = .3f;
-        private const float OilLifetime = 9f, OilRadius = 1.35f, OilArming = .6f, OilShooterGrace = 1.2f;
-        private const double ImpactDuration = 1, OilDuration = 2.5, RecoveryGrace = .75;
 
         private sealed class Racer
         {
@@ -23,6 +20,7 @@ namespace ReReVolt.Online.Unity
             internal Rigidbody Body;
             internal RacerState Progress;
             internal double ImpactUntil, OilUntil, SafeUntil;
+            internal Action<Vector3, Vector3> WallGrind;
         }
 
         private sealed class LiveWeapon
@@ -60,7 +58,10 @@ namespace ReReVolt.Online.Unity
             if (vehicle == null || body == null || progress == null) throw new ArgumentNullException();
             for (int i = 0; i < racers.Count; i++)
                 if (racers[i].Id == id) throw new ArgumentException("Racer ID already registered.", nameof(id));
-            racers.Add(new Racer { Id = id, Vehicle = vehicle, Body = body, Progress = progress });
+            var racer = new Racer { Id = id, Vehicle = vehicle, Body = body, Progress = progress };
+            racer.WallGrind = (point, _) => RecordWallGrind(racer, point);
+            vehicle.WallGrindObserved += racer.WallGrind;
+            racers.Add(racer);
         }
 
         public bool TryFire(uint shooterId)
@@ -77,8 +78,9 @@ namespace ReReVolt.Online.Unity
             Vector3 position;
             Vector3 direction;
             if (kind == WeaponKind.Bolt)
-                position = CombatWeaponPlacement.ResolveBolt(car, forward, drivableMask, BoltRadius, out direction);
-            else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, out position, out direction))
+                position = CombatWeaponPlacement.ResolveBolt(car, forward, drivableMask, CombatTuning.BoltRadius, out direction);
+            else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, CombatTuning.OilRadius,
+                out position, out direction))
                 return false;
             if (!inventory.TryFire(shooterId, race.ElapsedTime, out kind)) return false;
             weapons.Add(new LiveWeapon { Id = ++nextWeaponId, ShooterId = shooterId, Kind = kind,
@@ -119,7 +121,7 @@ namespace ReReVolt.Online.Unity
             Racer racer = Find(racerId);
             if (racer == null) return;
             racer.ImpactUntil = racer.OilUntil = 0;
-            racer.SafeUntil = SimulationTime + RecoveryGrace;
+            racer.SafeUntil = SimulationTime + CombatTuning.RecoveryGrace;
             if (racer.Vehicle != null) racer.Vehicle.ClearCombatModifiers();
         }
 
@@ -137,7 +139,12 @@ namespace ReReVolt.Online.Unity
         public void Clear()
         {
             for (int i = 0; i < racers.Count; i++)
-                if (racers[i].Vehicle != null) racers[i].Vehicle.ClearCombatModifiers();
+            {
+                Racer racer = racers[i];
+                if (racer.Vehicle == null) continue;
+                racer.Vehicle.WallGrindObserved -= racer.WallGrind;
+                racer.Vehicle.ClearCombatModifiers();
+            }
             racers.Clear();
             weapons.Clear();
             SimulationTime = 0;
@@ -149,20 +156,20 @@ namespace ReReVolt.Online.Unity
         private bool StepWeapon(LiveWeapon weapon, float delta)
         {
             weapon.Age += delta;
-            if (weapon.Age >= (weapon.Kind == WeaponKind.Bolt ? BoltLifetime : OilLifetime)) return false;
+            if (weapon.Age >= (weapon.Kind == WeaponKind.Bolt ? CombatTuning.BoltLifetime : CombatTuning.OilLifetime)) return false;
             return weapon.Kind == WeaponKind.Bolt ? StepBolt(weapon, delta) : StepOil(weapon);
         }
 
         private bool StepBolt(LiveWeapon weapon, float delta)
         {
-            int count = Physics.OverlapSphereNonAlloc(weapon.Position, BoltRadius, overlaps, ~0,
+            int count = Physics.OverlapSphereNonAlloc(weapon.Position, CombatTuning.BoltRadius, overlaps, ~0,
                 QueryTriggerInteraction.Ignore);
             if (count == overlaps.Length) return false;
             for (int i = 0; i < count; i++)
                 if (!IsShooter(weapon, overlaps[i])) { Impact(weapon, overlaps[i], weapon.Position); return false; }
 
-            float distance = BoltSpeed * delta;
-            count = Physics.SphereCastNonAlloc(weapon.Position, BoltRadius, weapon.Direction, hits, distance,
+            float distance = CombatTuning.BoltSpeed * delta;
+            count = Physics.SphereCastNonAlloc(weapon.Position, CombatTuning.BoltRadius, weapon.Direction, hits, distance,
                 ~0, QueryTriggerInteraction.Ignore);
             if (count == hits.Length) return false;
             int nearest = -1;
@@ -181,22 +188,22 @@ namespace ReReVolt.Online.Unity
 
         private bool StepOil(LiveWeapon weapon)
         {
-            if (weapon.Age < OilArming) return true;
+            if (weapon.Age < CombatTuning.OilArmingDelay) return true;
             Vector3 center = weapon.Position + weapon.Direction * .35f;
-            int count = Physics.OverlapBoxNonAlloc(center, new Vector3(OilRadius, .5f, OilRadius), overlaps,
+            int count = Physics.OverlapBoxNonAlloc(center, new Vector3(CombatTuning.OilRadius, .5f, CombatTuning.OilRadius), overlaps,
                 CombatWeaponPlacement.OilRotation(weapon.Direction), ~0, QueryTriggerInteraction.Ignore);
             if (count == overlaps.Length) return false;
             // Locked roster order gives simultaneous entrants a stable resolution order.
             for (int racerIndex = 0; racerIndex < racers.Count; racerIndex++)
             {
                 Racer target = racers[racerIndex];
-                if (target.Id == weapon.ShooterId && weapon.Age < OilShooterGrace) continue;
+                if (target.Id == weapon.ShooterId && weapon.Age < CombatTuning.OilShooterGrace) continue;
                 for (int i = 0; i < count; i++)
                 {
                     Collider collider = overlaps[i];
                     if (collider == null || collider.attachedRigidbody != target.Body) continue;
                     Vector3 nearest = collider.ClosestPoint(center);
-                    if (Vector3.ProjectOnPlane(nearest - weapon.Position, weapon.Direction).sqrMagnitude > OilRadius * OilRadius)
+                    if (Vector3.ProjectOnPlane(nearest - weapon.Position, weapon.Direction).sqrMagnitude > CombatTuning.OilRadius * CombatTuning.OilRadius)
                         continue;
                     if (TryHit(weapon, target))
                     {
@@ -225,16 +232,28 @@ namespace ReReVolt.Online.Unity
                 Kind = kind, Position = new WorldVector(point.x, point.y, point.z) });
         }
 
+        private void RecordWallGrind(Racer racer, Vector3 point)
+        {
+            if (!CanSimulate || racer.Progress.IsFinished) return;
+            if (events.Count == 16)
+            {
+                int oldestGrind = events.FindIndex(effect => effect.Kind == DrivingCombatEventKind.WallGrind);
+                events.RemoveAt(Math.Max(0, oldestGrind));
+            }
+            events.Add(new DrivingCombatEvent { Id = ++nextEventId, ShooterId = racer.Id,
+                Kind = DrivingCombatEventKind.WallGrind, Position = new WorldVector(point.x, point.y, point.z) });
+        }
+
         private bool TryHit(LiveWeapon weapon, Racer target)
         {
             if (target.Progress.IsFinished || target.Vehicle == null || SimulationTime < target.SafeUntil) return false;
             if (weapon.Kind == WeaponKind.Bolt)
             {
-                target.ImpactUntil = SimulationTime + ImpactDuration;
+                target.ImpactUntil = SimulationTime + BoltImpactResponse.DisruptionSeconds;
                 target.Body.linearVelocity = BoltImpactResponse.VelocityAfterHit(
-                    target.Body.linearVelocity, 3f);
+                    target.Body.linearVelocity, BoltImpactResponse.MaximumSpeedLoss);
             }
-            else target.OilUntil = SimulationTime + OilDuration;
+            else target.OilUntil = SimulationTime + CombatTuning.OilDuration;
             ApplyModifiers(target);
             HitCount++;
             return true;
@@ -245,9 +264,9 @@ namespace ReReVolt.Online.Unity
             if (racer.Vehicle == null) return;
             bool oil = SimulationTime < racer.OilUntil;
             bool impact = SimulationTime < racer.ImpactUntil;
-            racer.Vehicle.SetCombatModifiers(oil ? .18f : 1f,
-                impact ? .25f : oil ? .65f : 1f,
-                Mathf.Min(impact ? .5f : 1f, oil ? .45f : 1f));
+            racer.Vehicle.SetCombatModifiers(oil ? CombatTuning.OilGripMultiplier : 1f,
+                impact ? BoltImpactResponse.MotorMultiplier : oil ? CombatTuning.OilMotorMultiplier : 1f,
+                Mathf.Min(impact ? CombatTuning.BoltSteeringMultiplier : 1f, oil ? CombatTuning.OilSteeringMultiplier : 1f));
         }
 
         private bool IsShooter(LiveWeapon weapon, Collider collider) =>

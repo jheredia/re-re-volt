@@ -18,7 +18,7 @@ namespace Tests.PlayMode
         private GameObject root;
         private RaceManager race;
         private VehicleManager roster;
-        private Stage3RacePresentation hud;
+        private LocalRacePresentation hud;
         private WeaponManager combat;
         private RcAudioPresentation audio;
         private PrototypeCircuitBuilder.Result circuit;
@@ -48,7 +48,7 @@ namespace Tests.PlayMode
             roster = root.AddComponent<VehicleManager>();
             Assert.That(roster.Configure(race, circuit.Grid, null, lobbyCamera), Is.True);
             roster.PlayerJoined += player => player.Recovery.ConfigureGroundMask(circuit.DrivableMask);
-            hud = root.AddComponent<Stage3RacePresentation>();
+            hud = root.AddComponent<LocalRacePresentation>();
             hud.Configure(race, roster);
             combat = root.AddComponent<WeaponManager>();
             combat.Configure(race, roster, hud, circuit.DrivableMask);
@@ -97,7 +97,7 @@ namespace Tests.PlayMode
                 LocalPlayer player = roster.Players[i];
                 Assert.That(player.Vehicle.GetComponents<VehicleImpactAudioEmitter>().Length, Is.EqualTo(1));
                 Assert.That(player.Vehicle.GetComponent<Rigidbody>().mass, Is.EqualTo(150f));
-                Assert.That(player.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.A));
+                Assert.That(player.Vehicle.SelectedHandlingModel, Is.EqualTo(HandlingModelId.D));
             }
 
             yield return new WaitForSecondsRealtime(.1f);
@@ -180,6 +180,62 @@ namespace Tests.PlayMode
             Assert.That(remainingObserverReceivedImpact, Is.True,
                 "The retained shared adapter must still notify presentation observers after audio teardown.");
             Assert.That(EnabledListenerCount(), Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RampContactDoesNotPlayCrashButWallContactDoes()
+        {
+            Assert.That(roster.TryJoinKeyboard(keyboard, out LocalPlayer player), Is.True);
+            Assert.That(race.StartRace(), Is.True);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(race.RaceRunning, Is.True);
+
+            VehicleController vehicle = player.Vehicle;
+            vehicle.enabled = false;
+            foreach (WheelCollider wheel in vehicle.GetComponentsInChildren<WheelCollider>()) wheel.enabled = false;
+            Rigidbody body = vehicle.GetComponent<Rigidbody>();
+            body.useGravity = false;
+            VehicleImpactPayload observed = default;
+            vehicle.GetComponent<VehicleImpactAudioEmitter>().ImpactObserved += payload => observed = payload;
+            Vector3 origin = new(100f, 100f, 100f);
+
+            GameObject ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ramp.transform.SetParent(root.transform, false);
+            ramp.transform.SetPositionAndRotation(origin, Quaternion.Euler(-25f, 0f, 0f));
+            ramp.transform.localScale = new Vector3(4f, .25f, 4f);
+            ramp.layer = PrototypeCircuitBuilder.DrivableLayer;
+            Vector3 approach = new(0f, .7f, -.8f);
+            Vector3 rampVelocity = new(0f, -6f, 8f);
+            int beforeRamp = audio.AcceptedCueCount;
+            yield return Hit(ramp.GetComponent<Collider>(), origin + approach, rampVelocity);
+            Assert.That(audio.AcceptedCueCount, Is.EqualTo(beforeRamp), "A chassis tap on the ramp is road contact.");
+
+            GameObject propRamp = Object.Instantiate(ramp, origin + Vector3.right * 5f, ramp.transform.rotation, root.transform);
+            propRamp.layer = 0;
+            propRamp.AddComponent<TrackSurfaceMarker>().Configure(TrackSurfaceKind.Cardboard);
+            yield return Hit(propRamp.GetComponent<Collider>(), propRamp.transform.position + approach, rampVelocity);
+            Assert.That(audio.AcceptedCueCount, Is.EqualTo(beforeRamp), "The top of a marked ramp is also a ground contact.");
+
+            GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.SetParent(root.transform, false);
+            wall.transform.position = origin + Vector3.right * 10f;
+            wall.transform.localScale = new Vector3(4f, 3f, .3f);
+            yield return Hit(wall.GetComponent<Collider>(), wall.transform.position - Vector3.forward * 2f,
+                Vector3.forward * 10f);
+            Assert.That(audio.LastCue, Is.EqualTo(AudioCueId.HeavyImpact));
+
+            IEnumerator Hit(Collider surface, Vector3 start, Vector3 velocity)
+            {
+                vehicle.Teleport(new Pose(start, Quaternion.identity));
+                Physics.SyncTransforms();
+                body.linearVelocity = velocity;
+                float timeout = Time.realtimeSinceStartup + 1f;
+                while (observed.OtherCollider != surface && Time.realtimeSinceStartup < timeout)
+                    yield return new WaitForFixedUpdate();
+                Assert.That(observed.OtherCollider, Is.SameAs(surface));
+                Assert.That(observed.Impulse, Is.GreaterThan(8f));
+            }
         }
 
         [UnityTest]

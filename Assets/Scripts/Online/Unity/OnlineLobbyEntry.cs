@@ -15,9 +15,9 @@ using Vehicle;
 namespace ReReVolt.Online.Unity
 {
     /// <summary>Opt-in, controller-navigable lobby for the host-owned online round.</summary>
-    public sealed class OnlineLobbyEntry : MonoBehaviour
+    public sealed partial class OnlineLobbyEntry : MonoBehaviour, IClubOnlineMenu
     {
-        private Stage3Bootstrap bootstrap;
+        private GameBootstrap bootstrap;
         private RelayLobbyConnection connection;
         private OnlineLobbySession lobby;
         private OnlineLobbyProtocol protocol;
@@ -50,7 +50,7 @@ namespace ReReVolt.Online.Unity
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
-            if (!Stage3Bootstrap.IsRuntimeEntryScene(SceneManager.GetActiveScene().name) ||
+            if (!GameBootstrap.IsRuntimeEntryScene(SceneManager.GetActiveScene().name) ||
                 FindAnyObjectByType<OnlineLobbyEntry>() != null) return;
             new GameObject("Online Private Lobby").AddComponent<OnlineLobbyEntry>();
         }
@@ -63,12 +63,20 @@ namespace ReReVolt.Online.Unity
 
         private void Update()
         {
-            if (bootstrap == null) bootstrap = FindAnyObjectByType<Stage3Bootstrap>();
+            if (bootstrap == null) bootstrap = FindAnyObjectByType<GameBootstrap>();
             if (bootstrap == null || bootstrap.VehicleManager == null || bootstrap.RaceManager == null) return;
             bool emptyTitle = bootstrap.RaceManager.CurrentState == RaceManager.RaceState.Idle &&
                 bootstrap.VehicleManager.Players.Count == 0;
-            if (titleHint == null) BuildTitleHint();
-            titleHint.SetActive(!visible && emptyTitle);
+            if (bootstrap.ClubMenu != null)
+            {
+                bootstrap.ClubMenu.Online = this;
+                if (!visible) return;
+            }
+            else
+            {
+                if (titleHint == null) BuildTitleHint();
+                titleHint.SetActive(!visible && emptyTitle);
+            }
             Keyboard keyboard = Keyboard.current;
             bool open = keyboard != null && keyboard.f8Key.wasPressedThisFrame;
             bool up = keyboard != null && keyboard.upArrowKey.wasPressedThisFrame;
@@ -103,6 +111,7 @@ namespace ReReVolt.Online.Unity
                     failure = protocol.TerminalMessage;
                     DisposeProtocol();
                     _ = lobby.ConnectionLostAsync();
+                    if (bootstrap.ClubMenu != null) clubLeaving = true;
                 }
             }
             if (leaveAfterFailedClientRound)
@@ -110,6 +119,11 @@ namespace ReReVolt.Online.Unity
                 leaveAfterFailedClientRound = false;
                 Leave(); // A failed client cannot remain a ghost racer in the host's locked round.
                 nextRefresh = 0;
+            }
+            if (bootstrap.ClubMenu != null)
+            {
+                UpdateClubMenu();
+                return;
             }
             bool roundInProgress = roundCoordinator != null && roundCoordinator.IsRoundActive &&
                 protocol?.Snapshot?.Phase != OnlinePhase.Results;
@@ -181,9 +195,12 @@ namespace ReReVolt.Online.Unity
             if (typingKeyboard != null) typingKeyboard.onTextInput += OnTextInput;
             visible = true;
             selection = 0;
-            BuildPanel();
-            panel.SetActive(true);
-            Refresh();
+            if (bootstrap.ClubMenu == null)
+            {
+                BuildPanel();
+                panel.SetActive(true);
+                Refresh();
+            }
         }
 
         private void Close()
@@ -201,7 +218,10 @@ namespace ReReVolt.Online.Unity
         {
             if (!visible || !enteringCode || code.Length >= 12) return;
             char value = char.ToUpperInvariant(character);
-            if (CodeAlphabet.IndexOf(value) >= 0) { code += value; nextRefresh = 0; }
+            if (CodeAlphabet.IndexOf(value) < 0) return;
+            code += value;
+            clubTypedCode = bootstrap?.ClubMenu != null;
+            nextRefresh = 0;
         }
 
         private async void Connect(bool host)
@@ -287,7 +307,7 @@ namespace ReReVolt.Online.Unity
                         Add("RACE HANDLING: " + HandlingModelCatalog.GetPublicLabel(
                                 (HandlingModelId)snapshot.HandlingModel) + " (CYCLE)",
                             () => Submit(new LobbyCommand { Action = LobbyAction.SetHandlingModel,
-                                HandlingModel = (snapshot.HandlingModel + 1) % 4 }));
+                                HandlingModel = (int)HandlingModelCatalog.Cycle((HandlingModelId)snapshot.HandlingModel) }));
                         Add("AI OPPONENTS: " + CountBots(snapshot) + " (CYCLE 0–3)",
                             () => Submit(new LobbyCommand { Action = LobbyAction.SetBots, BotCount = (CountBots(snapshot) + 1) % 4 }));
                         Add("START ONLINE RACE (ALL HUMANS READY)", () => TryStartOnlineRace(snapshot));
@@ -499,6 +519,8 @@ namespace ReReVolt.Online.Unity
             lobby?.Cancel();
             DisposeProtocol();
             if (visible) Close();
+            if (bootstrap != null && bootstrap.ClubMenu != null && ReferenceEquals(bootstrap.ClubMenu.Online, this))
+                bootstrap.ClubMenu.Online = null;
             if (titleHint != null) titleHint.SetActive(false);
             if (lobby != null && lobby.State == OnlineLobbySession.LobbyState.Joined) _ = lobby.LeaveAsync();
         }

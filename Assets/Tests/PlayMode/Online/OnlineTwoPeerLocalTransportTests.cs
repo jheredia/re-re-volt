@@ -129,8 +129,8 @@ namespace ReReVolt.Tests.Online
             clientLobby = new OnlineLobbyProtocol(clientNetwork, Time.realtimeSinceStartupAsDouble);
             hostRound = hostRoot.AddComponent<OnlineRoundCoordinator>();
             clientRound = clientRoot.AddComponent<OnlineRoundCoordinator>();
-            hostRound.Initialize(hostLobby, hostRoot.AddComponent<Stage3Bootstrap>());
-            clientRound.Initialize(clientLobby, clientRoot.AddComponent<Stage3Bootstrap>());
+            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>());
+            clientRound.Initialize(clientLobby, clientRoot.AddComponent<GameBootstrap>());
             deadline = Time.realtimeSinceStartup + 5f;
             while ((clientLobby.Snapshot == null || hostLobby.Snapshot.Racers.Length != 2) && Time.realtimeSinceStartup < deadline)
             { TickLobbies(); yield return null; }
@@ -143,7 +143,8 @@ namespace ReReVolt.Tests.Online
             float deadline = Time.realtimeSinceStartup + 5f;
             while (clientLobby.Snapshot?.TrackId != TrackCatalog.GlasshouseRooftopId && Time.realtimeSinceStartup < deadline)
             { TickLobbies(); yield return null; }
-            Assert.That(clientLobby.Snapshot.TrackContentRevision, Is.EqualTo("rooftop-v7"));
+            Assert.That(TrackCatalog.TryGet(TrackCatalog.GlasshouseRooftopId, out var track), Is.True);
+            Assert.That(clientLobby.Snapshot.TrackContentRevision, Is.EqualTo(track.ContentRevision));
             uint hostId = 0, clientId = 0;
             foreach (LobbyRacer racer in hostLobby.Snapshot.Racers)
                 if (racer.Peer == hostLobby.LocalPeer) hostId = racer.Id;
@@ -201,8 +202,8 @@ namespace ReReVolt.Tests.Online
             clientLobby = new OnlineLobbyProtocol(clientNetwork, Time.realtimeSinceStartupAsDouble);
             hostRound = hostRoot.AddComponent<OnlineRoundCoordinator>();
             clientRound = clientRoot.AddComponent<OnlineRoundCoordinator>();
-            hostRound.Initialize(hostLobby, hostRoot.AddComponent<Stage3Bootstrap>());
-            clientRound.Initialize(clientLobby, clientRoot.AddComponent<Stage3Bootstrap>());
+            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>());
+            clientRound.Initialize(clientLobby, clientRoot.AddComponent<GameBootstrap>());
             deadline = Time.realtimeSinceStartup + 5f;
             while ((clientLobby.Snapshot == null || hostLobby.Snapshot.Racers.Length != 2) &&
                    Time.realtimeSinceStartup < deadline)
@@ -229,15 +230,14 @@ namespace ReReVolt.Tests.Online
             Assert.That(IsReady(hostLobby.Snapshot, clientId), Is.True);
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.SetReady, RacerId = hostId, Ready = true });
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.Start });
-            Assert.That(hostRound.IsHostRound, Is.True);
-
-            deadline = Time.realtimeSinceStartup + 7f;
+            deadline = Time.realtimeSinceStartup + 10f;
             while ((!clientRound.IsRoundActive || clientLobby.Snapshot?.Phase != OnlinePhase.Racing) &&
                    Time.realtimeSinceStartup < deadline)
             {
                 TickLobbies();
                 yield return null;
             }
+            Assert.That(hostRound.IsHostRound, Is.True);
             Assert.That(clientRound.IsRoundActive, Is.True, "The admitted client must compose a visual-only round.");
             Assert.That(clientLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Racing));
             Assert.That(clientRoot.GetComponent<OnlineRaceClientPresentation>().LocalCameraCount, Is.EqualTo(1));
@@ -300,8 +300,8 @@ namespace ReReVolt.Tests.Online
             clientLobby = new OnlineLobbyProtocol(clientNetwork, Time.realtimeSinceStartupAsDouble);
             hostRound = hostRoot.AddComponent<OnlineRoundCoordinator>();
             clientRound = clientRoot.AddComponent<OnlineRoundCoordinator>();
-            hostRound.Initialize(hostLobby, hostRoot.AddComponent<Stage3Bootstrap>());
-            clientRound.Initialize(clientLobby, clientRoot.AddComponent<Stage3Bootstrap>());
+            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>());
+            clientRound.Initialize(clientLobby, clientRoot.AddComponent<GameBootstrap>());
             deadline = Time.realtimeSinceStartup + 5f;
             while ((clientLobby.Snapshot == null || hostLobby.Snapshot.Racers.Length != 2) &&
                    Time.realtimeSinceStartup < deadline)
@@ -372,8 +372,7 @@ namespace ReReVolt.Tests.Online
 
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.Start });
             Assert.That(hostLobby.LastError, Is.EqualTo(OnlineError.None));
-            Assert.That(hostRound.IsHostRound, Is.True);
-            deadline = Time.realtimeSinceStartup + 7f;
+            deadline = Time.realtimeSinceStartup + 10f;
             while ((!clientRound.IsRoundActive || clientLobby.Snapshot?.Phase != OnlinePhase.Racing) &&
                    Time.realtimeSinceStartup < deadline)
             {
@@ -382,6 +381,7 @@ namespace ReReVolt.Tests.Online
             }
             Assert.That(clientRound.IsRoundActive, Is.True);
             Assert.That(clientLobby.Snapshot.Phase, Is.EqualTo(OnlinePhase.Racing));
+            Assert.That(hostRound.IsHostRound, Is.True);
             Assert.That(hostRoot.GetComponent<OnlineRaceHostWorld>().RacerCount, Is.EqualTo(4));
             Assert.That(hostRoot.GetComponent<OnlineHostLocalPresentation>().LocalCameraCount, Is.EqualTo(2));
             Assert.That(clientRoot.GetComponent<OnlineRaceClientPresentation>().LocalCameraCount, Is.EqualTo(2));

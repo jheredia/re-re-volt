@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Presentation;
 using UnityEngine;
 
 namespace Core
@@ -39,13 +40,19 @@ namespace Core
         public event Action<IReadOnlyList<RacerState>> RaceCompleted;
 
         public RaceState CurrentState { get; private set; } = RaceState.Idle;
+        public TrackRaceFormat RaceFormat { get; private set; }
         public int TotalLaps => session?.TotalLaps ?? Mathf.Max(1, totalLaps);
         public int CheckpointCount => session?.CheckpointCount ?? Mathf.Max(1, checkpointCount);
         public float ElapsedTime => session?.ElapsedTime ?? 0f;
+        internal float LowestRecoveryRoadHeight { get; set; } = float.PositiveInfinity;
         /// <summary>Online composition owns its own session lifecycle; offline defaults remain global.</summary>
         public bool ControlsGlobalGameState { get; set; } = true;
         public bool RaceRunning => CurrentState == RaceState.Racing;
         public IReadOnlyList<RacerState> Racers => session?.Standings ?? Array.Empty<RacerState>();
+
+        internal static bool IsValidRaceFormat(TrackRaceFormat raceFormat, int laps) =>
+            (raceFormat == TrackRaceFormat.Circuit && laps >= 1) ||
+            (raceFormat == TrackRaceFormat.PointToPoint && laps == 1);
 
         private void Awake()
         {
@@ -79,29 +86,35 @@ namespace Core
         }
 
         /// <summary>Configures a runtime-built track before racers register.</summary>
-        public bool ConfigureRace(int laps, int orderedCheckpointCount)
+        public bool ConfigureRace(int laps, int orderedCheckpointCount,
+            TrackRaceFormat raceFormat = TrackRaceFormat.Circuit)
         {
             EnsureSession();
-            if (CurrentState != RaceState.Idle || session.RacerCount > 0 || laps < 1 || orderedCheckpointCount < 1)
+            if (CurrentState != RaceState.Idle || session.RacerCount > 0 || orderedCheckpointCount < 1 ||
+                !IsValidRaceFormat(raceFormat, laps))
             {
                 return false;
             }
 
             totalLaps = laps;
             checkpointCount = orderedCheckpointCount;
+            RaceFormat = raceFormat;
             CreateSession();
             return true;
         }
 
         /// <summary>Applies a lobby track change while retaining joined racer identities and device ownership.</summary>
-        public bool TryReconfigureIdleRace(int laps, int orderedCheckpointCount)
+        public bool TryReconfigureIdleRace(int laps, int orderedCheckpointCount,
+            TrackRaceFormat raceFormat = TrackRaceFormat.Circuit)
         {
             EnsureSession();
-            if (CurrentState != RaceState.Idle || laps < 1 || orderedCheckpointCount < 1 ||
+            if (CurrentState != RaceState.Idle || orderedCheckpointCount < 1 ||
+                !IsValidRaceFormat(raceFormat, laps) ||
                 !session.TryReconfigure(laps, orderedCheckpointCount))
                 return false;
             totalLaps = laps;
             checkpointCount = orderedCheckpointCount;
+            RaceFormat = raceFormat;
             return true;
         }
 

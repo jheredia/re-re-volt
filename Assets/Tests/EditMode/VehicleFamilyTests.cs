@@ -130,6 +130,71 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void ModelPrefabsUseTheDefaultScaleInLocalAndOnlineCars()
+        {
+            const float scale = .5625f;
+            Assert.That(VehicleModelPrefab.DefaultScale, Is.EqualTo(scale));
+            GameObject rig = Resources.Load<GameObject>("ClubVehiclePhysics");
+            Assert.That(rig, Is.Not.Null);
+            BoxCollider rigChassis = rig.GetComponent<BoxCollider>();
+            Assert.That(rig.GetComponent<VehicleController>().IsConfigured, Is.True);
+            foreach (VehicleFamilyDefinition family in VehicleFamilyCatalog.Definitions)
+            {
+                GameObject model = Resources.Load<GameObject>($"VehicleArt/Club{family.Id}/Model");
+                Assert.That(model, Is.Not.Null);
+                Assert.That(model.transform.localScale, Is.EqualTo(Vector3.one * scale));
+                Assert.That(model.GetComponentsInChildren<Collider>(true), Is.Empty);
+                Assert.That(model.transform.Find("Body").GetComponent<MeshFilter>().sharedMesh, Is.Not.Null);
+                Assert.That(model.transform.Find("Wheel_FL/WheelVisual/WheelHub"), Is.Not.Null);
+
+                Pose pose = new Pose(Vector3.zero, Quaternion.identity);
+                GameObject local = Track(PrototypeVehicleFactory.Create(pose, family.Id));
+                GameObject proxy = Track(PrototypeVehicleFactory.CreatePresentationProxy(pose, family.Id));
+                Assert.That(proxy.GetComponentsInChildren<Renderer>(true),
+                    Has.Length.EqualTo(proxy.GetComponent<VehicleFamilyVisual>().SourceRenderers.Count + 8));
+                Assert.That(local.transform.localScale, Is.EqualTo(Vector3.one));
+                Assert.That(local.GetComponent<BoxCollider>().size, Is.EqualTo(rigChassis.size));
+                Assert.That(local.GetComponent<BoxCollider>().center, Is.EqualTo(rigChassis.center));
+                Assert.That(local.transform.Find("Wheel_FL").GetComponent<WheelCollider>().radius, Is.EqualTo(.25f));
+                Assert.That(local.transform.Find("Wheel_FL/WheelVisual").localScale, Is.EqualTo(Vector3.one * scale));
+                Assert.That(GetFamilyPresentationPivot(local).Find("Body").localScale, Is.EqualTo(Vector3.one * scale));
+                Assert.That(GetFamilyPresentationPivot(proxy).Find("Body").localScale, Is.EqualTo(Vector3.one * scale));
+                Assert.That(GetFamilyPresentationPivot(proxy).Find("WheelVisual").localPosition.y,
+                    Is.EqualTo(-.309375f).Within(.0001f));
+            }
+        }
+
+        [Test]
+        public void FamilySwapUsesTheEditedPrefabScaleAndRetainsTheWheelObjects()
+        {
+            GameObject model = Resources.Load<GameObject>("VehicleArt/ClubRcTruck/Model");
+            Assert.That(model, Is.Not.Null);
+            Vector3 savedScale = model.transform.localScale;
+            try
+            {
+                model.transform.localScale = Vector3.one * .6f;
+                var pose = new Pose(Vector3.zero, Quaternion.identity);
+                GameObject car = Track(PrototypeVehicleFactory.Create(pose));
+                Transform tire = car.transform.Find("Wheel_FL/WheelVisual");
+                Transform pivot = GetFamilyPresentationPivot(car);
+                float tireContactY = tire.position.y - .25f * tire.localScale.y;
+
+                using var replacement = PrototypeVehicleFactory.PrepareFamilyVisualReplacement(car, VehicleFamilyId.RcTruck);
+                replacement.Commit();
+
+                Assert.That(GetFamilyPresentationPivot(car), Is.SameAs(pivot));
+                Assert.That(pivot.Find("Body").localScale, Is.EqualTo(Vector3.one * .6f));
+                Assert.That(car.transform.Find("Wheel_FL/WheelVisual"), Is.SameAs(tire));
+                Assert.That(tire.localScale, Is.EqualTo(Vector3.one * .6f));
+                Assert.That(tire.position.y - .25f * tire.localScale.y, Is.EqualTo(tireContactY).Within(.0001f));
+            }
+            finally
+            {
+                model.transform.localScale = savedScale;
+            }
+        }
+
+        [Test]
         public void FactoryRejectsUnknownFamilyBeforeCreatingAPlayerObject()
         {
             Assert.Throws<System.ArgumentOutOfRangeException>(() =>

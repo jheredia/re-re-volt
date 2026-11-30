@@ -28,7 +28,7 @@ namespace Tests.PlayMode
         private RaceManager race;
         private PrototypeCircuitBuilder.Result circuit;
         private VehicleManager roster;
-        private Stage3RacePresentation hud;
+        private LocalRacePresentation hud;
         private WeaponManager combat;
         private Texture2D foundersAtlas;
         private Texture2D neighborsAtlas;
@@ -46,14 +46,14 @@ namespace Tests.PlayMode
             circuit = PrototypeCircuitBuilder.Build(race, root.transform, style);
             roster = root.AddComponent<VehicleManager>();
             Assert.That(roster.Configure(race, circuit.Grid, null, null, style), Is.True);
-            hud = root.AddComponent<Stage3RacePresentation>();
+            hud = root.AddComponent<LocalRacePresentation>();
             foundersAtlas = new Texture2D(4, 4, TextureFormat.RGBA32, false)
                 { name = "Stage8FoundersAtlasTestDouble" };
             neighborsAtlas = new Texture2D(4, 4, TextureFormat.RGBA32, false)
                 { name = "Stage8NeighborsAtlasTestDouble" };
             hud.Configure(race, roster, style, new DriverPortraitAtlas(foundersAtlas, neighborsAtlas));
             combat = root.AddComponent<WeaponManager>();
-            combat.Configure(race, roster, hud, circuit.DrivableMask, style);
+            combat.Configure(race, roster, hud, circuit.DrivableMask, style, drawPickup: index => index % 2 == 0 ? WeaponKind.Bolt : WeaponKind.Oil);
 
             for (int i = 0; i < pads.Length; i++)
             {
@@ -80,15 +80,11 @@ namespace Tests.PlayMode
             foreach (VisualStyleMode mode in StyleModes)
             {
                 style.SetMode(mode);
-                for (int i = 0; i < combat.Pickups.Count; i++)
-                {
-                    WeaponKind expected = i % 2 == 0 ? WeaponKind.Bolt : WeaponKind.Oil;
-                    AssertPickupIdentity(combat.Pickups[i], expected);
-                }
-                Renderer boltShell = FindSourceRenderer(combat.Pickups[0].transform, "Pickup box");
-                Renderer oilShell = FindSourceRenderer(combat.Pickups[1].transform, "Pickup box");
-                Assert.That(ColorDistance(ReadColor(boltShell.sharedMaterial), ReadColor(oilShell.sharedMaterial)),
-                    Is.GreaterThan(.45f), $"{mode} must retain amber/violet pickup separation.");
+                foreach (PickupSpawner pickup in combat.Pickups)
+                    AssertMysteryCrate(pickup);
+                Renderer first = FindSourceRenderer(combat.Pickups[0].transform, "Pickup box");
+                Renderer second = FindSourceRenderer(combat.Pickups[1].transform, "Pickup box");
+                Assert.That(first.sharedMaterial, Is.SameAs(second.sharedMaterial));
             }
 
             yield return StartRace();
@@ -106,20 +102,19 @@ namespace Tests.PlayMode
                 for (int i = 0; i < players.Length; i++)
                 {
                     AssertHudIdentity(i, i % 2 == 0 ? WeaponKind.Bolt : WeaponKind.Oil);
-                    AssertVehicleIdentityMarker(i, mode);
+                    Assert.That(players[i].FamilyVisual.PresentationPivot.Find($"PlayerIdentityMarker_P{i + 1}"), Is.Null);
                 }
             }
         }
 
         [UnityTest]
-        public IEnumerator RespawnedPickupSwapsShapeTogetherWithAuthoritativeOffering()
+        public IEnumerator RespawnedPickupUsesTheSameMysteryCrate()
         {
             yield return StartRace();
             yield return Collect(players[0], 0, WeaponKind.Bolt);
-            Assert.That(combat.Pickups[0].Offering, Is.EqualTo(WeaponKind.Oil));
             yield return new WaitForSeconds(5.05f);
             Assert.That(combat.Pickups[0].IsAvailable, Is.True);
-            AssertPickupIdentity(combat.Pickups[0], WeaponKind.Oil);
+            AssertMysteryCrate(combat.Pickups[0]);
         }
 
         [UnityTest]
@@ -153,19 +148,27 @@ namespace Tests.PlayMode
                 Assert.That(boltCandidate.VisibilityOwner, Is.SameAs(players[0].Vehicle.transform));
                 Assert.That(players[0].ChaseCamera.GetComponent<NearCameraPresentationOcclusion>()
                     .WouldOcclude(boltCandidate), Is.False,
-                    "The firing camera must retain its own forward Bolt presentation.");
+                    "The firing camera must retain its own forward Firework presentation.");
                 Assert.That(SourceRendererCount(bolt.transform), Is.EqualTo(WeaponManager.BoltLiveRendererBudget));
                 Assert.That(SourceRendererCount(oil.transform), Is.EqualTo(WeaponManager.OilLiveRendererBudget));
                 AssertNoEnabledPresentationColliders(bolt.transform);
                 AssertNoEnabledPresentationColliders(oil.transform);
-                Assert.That(bolt.transform.Find("Bolt left chevron"), Is.Not.Null);
+                Assert.That(bolt.transform.Find("Firework wooden guide"), Is.Not.Null);
                 Assert.That(oil.transform.Find("Oil warning ring"), Is.Not.Null);
-                Assert.That(oil.transform.Find("Oil drop marker"), Is.Not.Null);
+                Transform can = oil.transform.Find("Deployed oil can");
+                Assert.That(can.Find("Oil can reservoir").GetComponent<MeshFilter>().sharedMesh.name,
+                    Is.EqualTo("OilCanBody"));
+                Assert.That(can.Find("Oil can spout, handle and stencil").GetComponent<MeshFilter>().sharedMesh.name,
+                    Is.EqualTo("OilCanTrim"));
+                Assert.That(bolt.transform.Find("Firework red cone").GetComponent<MeshFilter>().sharedMesh.name,
+                    Is.EqualTo("RocketCap"));
+                Assert.That(oil.transform.Find("Oil dark puddle").GetComponent<MeshFilter>().sharedMesh.name,
+                    Is.EqualTo("OilPool"));
 
                 foreach (VisualStyleMode mode in StyleModes)
                 {
                     style.SetMode(mode);
-                    Renderer boltCore = FindSourceRenderer(bolt.transform, "Bolt arrow core");
+                    Renderer boltCore = FindSourceRenderer(bolt.transform, "Firework red cone");
                     Renderer oilRing = FindSourceRenderer(oil.transform, "Oil warning ring");
                     Assert.That(ColorDistance(ReadColor(boltCore.sharedMaterial), ReadColor(oilRing.sharedMaterial)),
                         Is.GreaterThan(.45f), $"{mode} must retain live-weapon color identity.");
@@ -272,9 +275,9 @@ namespace Tests.PlayMode
             foreach (VisualStyleMode mode in StyleModes)
             {
                 style.SetMode(mode);
-                Renderer ray = FindSourceRenderer(boltFeedback, "Bolt shock ray 1");
+                Renderer ray = FindSourceRenderer(boltFeedback, "Firework burst ember 1");
                 Color color = ReadColor(ray.sharedMaterial);
-                Assert.That(color.r, Is.GreaterThan(color.b), $"{mode} must retain the amber bolt cue.");
+                Assert.That(color.r, Is.GreaterThan(color.b), $"{mode} must retain the amber firework cue.");
             }
         }
 
@@ -395,30 +398,6 @@ namespace Tests.PlayMode
             }
         }
 
-        private void AssertVehicleIdentityMarker(int playerIndex, VisualStyleMode mode)
-        {
-            VehicleFamilyVisual family = players[playerIndex].FamilyVisual;
-            Transform marker = family.PresentationPivot.Find($"PlayerIdentityMarker_P{playerIndex + 1}");
-            Assert.That(marker, Is.Not.Null, "Stable player identity must live on the presentation pivot.");
-            Assert.That(marker.Find("IdentityPlate"), Is.Not.Null);
-            Assert.That(marker.GetComponentsInChildren<Renderer>(true).Length, Is.GreaterThan(2),
-                "A player marker combines a contrast plate with a geometric digit.");
-            foreach (Collider markerCollider in marker.GetComponentsInChildren<Collider>(true))
-                Assert.That(markerCollider.enabled, Is.False, "Identity geometry must never change collision authority.");
-            foreach (Renderer markerRenderer in marker.GetComponentsInChildren<Renderer>(true))
-            {
-                Assert.That(family.SourceRenderers, Has.None.SameAs(markerRenderer),
-                    "Family replacement must not own the persistent player marker.");
-                if (markerRenderer.gameObject.name.EndsWith("_InkOutline")) continue;
-                if (mode == VisualStyleMode.Clean3D)
-                    Assert.That(markerRenderer.sharedMaterial.shader.name, Is.Not.EqualTo("ReReVolt/InkLit"),
-                        $"The stable P{playerIndex + 1} marker must restore its clean source material.");
-                else
-                    Assert.That(markerRenderer.sharedMaterial.shader.name, Is.EqualTo("ReReVolt/InkLit"),
-                        $"The stable P{playerIndex + 1} marker must follow {mode} with the car.");
-            }
-        }
-
         [UnityTest]
         public IEnumerator PauseAndDisconnectFreezeCombatWithoutLosingOwnedHudIdentity()
         {
@@ -457,9 +436,9 @@ namespace Tests.PlayMode
             AssertPrivateFloat(combat, "projectileSpeed", 32f);
             AssertPrivateFloat(combat, "projectileLifetime", 3f);
             AssertPrivateFloat(combat, "projectileRadius", .3f);
-            AssertPrivateFloat(combat, "impactDuration", 1f);
-            AssertPrivateFloat(combat, "impactVelocityChange", 3f);
-            AssertPrivateFloat(combat, "impactMotorMultiplier", .25f);
+            AssertPrivateFloat(combat, "impactDuration", BoltImpactResponse.DisruptionSeconds);
+            AssertPrivateFloat(combat, "impactVelocityChange", BoltImpactResponse.MaximumSpeedLoss);
+            AssertPrivateFloat(combat, "impactMotorMultiplier", BoltImpactResponse.MotorMultiplier);
             AssertPrivateFloat(combat, "impactSteeringMultiplier", .5f);
             AssertPrivateFloat(combat, "oilLifetime", 9f);
             AssertPrivateFloat(combat, "oilRadius", 1.35f);
@@ -497,7 +476,6 @@ namespace Tests.PlayMode
         private IEnumerator Collect(LocalPlayer player, int pickupIndex, WeaponKind expected)
         {
             PickupSpawner pickup = combat.Pickups[pickupIndex];
-            Assert.That(pickup.Offering, Is.EqualTo(expected));
             Assert.That(pickup.IsAvailable, Is.True);
             Place(player, WeaponManager.GetPickupPosition(pickupIndex), 0f);
             yield return new WaitForSeconds(.1f);
@@ -511,23 +489,16 @@ namespace Tests.PlayMode
             Assert.That(combat.FeedbackCount, Is.Zero);
         }
 
-        private void AssertPickupIdentity(PickupSpawner pickup, WeaponKind kind)
+        private static void AssertMysteryCrate(PickupSpawner pickup)
         {
             Transform box = pickup.transform.Find("Pickup box");
             Assert.That(box, Is.Not.Null);
-            Transform bolt = box.Find("Bolt pickup identity");
-            Transform oil = box.Find("Oil pickup identity");
-            Assert.That(bolt, Is.Not.Null);
-            Assert.That(oil, Is.Not.Null);
-            Assert.That(SourceRendererCount(bolt) + SourceRendererCount(oil),
-                Is.EqualTo(PickupSpawner.IdentityRendererBudget));
-            AssertNoEnabledPresentationColliders(bolt);
-            AssertNoEnabledPresentationColliders(oil);
-            Assert.That(bolt.gameObject.activeSelf, Is.EqualTo(kind == WeaponKind.Bolt));
-            Assert.That(oil.gameObject.activeSelf, Is.EqualTo(kind == WeaponKind.Oil));
-            Assert.That(bolt.Find("Bolt zig middle"), Is.Not.Null);
-            Assert.That(oil.Find("Oil drop"), Is.Not.Null);
-            Assert.That(oil.Find("Oil puddle mark"), Is.Not.Null);
+            Assert.That(box.gameObject.activeSelf, Is.True);
+            Assert.That(pickup.transform.childCount, Is.EqualTo(1));
+            Assert.That(SourceRendererCount(box), Is.EqualTo(2));
+            AssertNoEnabledPresentationColliders(box);
+            Assert.That(box.Find("Question marks").GetComponent<MeshFilter>().sharedMesh.name,
+                Is.EqualTo("PickupQuestion"));
         }
 
         private void AssertHudIdentity(int playerIndex, WeaponKind kind)
@@ -535,11 +506,15 @@ namespace Tests.PlayMode
             Transform badge = hud.PresentationCanvas.transform.Find(
                 $"SplitHUD/Player_{playerIndex + 1}_HUD/WorkshopLabel");
             Assert.That(badge, Is.Not.Null);
-            string suffix = kind == WeaponKind.Bolt ? "BOLT" : kind == WeaponKind.Oil ? "OIL" : "EMPTY";
+            string suffix = kind == WeaponKind.Bolt ? "FIREWORK" : kind == WeaponKind.Oil ? "OIL" : "EMPTY";
             Transform identity = badge.Find("WeaponIdentity");
             Assert.That(identity, Is.Not.Null, $"P{playerIndex + 1} owns its {suffix} identity.");
-            Assert.That(identity.Find("BoltIcon").gameObject.activeSelf, Is.EqualTo(kind == WeaponKind.Bolt));
+            Assert.That(identity.Find("FireworkIcon").gameObject.activeSelf, Is.EqualTo(kind == WeaponKind.Bolt));
             Assert.That(identity.Find("OilIcon").gameObject.activeSelf, Is.EqualTo(kind == WeaponKind.Oil));
+            Assert.That(identity.Find("FireworkIcon").GetComponent<UnityEngine.UI.RawImage>().texture.name,
+                Is.EqualTo("FireworkIcon"));
+            Assert.That(identity.Find("OilIcon").GetComponent<UnityEngine.UI.RawImage>().texture.name,
+                Is.EqualTo("OilCanIcon"));
             TextMeshProUGUI label = identity.Find("WeaponName").GetComponent<TextMeshProUGUI>();
             Assert.That(label.text, Is.EqualTo(suffix));
         }

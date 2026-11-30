@@ -35,14 +35,26 @@ namespace ReReVolt.Tests.Online
                     new DrivingRacerState { RacerId = bot, PositionInRace = 2, FinishTime = -1, Rotation = new WorldRotation { W = 1 } }
                 },
                 Pickups = new[] {
-                    new DrivingPickupState { Index = 0, Offering = WeaponKind.Bolt, Available = true },
-                    new DrivingPickupState { Index = 1, Offering = WeaponKind.Oil, Available = true },
-                    new DrivingPickupState { Index = 2, Offering = WeaponKind.Bolt, Available = true },
-                    new DrivingPickupState { Index = 3, Offering = WeaponKind.Oil, Available = true }
+                    new DrivingPickupState { Index = 0, Available = true },
+                    new DrivingPickupState { Index = 1, Available = true },
+                    new DrivingPickupState { Index = 2, Available = true },
+                    new DrivingPickupState { Index = 3, Available = true }
                 },
                 Weapons = Array.Empty<DrivingWeaponState>(),
                 CombatEvents = Array.Empty<DrivingCombatEvent>()
             };
+        }
+        [Test] public void AcceptsTrackPickupCountAndRejectsMismatchedSnapshots()
+        {
+            receiver = new OnlineDrivingSnapshotReceiver(authority.Snapshot(), 3, 8, 13);
+            var candidate = Snapshot();
+            candidate.Pickups = new DrivingPickupState[13];
+            for (int i = 0; i < candidate.Pickups.Length; i++)
+                candidate.Pickups[i] = new DrivingPickupState
+                    { Index = i, Available = true };
+            Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.None));
+            candidate = Snapshot(2);
+            Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
         }
         [Test] public void ReorderedDroppedAndDuplicateSnapshotsDoNotRollbackState()
         {
@@ -102,6 +114,8 @@ namespace ReReVolt.Tests.Online
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
             candidate = Snapshot(); candidate.Racers[0].EngineRpm = invalid;
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
+            candidate = Snapshot(); candidate.Racers[0].LapElapsed = invalid;
+            Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
         }
         [Test] public void RejectsEngineTelemetryBeyondVirtualRedline()
         {
@@ -120,6 +134,8 @@ namespace ReReVolt.Tests.Online
             candidate = Snapshot(); candidate.Racers[0].CompletedLaps = 3;
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
             candidate = Snapshot(); candidate.Racers[0].HeldWeapon = (WeaponKind)99;
+            Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
+            candidate = Snapshot(); candidate.Racers[0].LapElapsed = candidate.Elapsed + .1f;
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
         }
         [Test] public void AcceptsHostHeldWeaponButNotInventoryDuringCountdown()
@@ -152,7 +168,7 @@ namespace ReReVolt.Tests.Online
             Assert.That(receiver.Accept(next), Is.EqualTo(SnapshotError.InvalidState));
             next = Snapshot(2); next.Pickups[2].Index = 1;
             Assert.That(receiver.Accept(next), Is.EqualTo(SnapshotError.InvalidState));
-            next = Snapshot(2); next.Pickups[0].Offering = WeaponKind.None;
+            next = Snapshot(2); next.Phase = DrivingPhase.Countdown;
             Assert.That(receiver.Accept(next), Is.EqualTo(SnapshotError.InvalidState));
             next = Snapshot(2); next.CombatEvents = new[] { new DrivingCombatEvent { Id = 1,
                 WeaponId = 1, ShooterId = bot, TargetId = human, Weapon = WeaponKind.Bolt,
@@ -169,9 +185,11 @@ namespace ReReVolt.Tests.Online
         [Test] public void AcceptsMissedCheckpointUpdatesAndRecoveryCorrectionsWithoutReversingProgress()
         {
             var candidate = Snapshot(); candidate.Racers[0].NextCheckpoint = 4;
+            candidate.Racers[0].LapElapsed = 10f;
             candidate.Racers[0].AcknowledgedInput = 20; candidate.Racers[0].RecoveryRevision = 1;
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.None));
             candidate = Snapshot(2); candidate.Racers[0].CompletedLaps = 1; candidate.Racers[0].NextCheckpoint = 1;
+            candidate.Racers[0].LapElapsed = 1f;
             candidate.Racers[0].AcknowledgedInput = 30; candidate.Racers[0].RecoveryRevision = 2;
             candidate.Racers[0].Position = new WorldVector(-15, .7f, 2);
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.None));
@@ -180,6 +198,8 @@ namespace ReReVolt.Tests.Online
             candidate.Racers[0].AcknowledgedInput = 30; candidate.Racers[0].RecoveryRevision = 1;
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
             candidate.Racers[0].RecoveryRevision = 2; candidate.Racers[0].NextCheckpoint = 0;
+            Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
+            candidate.Racers[0].NextCheckpoint = 1; candidate.Racers[0].LapElapsed = .9f;
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
         }
         [Test] public void ResultsRequireACompleteConsistentFinishOrder()
@@ -191,9 +211,12 @@ namespace ReReVolt.Tests.Online
             {
                 candidate.Racers[i].CompletedLaps = 3; candidate.Racers[i].FinishPosition = i + 1;
                 candidate.Racers[i].FinishTime = 9 + i;
+                candidate.Racers[i].LapElapsed = 4 + i;
             }
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.None));
-            candidate.Sequence++; candidate.Racers[0].FinishTime = 8;
+            candidate.Sequence++; candidate.Racers[0].LapElapsed = 4.1f;
+            Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
+            candidate.Racers[0].LapElapsed = 4f; candidate.Racers[0].FinishTime = 8f;
             Assert.That(receiver.Accept(candidate), Is.EqualTo(SnapshotError.InvalidState));
         }
         [Test] public void CountdownCannotContainRaceProgressOrReappearAfterStart()

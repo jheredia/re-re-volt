@@ -163,6 +163,62 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SteeringRocksAHighCenteredCarOffTheRampLip()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            Assert.That(roster.TryJoinGamepad(pad, out LocalPlayer player), Is.True);
+            Assert.That(race.StartRace(), Is.True);
+            float deadline = Time.realtimeSinceStartup + 8f;
+            while (!race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(race.RaceRunning, Is.True);
+
+            GameObject lip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            lip.transform.SetParent(root.transform, false);
+            lip.transform.position = new Vector3(-6f, 1.9f, 8f);
+            lip.transform.localScale = new Vector3(.24f, .2f, 2f);
+            VehicleController car = player.Vehicle;
+            Pose perchedPose = new(lip.transform.position + Vector3.up * .35f, Quaternion.identity);
+            car.Teleport(perchedPose);
+            Physics.SyncTransforms();
+            int recoveryCount = 0;
+            player.Recovery.Recovered += () => recoveryCount++;
+
+            yield return new WaitForSeconds(.5f);
+            Assert.That(car.transform.position.y, Is.EqualTo(2.2f).Within(.05f));
+            foreach (WheelCollider wheel in car.GetComponentsInChildren<WheelCollider>())
+                Assert.That(wheel.isGrounded, Is.False, wheel.name);
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = .8f });
+            yield return new WaitForSeconds(1.75f);
+            Assert.That(recoveryCount, Is.Zero, "Throttle must never trigger a checkpoint reset on the lip.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            car.Teleport(perchedPose);
+            yield return new WaitForSeconds(.5f);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = Vector2.left });
+            deadline = Time.realtimeSinceStartup + .7f;
+            while (car.transform.right.y < .08f && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(car.transform.right.y, Is.GreaterThanOrEqualTo(.08f), "Left steering tips the left side down.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = Vector2.right });
+            deadline = Time.realtimeSinceStartup + 1f;
+            while (car.transform.right.y > -.08f && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(car.transform.right.y, Is.LessThanOrEqualTo(-.08f), "Right steering tips the right side down.");
+
+            deadline = Time.realtimeSinceStartup + 2f;
+            while (car.transform.position.y > 1.6f && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(car.transform.position.y, Is.LessThanOrEqualTo(1.6f), "Rocking should let the car fall off the lip.");
+            Assert.That(car.transform.position.x, Is.GreaterThan(lip.transform.position.x + .2f));
+            Assert.That(recoveryCount, Is.Zero);
+            Assert.That(player.Racer.NextCheckpointIndex, Is.Zero);
+
+            car.GetComponent<Rigidbody>().useGravity = false;
+            car.Teleport(new Pose(new Vector3(-6f, 8f, 8f), Quaternion.identity));
+            yield return new WaitForSeconds(.35f);
+            Assert.That(Mathf.Abs(car.transform.right.y), Is.LessThan(.08f), "Steering in a jump does not rock the chassis.");
+        }
+
+        [UnityTest]
         public IEnumerator RecoveryUsesRecentCheckpointAndFallbackWithoutAdvancingRace()
         {
             Gamepad pad = InputSystem.AddDevice<Gamepad>();

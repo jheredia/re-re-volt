@@ -17,7 +17,7 @@ namespace Tests.PlayMode
         private GameObject root;
         private RaceManager race;
         private VehicleManager roster;
-        private Stage3RacePresentation presentation;
+        private LocalRacePresentation presentation;
         private Texture2D foundersAtlas;
         private Texture2D neighborsAtlas;
         private DriverPortraitAtlas atlas;
@@ -121,7 +121,7 @@ namespace Tests.PlayMode
             Assert.That(presentation.LobbyPortraitCount, Is.Zero);
             Assert.That(presentation.HudPortraitCount, Is.Zero);
             Assert.That(presentation.GetComponentsInChildren<RawImage>(true), Is.Empty);
-            Assert.That(FindText("PlayersAndControls"), Does.Contain("P1  KEYBOARD  MODEL A  READY  TOURING   MICA"));
+            Assert.That(FindText("PlayersAndControls"), Does.Contain("P1  KEYBOARD  MODEL D  READY  TOURING   MICA"));
             Assert.That(FindHudText(0), Does.Contain("MICA"));
         }
 
@@ -139,13 +139,11 @@ namespace Tests.PlayMode
             Assert.That(second.PlayerIndex, Is.EqualTo(1));
             yield return SettleUi();
             AssertExactUiOwnership(0, 1);
-            Transform releasedMarker = first.FamilyVisual.PresentationPivot.Find("PlayerIdentityMarker_P1");
-            Assert.That(releasedMarker, Is.Not.Null);
+            VehicleController releasedVehicle = first.Vehicle;
 
             Assert.That(roster.TryLeavePlayer(first.PlayerIndex), Is.True);
             yield return SettleUi();
-            Assert.That(releasedMarker == null, Is.True,
-                "Releasing a player vehicle must clean up its presentation-only identity marker.");
+            Assert.That(releasedVehicle == null, Is.True);
             Assert.That(roster.Players, Has.Count.EqualTo(1));
             Assert.That(roster.Players[0], Is.SameAs(second));
             AssertExactUiOwnership(1);
@@ -156,7 +154,6 @@ namespace Tests.PlayMode
             Assert.That(roster.Players, Has.Count.EqualTo(2));
             Assert.That(roster.Players[0], Is.SameAs(rejoined));
             Assert.That(roster.Players[1], Is.SameAs(second));
-            Assert.That(rejoined.FamilyVisual.PresentationPivot.Find("PlayerIdentityMarker_P1"), Is.Not.Null);
             AssertExactUiOwnership(0, 1);
         }
 
@@ -176,7 +173,7 @@ namespace Tests.PlayMode
             Assert.That(race.ConfigureRace(3, 8), Is.True);
             roster = root.AddComponent<VehicleManager>();
             Assert.That(roster.Configure(race, null), Is.True);
-            presentation = root.AddComponent<Stage3RacePresentation>();
+            presentation = root.AddComponent<LocalRacePresentation>();
             presentation.Configure(race, roster, null, portraitAtlas);
         }
 

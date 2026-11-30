@@ -46,6 +46,7 @@ public static class InGameTrackSceneBakeCommand
         IReadOnlyList<string> issues = InGameTrackRouteValidator.Validate(draft);
         if (issues.Count != 0)
             throw new InvalidOperationException("Layout is not raceable: " + string.Join("; ", issues));
+        InGameTrackLayout layout = draft.Layout;
 
         string id = TrackCatalog.LocalDraftTrackId(draft.LocalId);
         string revision = InGameTrackDraftStore.ContentRevision(draft);
@@ -96,17 +97,18 @@ public static class InGameTrackSceneBakeCommand
                 throw new InvalidOperationException("Could not activate the isolated bake scene.");
             raceObject = new GameObject("TemporaryLayoutBakeRace");
             RaceManager race = raceObject.AddComponent<RaceManager>();
-            if (!race.ConfigureRace(3, draft.Layout.Route.Count))
+            if (!race.ConfigureRace(layout.LapCount, layout.CheckpointCount, layout.RaceFormat))
                 throw new InvalidOperationException("Could not configure the temporary race contract.");
             runtime = InGameTrackRuntimeBuilder.Build(draft, race);
             if (runtime?.Root == null || runtime.Grid?.Length != 4 ||
-                runtime.Checkpoints?.Length != draft.Layout.Route.Count ||
+                runtime.Checkpoints?.Length != layout.CheckpointCount ||
                 runtime.PickupPositions?.Count != 4)
                 throw new InvalidOperationException("The layout builder returned an incomplete track.");
             GameObject root = runtime.Root;
             root.name = "TrackAuthoringRoot";
             TrackAuthoringRoot authoring = root.AddComponent<TrackAuthoringRoot>();
-            authoring.Configure(id, 3, revision);
+            authoring.Configure(id, layout.LapCount, revision, layout.RaceFormat);
+            ConfigureRoads(root.transform, layout, draft.RoadWidth);
             for (int i = 0; i < runtime.Grid.Length; i++)
                 runtime.Grid[i].gameObject.AddComponent<TrackAuthoringAnchor>()
                     .Configure(TrackAnchorKind.Grid, i);
@@ -117,7 +119,7 @@ public static class InGameTrackSceneBakeCommand
                     throw new InvalidOperationException("Checkpoint order is incomplete at " + i);
                 Transform recovery = new SerializedObject(checkpoint).FindProperty("recoveryAnchor")
                     .objectReferenceValue as Transform;
-                if (recovery == null || recovery.parent != root.transform)
+                if (recovery == null || !recovery.IsChildOf(root.transform))
                     throw new InvalidOperationException("Checkpoint " + i + " has no owned recovery anchor.");
                 recovery.gameObject.AddComponent<TrackAuthoringAnchor>()
                     .Configure(TrackAnchorKind.Recovery, i);
@@ -140,9 +142,11 @@ public static class InGameTrackSceneBakeCommand
             if (!EditorSceneManager.SaveScene(temporaryScene, scenePath))
                 throw new IOException("Unity could not save the track scene.");
 
-            var record = new SceneTrackRecord(id, draft.Name.ToUpperInvariant(),
-                "PLAYER-BUILT CLUB LOOP", $"BAKED LOCAL LAYOUT / {runtime.Checkpoints.Length} CHECKPOINTS",
-                scenePath, revision, 3, runtime.Checkpoints.Length);
+            string description = layout.RaceFormat == TrackRaceFormat.PointToPoint
+                ? "PLAYER-BUILT POINT-TO-POINT" : "PLAYER-BUILT CLUB LOOP";
+            var record = new SceneTrackRecord(id, draft.Name.ToUpperInvariant(), description,
+                $"BAKED LOCAL LAYOUT / {runtime.Checkpoints.Length} CHECKPOINTS", scenePath, revision,
+                layout.LapCount, layout.CheckpointCount, raceFormat: layout.RaceFormat);
             string updatedManifest = manifest.WithAdded(record).ToJson();
             var scenes = new List<EditorBuildSettingsScene>(previousBuildScenes)
             { new(scenePath, true) };
@@ -206,6 +210,55 @@ public static class InGameTrackSceneBakeCommand
                 string.Join(", ", cleanupErrors) + ".", failure);
         ExceptionDispatchInfo.Capture(failure).Throw();
         throw new InvalidOperationException("Track bake failed without an error.");
+    }
+
+    private static void ConfigureRoads(Transform root, InGameTrackLayout layout, float legacyWidth)
+    {
+        Transform roadRoot = root.Find("Roads");
+        IReadOnlyList<TrackPiecePlacement> placements = layout.Route;
+        if (roadRoot == null || roadRoot.childCount != placements.Count)
+            throw new InvalidOperationException("The layout builder must return one editable object per road piece.");
+
+        var pieces = new Dictionary<int, TrackAuthoringRoadPiece>(placements.Count);
+        for (int i = 0; i < placements.Count; i++)
+        {
+            TrackPiecePlacement placement = placements[i];
+            Transform piece = roadRoot.GetChild(i);
+            piece.name = $"{placement.PieceId:D3} {placement.Spec.Id}";
+            var road = InGameTrackRoadKitCommand.AttachPiece(piece, placement.PieceId, placement.BranchId,
+                placement.Spec.Id, placement.EntryWidth > 0f ? placement.EntryWidth : legacyWidth,
+                placement.ExitWidth > 0f ? placement.ExitWidth : legacyWidth);
+            pieces.Add(placement.PieceId, road);
+        }
+
+        var groups = new Dictionary<string, Transform>(StringComparer.Ordinal);
+        var records = new TrackAuthoringRoadLayout.Branch[layout.Branches.Count];
+        for (int index = 0; index < layout.Branches.Count; index++)
+        {
+            TrackBranch branch = layout.Branches[index];
+            string name = branch.Id == InGameTrackLayout.MainBranchId ? "Main Route" : "Branch " + branch.Id;
+            Transform group = new GameObject(name).transform;
+            group.SetParent(roadRoot, false);
+            groups.Add(branch.Id, group);
+            Transform split = branch.SplitPieceId == 0 ? null :
+                CopySocket(group, "Split", pieces[branch.SplitPieceId].Exit);
+            Transform merge = branch.MergePieceId == 0 ? null :
+                CopySocket(group, "Merge", pieces[branch.MergePieceId].Entry);
+            records[index] = new TrackAuthoringRoadLayout.Branch(branch.Id, group,
+                branch.SplitPieceId, split, branch.MergePieceId, merge);
+        }
+        foreach (TrackPiecePlacement placement in placements)
+            pieces[placement.PieceId].transform.SetParent(groups[placement.BranchId], true);
+        root.gameObject.AddComponent<TrackAuthoringRoadLayout>()
+            .Configure(placements[0].PieceId, layout.FinishPieceId, records);
+    }
+
+    private static Transform CopySocket(Transform parent, string name, Transform source)
+    {
+        Transform socket = new GameObject(name).transform;
+        socket.SetParent(parent, false);
+        socket.SetPositionAndRotation(source.position, source.rotation);
+        return socket;
     }
 
     private static void TryCleanup(Action action, string label, List<string> errors)

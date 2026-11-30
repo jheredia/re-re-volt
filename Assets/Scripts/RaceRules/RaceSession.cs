@@ -44,6 +44,11 @@ namespace Core
         public bool IsFinished => FinishPosition > 0;
 
         internal int RegistrationOrder { get; }
+        internal float LapStartedAt { get; set; }
+
+        /// <summary>Uses the race clock while driving and the finish timestamp after the final lap.</summary>
+        public float LapElapsedAt(float raceElapsed) =>
+            Math.Max(0f, (IsFinished ? FinishTime : raceElapsed) - LapStartedAt);
 
         internal void Reset()
         {
@@ -55,6 +60,7 @@ namespace Core
             CurrentPosition = RegistrationOrder + 1;
             FinishPosition = 0;
             FinishTime = -1f;
+            LapStartedAt = 0f;
         }
     }
 
@@ -230,6 +236,7 @@ namespace Core
                 else
                 {
                     racer.CurrentLap = racer.CompletedLaps + 1;
+                    racer.LapStartedAt = ElapsedTime;
                 }
             }
 

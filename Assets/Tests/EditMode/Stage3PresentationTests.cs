@@ -42,10 +42,11 @@ namespace Tests.EditMode
 
         [TestCase(0f, "00:00.00")]
         [TestCase(65.25f, "01:05.25")]
+        [TestCase(59.999f, "01:00.00")]
         [TestCase(-2f, "00:00.00")]
         public void RaceClockFormattingIsStable(float seconds, string expected)
         {
-            Assert.That(Stage3RacePresentation.FormatTime(seconds), Is.EqualTo(expected));
+            Assert.That(LocalRacePresentation.FormatTime(seconds), Is.EqualTo(expected));
         }
     }
 }

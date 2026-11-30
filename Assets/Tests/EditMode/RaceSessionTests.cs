@@ -71,6 +71,40 @@ namespace Tests.EditMode
         }
 
         [Test]
+        public void LapTimersResetForEachRacerAtTheLineAndFreezeAtTheirFinish()
+        {
+            RaceSession session = CreateStartedSession(totalLaps: 2, checkpointCount: 2, racerCount: 2);
+            Assert.That(session.TryGetRacer("player-1", out RacerState first), Is.True);
+            Assert.That(session.TryGetRacer("player-2", out RacerState second), Is.True);
+
+            session.AdvanceTime(7f);
+            Assert.That(session.TryPassCheckpoint(first.RacerId, 1), Is.False);
+            Assert.That(first.LapElapsedAt(session.ElapsedTime), Is.EqualTo(7f));
+            Assert.That(session.TryPassCheckpoint(first.RacerId, 0), Is.True);
+            Assert.That(session.TryPassCheckpoint(first.RacerId, 1), Is.True);
+            Assert.That(first.LapElapsedAt(session.ElapsedTime), Is.Zero);
+            Assert.That(second.LapElapsedAt(session.ElapsedTime), Is.EqualTo(7f));
+
+            session.AdvanceTime(2f);
+            Assert.That(session.TryPassCheckpoint(second.RacerId, 0), Is.True);
+            Assert.That(session.TryPassCheckpoint(second.RacerId, 1), Is.True);
+            Assert.That(first.LapElapsedAt(session.ElapsedTime), Is.EqualTo(2f));
+            Assert.That(second.LapElapsedAt(session.ElapsedTime), Is.Zero);
+
+            session.AdvanceTime(5f);
+            Assert.That(session.TryPassCheckpoint(first.RacerId, 0), Is.True);
+            Assert.That(session.TryPassCheckpoint(first.RacerId, 1), Is.True);
+            session.AdvanceTime(3f);
+            Assert.That(first.FinishTime, Is.EqualTo(14f));
+            Assert.That(first.LapElapsedAt(session.ElapsedTime), Is.EqualTo(7f));
+            Assert.That(second.LapElapsedAt(session.ElapsedTime), Is.EqualTo(8f));
+
+            session.Reset();
+            Assert.That(first.LapElapsedAt(session.ElapsedTime), Is.Zero);
+            Assert.That(second.LapElapsedAt(session.ElapsedTime), Is.Zero);
+        }
+
+        [Test]
         public void FinishOrderRemainsStableWhileRemainingRacersComplete()
         {
             RaceSession session = CreateStartedSession(totalLaps: 1, checkpointCount: 1, racerCount: 4);

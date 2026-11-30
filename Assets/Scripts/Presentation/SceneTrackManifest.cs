@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Core;
 using UnityEngine;
 
 namespace Presentation
@@ -37,7 +38,8 @@ namespace Presentation
                     string.IsNullOrWhiteSpace(track.DisplayName) ||
                     string.IsNullOrWhiteSpace(track.Description) ||
                     !IsValidRevision(track.ContentRevision) ||
-                    track.LapCount < 1 || track.OrderedCheckpointCount < 4 ||
+                    !RaceManager.IsValidRaceFormat(track.RaceFormat, track.LapCount) ||
+                    track.OrderedCheckpointCount < 1 ||
                     !string.Equals(track.ScenePath, ScenePathFor(track.Id), StringComparison.Ordinal))
                     throw new FormatException("Scene track manifest contains an invalid or duplicate entry.");
             }
@@ -128,12 +130,13 @@ namespace Presentation
         [SerializeField] private string scenePath;
         [SerializeField] private string contentRevision;
         [SerializeField] private int lapCount;
+        [SerializeField] private TrackRaceFormat raceFormat;
         [SerializeField] private int orderedCheckpointCount;
         [SerializeField] private bool overridesBuiltIn;
 
         public SceneTrackRecord(string id, string displayName, string description, string previewMetadata,
             string scenePath, string contentRevision, int lapCount, int orderedCheckpointCount,
-            bool overridesBuiltIn = false)
+            bool overridesBuiltIn = false, TrackRaceFormat raceFormat = TrackRaceFormat.Circuit)
         {
             this.id = id;
             this.displayName = displayName;
@@ -142,6 +145,7 @@ namespace Presentation
             this.scenePath = scenePath;
             this.contentRevision = contentRevision;
             this.lapCount = lapCount;
+            this.raceFormat = raceFormat;
             this.orderedCheckpointCount = orderedCheckpointCount;
             this.overridesBuiltIn = overridesBuiltIn;
         }
@@ -153,6 +157,7 @@ namespace Presentation
         public string ScenePath => scenePath;
         public string ContentRevision => contentRevision;
         public int LapCount => lapCount;
+        public TrackRaceFormat RaceFormat => raceFormat;
         public int OrderedCheckpointCount => orderedCheckpointCount;
         public bool OverridesBuiltIn => overridesBuiltIn;
     }

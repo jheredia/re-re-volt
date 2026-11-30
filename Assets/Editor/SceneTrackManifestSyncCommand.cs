@@ -67,15 +67,15 @@ public static class SceneTrackManifestSyncCommand
             throw new InvalidOperationException("This track scene must be enabled in the build scene list.");
 
         int checkpointCount = authoring.GetComponentsInChildren<RaceCheckpoint>(true).Length;
-        if (existing.OverridesBuiltIn &&
-            (!TrackCatalog.TryGet(existing.Id, out TrackDefinition builtIn) ||
-             authoring.Laps != builtIn.LapCount || checkpointCount != builtIn.OrderedCheckpointCount))
-            throw new InvalidOperationException("A built-in scene override must keep its original lap and checkpoint counts.");
-        string preview = existing.OverridesBuiltIn ? existing.PreviewMetadata :
+        bool rulesChanged = authoring.RaceFormat != existing.RaceFormat || authoring.Laps != existing.LapCount ||
+            checkpointCount != existing.OrderedCheckpointCount;
+        if (rulesChanged && authoring.ContentRevision == existing.ContentRevision)
+            throw new InvalidOperationException("Set a new content revision when changing the race format or counts.");
+        string preview = checkpointCount == existing.OrderedCheckpointCount ? existing.PreviewMetadata :
             $"SCENE-AUTHORED / {checkpointCount} CHECKPOINTS";
         var updated = new SceneTrackRecord(existing.Id, existing.DisplayName, existing.Description,
             preview, existing.ScenePath,
-            authoring.ContentRevision, authoring.Laps, checkpointCount, existing.OverridesBuiltIn);
+            authoring.ContentRevision, authoring.Laps, checkpointCount, existing.OverridesBuiltIn, authoring.RaceFormat);
         string updatedJson = manifest.WithReplaced(updated).ToJson();
         if (string.Equals(previousJson, updatedJson, StringComparison.Ordinal))
             return "Track registration is already current: " + scene.path;
@@ -138,8 +138,9 @@ public static class BakedTrackActivationCommand
             string.Equals(revision, current.ContentRevision, StringComparison.Ordinal))
             throw new InvalidOperationException("Choose a new content revision for the scene-backed track.");
         int checkpointCount = authoring.GetComponentsInChildren<RaceCheckpoint>(true).Length;
-        if (authoring.Laps != generated.LapCount || checkpointCount != generated.OrderedCheckpointCount)
-            throw new InvalidOperationException("The baked track must retain its original lap and checkpoint counts.");
+        if (authoring.RaceFormat != generated.RaceFormat || authoring.Laps != generated.LapCount ||
+            checkpointCount != generated.OrderedCheckpointCount)
+            throw new InvalidOperationException("The baked track must retain its original race format and counts.");
         // Includes indexed grid, recovery and pickup anchors, checkpoint references, surfaces and renderer markers.
         if (!TrackAuthoringEditorTools.TryValidateScene(scene, out string report))
             throw new InvalidOperationException("The saved baked track is invalid:\n" + report);
@@ -152,7 +153,7 @@ public static class BakedTrackActivationCommand
             throw new InvalidOperationException("The manifest already registers this stable track ID.");
         var overrideRecord = new SceneTrackRecord(id, generated.DisplayName, generated.FlowDescription,
             generated.PreviewMetadata, scene.path, revision, generated.LapCount,
-            generated.OrderedCheckpointCount, true);
+            generated.OrderedCheckpointCount, true, generated.RaceFormat);
         string updatedJson = manifest.WithAdded(overrideRecord).ToJson();
 
         EditorBuildSettingsScene[] previousBuildScenes = EditorBuildSettings.scenes;
@@ -175,7 +176,7 @@ public static class BakedTrackActivationCommand
         try
         {
             sceneTouched = true;
-            authoring.Configure(id, generated.LapCount, revision);
+            authoring.Configure(id, generated.LapCount, revision, generated.RaceFormat);
             EditorUtility.SetDirty(authoring);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene))

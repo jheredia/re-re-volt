@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using AI;
 using Core;
 using Presentation;
 using UnityEditor;
@@ -19,13 +18,28 @@ public static partial class GlasshouseRooftopAuthoring
     private const float PassingLeftEdge = -15.35f;
     private const float PassingRightEdge = -26.28f;
     private const int CheckpointCount = 10;
+    private const float MainNorthEdge = 42f;
+    private const float NeighborSouthEdge = 48f;
+    private const float NeighborNorthEdge = 66f;
+    private const float NeighborRoofHeight = 3.25f;
+    private const float LaunchX = -13.8f;
+    private const float BridgeX = -3.4f;
+    private const float TakeoffBaseZ = 39f;
+    private const float TakeoffHeight = 4.68f;
+    private const float BridgeWidth = 5.9f;
+
+    internal static readonly TrackDefinition Definition = new(Id, "GLASSHOUSE ROOFTOP",
+        "GLASSHOUSE CROSSOVER, ROOFTOP JUMP AND SERVICE BRIDGE",
+        "TERRACOTTA / NEIGHBOR ROOF / 10 CHECKPOINTS",
+        3, CheckpointCount, null, contentRevision: "rooftop-v8");
+
+    internal static ITrackRuntime Build(RaceManager race, Transform parent, VisualStyleController style) =>
+        new Draft(race);
 
     public static void BakeDraft()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/FrontEnd.unity", OpenSceneMode.Single);
-        var definition = new TrackDefinition(Id, "Glasshouse Rooftop", "Outdoor hairpin and roof drop",
-            "Terracotta and box ramps", 3, CheckpointCount, null, contentRevision: "rooftop-v7");
-        string path = Stage9CGeneratedTrackBakeCommand.Bake(definition, (race, _, _) => new Draft(race));
+        string path = Stage9CGeneratedTrackBakeCommand.Bake(Definition, Build);
         Debug.Log("[Glasshouse] Saved " + path);
     }
 
@@ -54,7 +68,7 @@ public static partial class GlasshouseRooftopAuthoring
                 details = new GardenDetailLibrary();
                 tile = Mat("Terracotta terrace", Color.white);
                 tile.mainTexture = FloorTexture(out Texture2D relief);
-                tile.mainTextureScale = new Vector2(19, 11);
+                tile.mainTextureScale = new Vector2(19, 15);
                 tile.SetTexture("_BumpMap", relief);
                 tile.SetFloat("_BumpScale", .45f);
                 tile.EnableKeyword("_NORMALMAP");
@@ -72,7 +86,7 @@ public static partial class GlasshouseRooftopAuthoring
                 BuildVenue();
                 BuildCourse();
                 PickupPositions = new[] { P(11, -19, .75f), P(11, -3.7f, .75f),
-                    P(-33, 3, .75f), P(-8.8f, 5, RoofHeight + .75f) };
+                    P(-33, 3, .75f), P(10, 62.5f, NeighborRoofHeight + .75f) };
                 AuthorRace(race);
             }
             catch
@@ -85,22 +99,20 @@ public static partial class GlasshouseRooftopAuthoring
         private void BuildVenue()
         {
             Transform terrace = Group("Terrace and parapets");
-            Box(terrace, "Terracotta terrace", P(1, 0, -.28f), new Vector3(86, .56f, 54), tile,
+            const float front = -27f;
+            float depth = MainNorthEdge - front;
+            float centerZ = (MainNorthEdge + front) * .5f;
+            Box(terrace, "Terracotta terrace", P(1, centerZ, -.28f), new Vector3(86, .56f, depth), tile,
                 drive: TrackSurfaceKind.CuttingMat);
+            AddParapet(terrace, -42f, 44f, -26.7f, 0f);
+            AddParapet(terrace, -42f, 44f, MainNorthEdge - .3f, 0f);
             for (int side = -1; side <= 1; side += 2)
             {
-                Box(terrace, "Stone parapet", P(1, side * 26.7f, .48f),
-                    new Vector3(86, 1.56f, .65f), cream, true);
-                Box(terrace, "Stone parapet", P(1 + side * 42.7f, 0, .48f),
-                    new Vector3(.65f, 1.56f, 54), cream, true);
-                Box(terrace, "Continuous parapet base flashing", P(1, side * 26.7f, .027f),
-                    new Vector3(85.98f, .064f, .70f), slate);
-                Box(terrace, "Continuous parapet base flashing", P(1 + side * 42.7f, 0, .030f),
-                    new Vector3(.70f, .070f, 53.98f), slate);
-                Box(terrace, "Parapet cap", P(1, side * 26.7f, 1.29f),
-                    new Vector3(86, .15f, .85f), slate);
-                Box(terrace, "Parapet cap", P(1 + side * 42.7f, 0, 1.29f),
-                    new Vector3(.85f, .15f, 54), slate);
+                float x = 1 + side * 42.7f;
+                Box(terrace, "Stone parapet", P(x, centerZ, .48f), new Vector3(.65f, 1.56f, depth), cream, true);
+                Box(terrace, "Continuous parapet base flashing", P(x, centerZ, .030f),
+                    new Vector3(.70f, .070f, depth - .02f), slate);
+                Box(terrace, "Parapet cap", P(x, centerZ, 1.29f), new Vector3(.85f, .15f, depth), slate);
             }
             DressParapetVines(terrace);
 
@@ -203,13 +215,13 @@ public static partial class GlasshouseRooftopAuthoring
             var windows = new List<Matrix4x4>();
             Box(city, "City ground", P(0, 11, -16), new Vector3(300, 1, 270),
                 Mat("City ground stone", new Color(.44f, .43f, .38f)));
-            Box(city, "Street below the club", P(0, -39, -15.43f), new Vector3(220, .12f, 18), slate);
+            Box(city, "Street below the club", P(0, 45, -15.43f), new Vector3(220, .12f, 6), slate);
             for (int side = 0; side < 3; side++)
             for (int i = 0; i < 9; i++)
             {
                 float height = 10 + (i * 7 + side * 11) % 15;
                 float x = -62 + i * 15.7f;
-                Vector3 position = P(x, side == 0 ? 54 : side == 1 ? -58 : 90, height * .5f - 15);
+                Vector3 position = P(x, side == 0 ? 83 : side == 1 ? -58 : 104, height * .5f - 15);
                 Box(city, "Townhouse", position, new Vector3(11.8f, height, 13),
                     (i + side) % 2 == 0 ? plaster : brick);
                 Vector3 cap = position + Vector3.up * (height * .5f);
@@ -222,16 +234,26 @@ public static partial class GlasshouseRooftopAuthoring
                         row * 3 - height * .5f, -6.52f), Quaternion.identity, new Vector3(.96f, 1.14f, .07f)));
             }
             CombineTrim(city, "Recessed windows", windows, window, false);
-            Box(city, "Building below the terrace", P(1, 0, -7.97f), new Vector3(86, 15.35f, 54), plaster);
+            Box(city, "Building below the terrace", P(1, centerZ, -7.97f),
+                new Vector3(86, 15.35f, depth), plaster);
+        }
+
+        private void AddParapet(Transform parent, float x0, float x1, float z, float height)
+        {
+            float width = x1 - x0, center = (x0 + x1) * .5f;
+            Box(parent, "Stone parapet", P(center, z, height + .48f),
+                new Vector3(width, 1.56f, .65f), cream, true);
+            Box(parent, "Continuous parapet base flashing", P(center, z, height + .027f),
+                new Vector3(width - .02f, .064f, .70f), slate);
+            Box(parent, "Parapet cap", P(center, z, height + 1.29f), new Vector3(width, .15f, .85f), slate);
         }
 
         private void BuildCourse()
         {
             Transform road = Group("Race route and raised potting wing");
-            // East along the outside wall, return west through the open greenhouse, then turn north.
             route.Add(P(-4, -19));
             Line(P(28, -19));
-            Curve(P(38, -19), P(38, -2), P(28, -2));
+            Curve(P(40.5f, -19), P(40.5f, -2), P(28, -2));
             Line(P(22, -2));
             Curve(P(15, -2), P(5, -3.3f), P(-6, -2));
             Line(P(-24, -2));
@@ -241,51 +263,130 @@ public static partial class GlasshouseRooftopAuthoring
             int platformFirst = route.Count - 1;
             Curve(P(-34, 17, ClimbHeight), P(-31, 20, ClimbHeight), P(-26, 20, ClimbHeight));
             int platformLast = route.Count - 1;
-            Line(P(-15, 20, RoofHeight));
-            Line(P(-12, 20, RoofHeight));
-            Curve(P(-8, 20, RoofHeight), P(-8, 18, RoofHeight), P(-8, 15, RoofHeight));
+            Vector3 upperClimb = P(-18.1f, 19.2f, RoofHeight);
+            Line(upperClimb);
+            int runwayFirst = route.Count - 1;
+            Curve(P(-15.73f, 19.2f, RoofHeight), P(LaunchX, 21.13f, RoofHeight), P(LaunchX, 23.5f, RoofHeight));
+            Line(P(LaunchX, TakeoffBaseZ, RoofHeight));
+            int runwayLast = route.Count - 1;
+            Line(P(LaunchX, MainNorthEdge, TakeoffHeight));
+            int lip = route.Count - 1;
+
+            // Guidance spans the alley in a straight line. There is no mesh or collider over the gap.
+            Line(P(LaunchX, NeighborSouthEdge, NeighborRoofHeight));
+            Line(P(LaunchX, 58f, NeighborRoofHeight));
+            Curve(P(LaunchX, 61.8f, NeighborRoofHeight), P(-10.9f, 62.5f, NeighborRoofHeight),
+                P(-7, 62.5f, NeighborRoofHeight));
+            Line(P(15, 62.5f, NeighborRoofHeight));
+            Curve(P(23.8f, 62.5f, NeighborRoofHeight), P(23.8f, 54.5f, NeighborRoofHeight),
+                P(15, 54.5f, NeighborRoofHeight));
+            Line(P(.5f, 54.5f, NeighborRoofHeight));
+            Curve(P(-2.5f, 54.5f, NeighborRoofHeight), P(BridgeX, 51f, NeighborRoofHeight),
+                P(BridgeX, NeighborSouthEdge, NeighborRoofHeight));
+            int returnFirst = route.Count - 1;
+            Line(P(BridgeX, MainNorthEdge, NeighborRoofHeight));
+            int bridgeEnd = route.Count - 1;
+            Line(P(BridgeX, 34f, RoofHeight));
+            Curve(P(BridgeX, 26f, RoofHeight), P(-8, 22f, RoofHeight), P(-8, 15f, RoofHeight));
+            int returnLast = route.Count - 1;
             Line(P(-8, -9, RoofHeight));
             Line(P(-8, -17));
             Curve(P(-8, -18.5f), P(-6.5f, -19), P(-4, -19));
 
             DeckRibbon(road, "Crate platform", platformFirst, platformLast, RaisedDeckWidth, wood);
             props.Ramp(road, "Ramp 1 • lower crate deck", P(-34, 5), P(-34, 12, ClimbHeight), RaisedDeckWidth);
-            props.Ramp(road, "Ramp 2 • roof access", P(-26, 20, ClimbHeight), P(-15, 20, RoofHeight), RaisedDeckWidth);
+            props.Ramp(road, "Ramp 2 • roof access", P(-26, 20, ClimbHeight), upperClimb, RaisedDeckWidth);
             for (int i = 0; i < 4; i++)
             {
                 details.Crate(road, P(-35.65f + i % 2 * 3.3f, 12 + i / 2 * 3.15f),
                     new Vector3(3.1f, ClimbHeight - .19f, 2.75f));
-                details.Crate(road, P(-24 + i / 2 * 4.2f, 18.35f + i % 2 * 3.3f),
-                    new Vector3(3.65f, 1.08f + i / 2 * .66f, 3.1f));
+                details.Crate(road, P(-25 + i / 2 * 3.7f, 18.35f + i % 2 * 3.3f),
+                    new Vector3(3.24f, 1.04f + i / 2 * 1.45f, 3.1f));
             }
 
-            Box(road, "Solid potting wing roof deck", P(-8.75f, 7.15f, RoofHeight - .19f),
-                new Vector3(12.9f, .38f, 32.3f), slate, drive: TrackSurfaceKind.Metal);
+            BuildCrossings(road, runwayFirst, runwayLast, lip, returnFirst, bridgeEnd, returnLast);
+            Box(road, "Small potting building with a solid side-wing roof", P(-8.75f, 3f, RoofHeight - .19f),
+                new Vector3(12.9f, .38f, 24f), slate, drive: TrackSurfaceKind.Metal);
             for (int i = 0; i < 10; i++)
-                Box(road, "Standing seam", P(-13.7f + 1.03f * i, 7.1f, RoofHeight + .005f),
-                    new Vector3(.035f, .011f, 31.1f), green);
+                Box(road, "Standing seam", P(-13.7f + 1.03f * i, 3f, RoofHeight + .005f),
+                    new Vector3(.035f, .011f, 23.8f), green);
             DressUnderpass(road);
             Box(road, "West roof edge curb", P(-14.8f, 3.6f, RoofHeight + .21f),
                 new Vector3(.22f, .42f, 25.1f), cream, true);
-            Box(road, "East roof edge curb", P(-2.7f, 6.65f, RoofHeight + .21f),
-                new Vector3(.22f, .42f, 31.2f), cream, true);
-            Box(road, "Far edge bumper", P(-8.9f, 23.22f, RoofHeight + .18f),
-                new Vector3(12.2f, .36f, .25f), cream, true);
-            props.Ramp(road, "Roof drop and landing", P(-8, -9, RoofHeight), P(-8, -17), RaisedDeckWidth);
+            Box(road, "East roof edge curb", P(-2.7f, 3.95f, RoofHeight + .21f),
+                new Vector3(.22f, .42f, 25.8f), cream, true);
+            props.Ramp(road, "Wide roof drop and landing", P(-8, -9, RoofHeight), P(-8, -17), 8.55f);
 
             for (int i = 0; i < 20; i++)
             for (int row = 0; row < 2; row++)
                 Box(road, "Start tape checker", P(4 + row * .46f, PassingRightEdge + .40f + i * .52f, .018f),
                     new Vector3(.46f, .020f, .52f), (i + row) % 2 == 0 ? cream : charcoal);
-            Vector3[] turnCues = { P(13,-19), P(31,-18), P(34,-9), P(26,-2), P(15,-2.55f),
-                P(0,-2.8f), P(-17,-2), P(-31,0), P(-34,8.4f,.51f),
-                P(-21,20,Mathf.Lerp(ClimbHeight, RoofHeight, 5f / 11f)),
-                P(-9,18.8f, RoofHeight), P(-8,10, RoofHeight), P(-8,-5, RoofHeight), P(-8,-15,RoofHeight * .25f) };
+            Vector3[] turnCues = { P(13,-19), P(31,-18), P(36,-9), P(26,-2), P(15,-2.55f),
+                P(0,-2.8f), P(-17,-2), P(-31,0), P(-34,8.4f,.51f), P(LaunchX,28f,RoofHeight),
+                P(LaunchX,34f,RoofHeight), P(0,62.5f,NeighborRoofHeight), P(14,54.5f,NeighborRoofHeight),
+                P(-8,10,RoofHeight), P(-8,-5,RoofHeight) };
             foreach (Vector3 cue in turnCues) Arrow(road, cue);
 
             DressHairpin(road);
             DressOutsideTurn(road);
             DressRoofAndDrop(road);
+        }
+
+        private void BuildCrossings(Transform road, int runwayFirst, int runwayLast, int lip,
+            int returnFirst, int bridgeEnd, int returnLast)
+        {
+            Transform crossing = Group("Separate jump and return bridge", road);
+            DeckRibbon(crossing, "Long flat acceleration deck", runwayFirst, runwayLast, RaisedDeckWidth, slate);
+            props.Ramp(crossing, "Takeoff wedge at the end of the runway",
+                P(LaunchX, TakeoffBaseZ, RoofHeight), P(LaunchX, MainNorthEdge, TakeoffHeight), RaisedDeckWidth);
+            GuardRoute(crossing, runwayFirst, lip, "Runway edge guard");
+            DeckRibbon(crossing, "Solid return service bridge", returnFirst, bridgeEnd, BridgeWidth, wood);
+            DeckRibbon(crossing, "Raised return from bridge to potting wing", bridgeEnd, returnLast, BridgeWidth, slate);
+            GuardRoute(crossing, bridgeEnd, returnLast, "Raised return edge guard", BridgeWidth * .5f - .12f);
+            for (int side = -1; side <= 1; side += 2)
+                AddGuard(crossing, "Service bridge edge guard",
+                    P(BridgeX + side * (BridgeWidth * .5f - .12f), NeighborSouthEdge, NeighborRoofHeight),
+                    P(BridgeX + side * (BridgeWidth * .5f - .12f), MainNorthEdge, NeighborRoofHeight));
+            for (float z = 24; z < MainNorthEdge; z += 4.2f)
+            for (int side = -1; side <= 1; side += 2)
+                Box(crossing, "Runway support on main terrace", P(LaunchX + side * 2.99f, z, 1.97f),
+                    new Vector3(.46f, 3.94f, .49f), green, true);
+            foreach (float z in new[] { 24f, 29f, 34f, 39.5f })
+                Box(crossing, "Raised return support", P(z > 28f ? BridgeX : -6.2f, z, 1.6f),
+                    new Vector3(.62f, 3.2f, .69f), green, true);
+
+            Transform neighbor = Group("Adjacent roof and extended landing apron", road);
+            const float facadeDepth = NeighborNorthEdge - NeighborSouthEdge;
+            Box(neighbor, "Neighbor building", P(1, 57, -6.1f), new Vector3(52, 17.5f, facadeDepth), cream, true);
+            Box(neighbor, "Neighbor drivable roof", P(1, 57, NeighborRoofHeight - .30f),
+                new Vector3(52, .60f, facadeDepth), slate, drive: TrackSurfaceKind.Metal);
+            AddParapet(neighbor, -25, 27, NeighborNorthEdge - .25f, NeighborRoofHeight);
+            AddParapet(neighbor, -25, -19.65f, NeighborSouthEdge + .25f, NeighborRoofHeight);
+            AddParapet(neighbor, -7.95f, -6.58f, NeighborSouthEdge + .25f, NeighborRoofHeight);
+            AddParapet(neighbor, .05f, 27, NeighborSouthEdge + .25f, NeighborRoofHeight);
+            foreach (float x in new[] { -24.75f, 26.75f })
+                Box(neighbor, "Neighbor side parapet", P(x, 57, NeighborRoofHeight + .52f),
+                    new Vector3(.48f, 1.04f, facadeDepth), cream, true);
+
+            Material landing = Mat("Gold landing markings", new Color(.94f, .69f, .21f));
+            for (int x = 0; x < 9; x++)
+                Box(neighbor, "Striped landing apron", P(LaunchX - 5.24f + x * 1.31f, 48.95f, NeighborRoofHeight + .02f),
+                    new Vector3(.91f, .02f, .67f), x % 2 == 0 ? landing : cream,
+                    rotation: Quaternion.Euler(0, 24f, 0));
+            for (int row = 0; row < 17; row++)
+            foreach (float z in new[] { 60f, 56.1f })
+                Box(neighbor, "Neighbor loop edge marker", P(-5f + row * 1.28f, z, NeighborRoofHeight + .020f),
+                    new Vector3(.66f, .016f, .13f), cream);
+            Box(neighbor, "Continuous planted median", P(8.0f, 58.5f, NeighborRoofHeight + .37f),
+                new Vector3(20f, .74f, 1.69f), green, true);
+            var glazing = new List<Matrix4x4>();
+            for (int i = 0; i < 10; i++)
+            {
+                details.Plants(neighbor, P(-1f + i * 1.97f, 58.5f, NeighborRoofHeight + .70f), .88f, i + 177);
+                glazing.Add(Matrix4x4.TRS(P(-21.1f + i * 4.84f, 47.98f, -.42f), Quaternion.identity,
+                    new Vector3(1.83f, 2.37f, .075f)));
+            }
+            CombineTrim(neighbor, "Recessed neighbor windows", glazing, charcoal, false);
         }
 
         private void AuthorRace(RaceManager race)
@@ -297,72 +398,37 @@ public static partial class GlasshouseRooftopAuthoring
                 Box(Root.transform, "Grid tape", pad + Vector3.up * .015f,
                     new Vector3(.11f, .016f, 1.6f), cream);
             }
-            // The last gate sits at the finish tape. All guides follow the route forward.
-            Vector3[] gates = { P(9.2f,-19), P(22,-19), P(32,-2.8f), P(13,-2.52f), P(-18,-2),
-                P(-34,3), P(-28.5f,19.5f,ClimbHeight), P(-8,15,RoofHeight),
-                P(-8,0,RoofHeight), P(4.23f,-19) };
-            int[] samples = Array.ConvertAll(gates, Nearest);
-            for (int i = 0; i < Checkpoints.Length; i++)
+
+            float passingCenter = (PassingLeftEdge + PassingRightEdge) * .5f;
+            float passingWidth = PassingLeftEdge - PassingRightEdge;
+            TrackRaceAuthoring.Build(Root.transform, race, route, new[]
             {
-                int point = samples[i];
-                Quaternion heading = Quaternion.LookRotation(Direction(point));
-                Transform recovery = Node($"Recovery {i + 1:00}", route[point], heading);
-                Transform trigger = Node($"Checkpoint {i + 1:00}", route[point] + Vector3.up * 1.22f, heading);
-                var collider = trigger.gameObject.AddComponent<BoxCollider>();
-                collider.isTrigger = true;
-                collider.size = new Vector3(LaneWidth + .1f, 2.7f, .85f);
-                if (i is 0 or 1 or 9)
-                {
-                    // These gates face east. Keep the entire widened passing lane inside lap authority.
-                    float passingCenter = (PassingLeftEdge + PassingRightEdge) * .5f;
-                    trigger.position += Vector3.forward * (passingCenter - trigger.position.z);
-                    collider.size = new Vector3(PassingLeftEdge - PassingRightEdge, 2.7f, .85f);
-                }
-                var checkpoint = trigger.gameObject.AddComponent<RaceCheckpoint>();
-                checkpoint.Configure(race, i, recovery);
-                Checkpoints[i] = checkpoint;
-                int previous = samples[(i + samples.Length - 1) % samples.Length];
-                int count = route.Count - 1;
-                var guide = new List<Vector3> { route[previous] };
-                for (int sample = (previous + 1) % count; sample != point; sample = (sample + 1) % count)
-                    guide.Add(route[sample]);
-                guide.Add(route[point]);
-                trigger.gameObject.AddComponent<AIBakedRacingLine>().Configure(guide.ToArray());
-            }
-        }
-
-        private void Line(Vector3 to)
-        {
-            Vector3 from = route[^1];
-            int count = Mathf.CeilToInt(Vector3.Distance(from, to) / .52f);
-            for (int i = 1; i <= count; i++) route.Add(Vector3.Lerp(from, to, i / (float)count));
-        }
-
-        private void Curve(Vector3 first, Vector3 second, Vector3 end)
-        {
-            Vector3 start = route[^1];
-            int count = Mathf.CeilToInt((Vector3.Distance(start, first) + Vector3.Distance(first, second)
-                + Vector3.Distance(second, end)) / .48f);
-            for (int i = 1; i <= count; i++)
+                new TrackRaceAuthoring.Gate(P(22,-19), passingWidth, lateralOffset: -19f - passingCenter),
+                new TrackRaceAuthoring.Gate(P(32,-2.8f), 8.4f),
+                new TrackRaceAuthoring.Gate(P(20.7f,-2.06f), 8.15f),
+                new TrackRaceAuthoring.Gate(P(-17.8f,-2), 8.0f),
+                new TrackRaceAuthoring.Gate(P(-33.8f,3.5f), 7.0f),
+                new TrackRaceAuthoring.Gate(P(-28.5f,19.5f,ClimbHeight), RaisedDeckWidth),
+                new TrackRaceAuthoring.Gate(P(LaunchX,38.65f,RoofHeight), RaisedDeckWidth,
+                    recovery: P(LaunchX,24.4f,RoofHeight)),
+                new TrackRaceAuthoring.Gate(P(LaunchX,55f,NeighborRoofHeight), 10.9f),
+                new TrackRaceAuthoring.Gate(P(-8,13f,RoofHeight), 8.1f),
+                new TrackRaceAuthoring.Gate(P(4.23f,-19), passingWidth, lateralOffset: -19f - passingCenter)
+            }, Checkpoints, (parent, width) =>
             {
-                float t = i / (float)count, d = 1 - t;
-                route.Add(d * d * d * start + 3 * d * d * t * first + 3 * d * t * t * second + t * t * t * end);
-            }
+                for (int i = 0; i < 7; i++)
+                for (int j = 0; j < 2; j++)
+                    Box(parent, "Masking tape at checkpoint", P((i + .5f) * width / 7f - width * .5f,
+                            j == 0 ? -.18f : .18f, .03f),
+                        new Vector3(width / 7f * .72f, .015f, .105f), cream);
+            });
         }
 
-        private int Nearest(Vector3 position)
-        {
-            int found = 0;
-            for (int i = 1; i < route.Count - 1; i++)
-                if ((route[i] - position).sqrMagnitude < (route[found] - position).sqrMagnitude) found = i;
-            return found;
-        }
-
-        private Vector3 Direction(int i)
-        {
-            int count = route.Count - 1;
-            return Vector3.ProjectOnPlane(route[(i + 1) % count] - route[(i + count - 1) % count], Vector3.up).normalized;
-        }
+        private void Line(Vector3 to) => TrackRaceAuthoring.Line(route, to);
+        private void Curve(Vector3 first, Vector3 second, Vector3 end) =>
+            TrackRaceAuthoring.Curve(route, first, second, end);
+        private int Nearest(Vector3 position) => TrackRaceAuthoring.Nearest(route, position);
+        private Vector3 Direction(int i) => TrackRaceAuthoring.Direction(route, i);
 
         private void DeckRibbon(Transform parent, string name, int first, int last, float width, Material material)
         {

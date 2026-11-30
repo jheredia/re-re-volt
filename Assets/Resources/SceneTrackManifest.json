@@ -4,13 +4,35 @@
         {
             "id": "glasshouse-rooftop",
             "displayName": "GLASSHOUSE ROOFTOP",
-            "description": "OUTDOOR HAIRPIN, POTTING AISLE AND A ROOF DROP",
-            "previewMetadata": "TERRACOTTA / BOX RAMPS / 10 CHECKPOINTS",
+            "description": "GLASSHOUSE CROSSOVER, ROOFTOP JUMP AND SERVICE BRIDGE",
+            "previewMetadata": "TERRACOTTA / NEIGHBOR ROOF / 10 CHECKPOINTS",
             "scenePath": "Assets/Scenes/CustomTracks/glasshouse-rooftop/Track_glasshouse-rooftop.unity",
-            "contentRevision": "rooftop-v7",
+            "contentRevision": "rooftop-v19",
             "lapCount": 3,
             "orderedCheckpointCount": 10,
             "overridesBuiltIn": false
+        },
+        {
+            "id": "market-aisle-dash",
+            "displayName": "MARKET AISLE DASH",
+            "description": "CHECKOUT SPRINT, PRODUCE JUMP AND FREEZER SLALOM",
+            "previewMetadata": "GROCERY TILE / LOW-GRIP FREEZERS / 6 CHECKPOINTS",
+            "scenePath": "Assets/Scenes/CustomTracks/market-aisle-dash/Track_market-aisle-dash.unity",
+            "contentRevision": "market-v6",
+            "lapCount": 3,
+            "orderedCheckpointCount": 6,
+            "overridesBuiltIn": true
+        },
+        {
+            "id": "sunset-patio-sweep",
+            "displayName": "SUNSET PATIO SWEEP",
+            "description": "CAFÉ PROMENADE, TIMBER CREST AND PLANTER CUT",
+            "previewMetadata": "TERRACOTTA / TIMBER CREST / 5 CHECKPOINTS",
+            "scenePath": "Assets/Scenes/CustomTracks/sunset-patio-sweep/Track_sunset-patio-sweep.unity",
+            "contentRevision": "patio-v3",
+            "lapCount": 3,
+            "orderedCheckpointCount": 5,
+            "overridesBuiltIn": true
         }
     ]
 }

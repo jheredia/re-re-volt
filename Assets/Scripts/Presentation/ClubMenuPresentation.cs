@@ -1,0 +1,452 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Core;
+using Vehicle;
+using static Presentation.ClubMenuView;
+
+namespace Presentation
+{
+    public interface IClubOnlineMenu
+    {
+        bool IsOpen { get; }
+        bool ShowsScreen { get; }
+        string ReturnMessage { get; }
+        void Open(bool host);
+        void Draw(ClubMenuView view);
+        void Back();
+    }
+
+    /// <summary>Routes the front end into the existing local race and Relay owners.</summary>
+    public sealed class ClubMenuPresentation : MonoBehaviour
+    {
+        private enum ScreenPage { Main, Multiplayer, Options, LocalLobby, Tracks, Cars }
+
+        private GameBootstrap game;
+        private ClubMenuView view;
+        private ClubMenuPreview previewStage;
+        private ScreenPage page;
+        private bool solo;
+        private int carSeat;
+        private string notice;
+        private string pickerNotice;
+        private VehicleManager Vehicles => game.VehicleManager;
+        private RaceManager Race => game.RaceManager;
+        private LocalRacePresentation Local => game.Presentation;
+        private LocalPlayer HostSeat => Vehicles.Players.Count > 0 ? Vehicles.Players[0] : null;
+        private LocalPlayer CarSeat => FindSeat(carSeat);
+        public IClubOnlineMenu Online { get; set; }
+        public bool CanOpenTrackEditor => page == ScreenPage.Main && Online?.IsOpen != true;
+        public string ActiveMenu => view?.Page;
+
+        public void Configure(GameBootstrap bootstrap)
+        {
+            game = bootstrap;
+            previewStage = gameObject.AddComponent<ClubMenuPreview>();
+            Vehicles.ClubMenuOwnsInput = true;
+            Local.UseClubMenu();
+        }
+
+        internal void FocusTrackEditorEntry() => view?.SetFocus("main", "create-track");
+
+        public bool PrepareTrackEditorDrive(Keyboard keyboard)
+        {
+            if (!TryJoin(keyboard)) return false;
+            solo = true;
+            OpenCar(HostSeat);
+            return true;
+        }
+
+        private bool TryJoin(InputDevice device)
+        {
+            bool previous = Vehicles.AllowControllerJoining;
+            Vehicles.AllowControllerJoining = true;
+            try
+            {
+                if (device is Gamepad pad) return Vehicles.TryJoinGamepad(pad, out _);
+                return device is Keyboard keyboard && Vehicles.TryJoinKeyboard(keyboard, out _);
+            }
+            finally { Vehicles.AllowControllerJoining = previous; }
+        }
+
+        private void Update()
+        {
+            if (game == null || game.TrackEditor.IsOpen) return;
+            bool online = Online?.IsOpen == true;
+            if (!online && Race.CurrentState is not (RaceManager.RaceState.Idle or RaceManager.RaceState.Finished)) return;
+            view ??= new ClubMenuView(previewStage);
+            if (view.LastPaintedFrame < Time.frameCount - 1)
+            {
+                if (ShowsScreen) view.Collect(DrawCurrentScreen);
+                else view.Hide();
+            }
+            if (ShowsScreen && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && view.Click()) return;
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && ReadDevice(keyboard, online)) return;
+            foreach (Gamepad pad in Gamepad.all)
+                if (ReadDevice(pad, online)) return;
+        }
+
+        private bool ReadDevice(InputDevice device, bool online)
+        {
+            bool up, down, left, right, confirm, back, join, leaveSeat;
+            if (device is Keyboard keys)
+            {
+                up = keys.upArrowKey.wasPressedThisFrame;
+                down = keys.downArrowKey.wasPressedThisFrame;
+                left = keys.leftArrowKey.wasPressedThisFrame;
+                right = keys.rightArrowKey.wasPressedThisFrame;
+                confirm = keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame;
+                back = keys.escapeKey.wasPressedThisFrame;
+                join = confirm;
+                leaveSeat = keys.deleteKey.wasPressedThisFrame;
+            }
+            else if (device is Gamepad pad)
+            {
+                up = pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame;
+                down = pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame;
+                left = pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame;
+                right = pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame;
+                confirm = pad.buttonSouth.wasPressedThisFrame;
+                back = pad.buttonEast.wasPressedThisFrame;
+                join = pad.startButton.wasPressedThisFrame;
+                leaveSeat = pad.selectButton.wasPressedThisFrame;
+            }
+            else return false;
+            if (online)
+            {
+                if (back) { Online.Back(); view.Hide(); return true; }
+                if (!Online.ShowsScreen) return false;
+            }
+            else
+            {
+                LocalPlayer player = FindDevice(device);
+                if (back && device is Keyboard && Race.CurrentState == RaceManager.RaceState.Idle && HasDisconnectedSeat())
+                {
+                    Back();
+                    view.Hide();
+                    return true;
+                }
+                if (Race.CurrentState == RaceManager.RaceState.Finished)
+                {
+                    if (player == null || !player.IsConnected || HasDisconnectedSeat()) return false;
+                    if (back) { Local.ResetToLobby(); view.Hide(); return true; }
+                }
+                else if (page == ScreenPage.LocalLobby)
+                {
+                    if (player == null)
+                    {
+                        if (!join) return false;
+                        if (TryJoin(device)) notice = null;
+                        else notice = "No seat is available for that device.";
+                        return true;
+                    }
+                    if (leaveSeat)
+                    {
+                        Vehicles.TryLeavePlayer(player.PlayerIndex);
+                        view.Hide();
+                        return true;
+                    }
+                    if (player != HostSeat)
+                    {
+                        if (!confirm || !player.IsConnected) return false;
+                        if (view.Focus == "start") StartLocal();
+                        else OpenCar(player);
+                        view.Hide();
+                        return true;
+                    }
+                }
+                else if (page == ScreenPage.Cars && player != CarSeat || page == ScreenPage.Tracks && player != HostSeat)
+                    return false;
+                if (back) { Back(); view.Hide(); return true; }
+            }
+            if (confirm) return view.Confirm(device);
+            if (up || down || left || right)
+            {
+                view.Move(new Vector2(right ? 1 : left ? -1 : 0, down ? 1 : up ? -1 : 0));
+                return true;
+            }
+            return false;
+        }
+
+        private LocalPlayer FindDevice(InputDevice device)
+        {
+            foreach (var player in Vehicles.Players)
+                if (player.Input.PairedDevice == device) return player;
+            return null;
+        }
+
+        private LocalPlayer FindSeat(int slot)
+        {
+            foreach (var player in Vehicles.Players) if (player.PlayerIndex == slot) return player;
+            return null;
+        }
+
+        private bool ShowsScreen => game != null && !game.TrackEditor.IsOpen && (Online?.IsOpen == true
+            ? Online.ShowsScreen : Race.CurrentState is RaceManager.RaceState.Idle or RaceManager.RaceState.Finished);
+
+        private void OnGUI()
+        {
+            if (ShowsScreen) (view ??= new ClubMenuView(previewStage)).Draw(DrawCurrentScreen);
+            else view?.Hide();
+        }
+
+        private void DrawCurrentScreen()
+        {
+            if (Online?.IsOpen == true) Online.Draw(view);
+            else if (Race.CurrentState == RaceManager.RaceState.Finished) DrawResults();
+            else DrawLocal();
+        }
+
+        private void DrawLocal()
+        {
+            switch (page)
+            {
+                case ScreenPage.Main: DrawMain(); break;
+                case ScreenPage.Multiplayer: DrawMultiplayer(); break;
+                case ScreenPage.Options: DrawOptions(); break;
+                case ScreenPage.LocalLobby: DrawLobby(); break;
+                case ScreenPage.Tracks:
+                    view.DrawTracks("local-tracks", solo ? "SINGLE PLAYER / TRACK" : "LOCAL SPLIT-SCREEN / TRACK",
+                        game.TrackSession.Entries, game.TrackSession.SelectedTrackId,
+                        pickerNotice ?? NonEmpty(Local.TrackSelectionMessage), false, true, id =>
+                        {
+                            if (!game.TrySelectTrack(id)) { pickerNotice = "Wait for the current track load to finish."; return; }
+                            pickerNotice = null;
+                            if (solo) OpenCar(HostSeat);
+                            else page = ScreenPage.LocalLobby;
+                        }, Back);
+                    break;
+                case ScreenPage.Cars: DrawLocalCars(); break;
+            }
+        }
+
+        private void DrawMain()
+        {
+            view.ScreenPage("main", string.Empty, string.Empty);
+            Tile(new Rect(0, 0, Width, Height), view.Texture("Art/Stage8/WorkbenchSurface", false), Paper);
+            Fill(new Rect(0, 0, Width, Height), new Color(0, 0, 0, .24f));
+            Tile(new Rect(394, 11, 404, 398), view.Texture("Art/Stage8/CuttingMatRoad", false), Green);
+            Border(new Rect(407, 24, 378, 370), Paper, 1);
+            view.DrawCarPreview(new Rect(407, 48, 375, 327), VehicleFamilyId.Buggy, false);
+            view.Card(new Rect(20, 32, 373, 360), Cream);
+            Border(new Rect(30, 42, 353, 340), Ink, 2);
+            Texture2D wordmark = view.Texture("wordmark");
+            if (wordmark != null) Tile(new Rect(45, 59, 310, 147), wordmark, Color.clear, ScaleMode.ScaleToFit);
+            else view.Text(new Rect(50, 57, 315, 143), "AFTER HOURS\nRC CLUB", 48, Ink, true, wrap: true);
+            view.MainChoice("solo", new Rect(48, 221, 314, 36), "Single Player", device => EnterLocal(true, device));
+            view.MainChoice("multiplayer", new Rect(48, 263, 314, 36), "Multiplayer", _ => ChangePage(ScreenPage.Multiplayer));
+            view.MainChoice("options", new Rect(48, 305, 314, 36), "Options", _ => ChangePage(ScreenPage.Options));
+            view.MainChoice("create-track", new Rect(48, 352, 314, 28), "Create Track", _ => game.TrackEditor.Open(), secondary: true);
+            view.Tape(new Rect(30, 23, 95, 16));
+            if (notice != null) view.Text(new Rect(402, 375, 377, 33), notice, 14, Cream, true, wrap: true);
+            view.Footer(back: false);
+        }
+
+        private void DrawMultiplayer()
+        {
+            view.ScreenPage("multiplayer", "MULTIPLAYER", "AFTER HOURS RC CLUB");
+            view.Card(new Rect(25, 76, 358, 285), Cream);
+            view.Card(new Rect(403, 76, 372, 285), Cream);
+            view.Tape(new Rect(48, 66, 81, 15));
+            view.Text(new Rect(45, 98, 320, 54), "LOCAL SPLIT-SCREEN", 24, Ink, true);
+            view.Text(new Rect(45, 158, 307, 53), "Share this screen with up to four drivers.", 16, Ink, wrap: true);
+            view.Button("local", new Rect(44, 304, 320, 40), "Open Local Lobby", device => EnterLocal(false, device));
+            view.Text(new Rect(423, 98, 332, 54), "ONLINE", 29, Ink, true);
+            view.Text(new Rect(423, 158, 332, 53), "Race friends in a private lobby.", 16, Ink, wrap: true);
+            view.Button("host", new Rect(423, 251, 330, 40), "Host Private Game", () => Online?.Open(true), Online != null);
+            view.Button("join", new Rect(423, 304, 330, 40), "Join by Code", () => Online?.Open(false), Online != null);
+            view.Text(new Rect(27, 373, 600, 30), notice ?? Online?.ReturnMessage, 14, Cream, true, wrap: true);
+            view.Button("back", new Rect(655, 371, 118, 33), "Back", Back);
+            view.Footer();
+        }
+
+        private void DrawOptions()
+        {
+            view.ScreenPage("options", "OPTIONS", "AFTER HOURS RC CLUB");
+            view.Card(new Rect(151, 80, 498, 302), Cream);
+            view.Tape(new Rect(176, 73, 83, 14));
+            view.Text(new Rect(176, 91, 450, 40), "VISUAL FEEDBACK", 25, Ink, true);
+            view.Button("camera", new Rect(176, 144, 448, 43), "Camera Motion  ·  " + Local.CameraMotionSetting, () =>
+                Local.SetPresentationResponseSettings(Next(Local.CameraMotionSetting), Local.VehicleMotionSetting));
+            view.Button("vehicle", new Rect(176, 199, 448, 43), "Vehicle Motion  ·  " + Local.VehicleMotionSetting, () =>
+                Local.SetPresentationResponseSettings(Local.CameraMotionSetting, Next(Local.VehicleMotionSetting)));
+            view.Button("vfx", new Rect(176, 254, 448, 43), "VFX Density  ·  " + Local.VfxDensitySetting, () =>
+                Local.SetVfxDensitySetting((VfxDensityLevel)(((int)Local.VfxDensitySetting + 1) % 3)));
+            view.Button("back", new Rect(176, 323, 448, 37), "Back", Back);
+            view.Footer("Change setting");
+        }
+
+        private static PresentationResponseLevel Next(PresentationResponseLevel level) =>
+            (PresentationResponseLevel)(((int)level + 1) % 3);
+
+        private void EnterLocal(bool single, InputDevice device)
+        {
+            solo = single;
+            device ??= Keyboard.current;
+            if (device == null && Gamepad.all.Count > 0) device = Gamepad.all[0];
+            if (Vehicles.Players.Count == 0 && !TryJoin(device) && single)
+            {
+                notice = "Connect a keyboard or controller to race.";
+                return;
+            }
+            if (single) OpenTracks();
+            else ChangePage(ScreenPage.LocalLobby);
+        }
+
+        private void DrawLobby()
+        {
+            view.ScreenPage("local", "LOCAL SPLIT-SCREEN", "MULTIPLAYER / LOCAL");
+            view.Card(new Rect(24, 64, 429, 329), Cream);
+            view.Card(new Rect(472, 64, 304, 329), Cream);
+            Fill(new Rect(38, 77, 401, 39), Green);
+            Checkers(48, 91, Cream);
+            view.Text(new Rect(82, 77, 270, 38), "DRIVERS", 22, Cream, true);
+            view.Text(new Rect(343, 77, 87, 38), $"{Vehicles.Players.Count} / 4", 15, Cream, true, TextAnchor.MiddleRight);
+            for (int i = 0; i < 4; i++)
+            {
+                int slot = i;
+                LocalPlayer player = FindSeat(slot);
+                var rect = new Rect(38, 126 + i * 48, 401, 43);
+                if (player == null)
+                {
+                    Fill(rect, Paper);
+                    view.Text(new Rect(rect.x + 8, rect.y, 390, rect.height), $"P{i + 1}  ·  Open  ·  Menu / Start or Enter to join", 14, Ink);
+                    continue;
+                }
+                string host = player == HostSeat ? " · Host" : string.Empty;
+                string family = VehicleFamilyCatalog.GetPublicLabel(player.FamilyVisual?.FamilyId ?? VehicleFamilyId.Touring);
+                string state = player.IsConnected ? "Ready" : "Reconnect";
+                string device = player.Input.IsKeyboardPlayer ? "Keyboard" : "Gamepad";
+                view.Button("car-" + slot, rect, $"P{i + 1}{host}   {family} · {device}   {state}", source =>
+                {
+                    if (OwnsSeat(player, source)) OpenCar(player);
+                    else notice = $"Use P{slot + 1}’s device to select their car.";
+                }, player.IsConnected);
+            }
+            view.Button("leave", new Rect(38, 333, 137, 34), "Leave Lobby", LeaveLocal);
+            view.Text(new Rect(186, 327, 244, 49), "View / Select or Delete to leave your seat", 12, Ink, wrap: true);
+            view.Text(new Rect(487, 71, 275, 42), "RACE SETTINGS", 22, Ink, true);
+            var track = game.TrackSession.SelectedTrack;
+            view.Button("track", new Rect(487, 125, 274, 37), track.DisplayName, OpenTracks, HostSeat != null);
+            view.Button("ai", new Rect(487, 175, 274, 37), "AI opponents  ·  " + game.AIManager.SelectedBotCount,
+                () => game.AIManager.TryCycleSelectedBotCount(), HostSeat != null);
+            view.Button("my-car", new Rect(487, 225, 274, 37), "Change My Car", source => OpenCar(source == null ? HostSeat : FindDevice(source)),
+                HostSeat?.IsConnected == true);
+            view.Text(new Rect(489, 268, 267, 60), notice ?? StartBlocker() ?? NonEmpty(game.AIManager.LastRosterError) ?? HandlingModelCatalog.GetPublicLabel(Vehicles.RaceHandlingModel),
+                14, Rust, true, wrap: true);
+            view.Button("start", new Rect(487, 333, 274, 34), "Start Race", StartLocal, StartBlocker() == null);
+            view.Footer();
+        }
+
+        private bool OwnsSeat(LocalPlayer player, InputDevice device) => device == null ? player == HostSeat : FindDevice(device) == player;
+
+        private void DrawLocalCars()
+        {
+            LocalPlayer player = CarSeat;
+            string model = HandlingModelCatalog.GetPublicLabel(Vehicles.RaceHandlingModel);
+            view.DrawCars("local-cars", solo ? "SINGLE PLAYER / CAR" : $"LOCAL SPLIT-SCREEN / P{carSeat + 1}",
+                player?.FamilyVisual?.FamilyId ?? VehicleFamilyId.Touring, model,
+                pickerNotice ?? (solo ? StartBlocker() ?? NonEmpty(game.AIManager.LastRosterError) : HasDisconnectedSeat() ? "Reconnect the missing device." : null),
+                id =>
+                {
+                    if (player == null || !Vehicles.TrySelectVehicleFamily(carSeat, id))
+                        pickerNotice = "Reconnect the missing device to choose a car.";
+                    else
+                    {
+                        pickerNotice = null;
+                        if (solo) view.SetFocus("local-cars", "primary");
+                        else Back();
+                    }
+                }, () => SetHandling(HandlingModelId.C), () => SetHandling(HandlingModelId.D),
+                solo ? "Start Race" : "Return to Lobby", solo ? StartLocal : Back, !solo || StartBlocker() == null, Back,
+                solo ? () => game.AIManager.TryCycleSelectedBotCount() : null, game.AIManager.SelectedBotCount);
+        }
+
+        private void SetHandling(HandlingModelId model)
+        {
+            if (Vehicles.RaceHandlingModel != model) Vehicles.TryCycleHandlingModel(carSeat, 1);
+        }
+
+        private void DrawResults()
+        {
+            view.ScreenPage("local-results", "RACE RESULTS", solo ? "SINGLE PLAYER" : "LOCAL SPLIT-SCREEN");
+            view.Card(new Rect(151, 73, 498, 324), Cream);
+            bool connected = !HasDisconnectedSeat() && Vehicles.Players.Count > 0;
+            view.Text(new Rect(175, 91, 450, 219), Local.ModalBodyText, 18, Ink, wrap: true,
+                alignment: TextAnchor.UpperLeft);
+            view.Button("rematch", new Rect(175, 329, 208, 39), "Rematch", Local.StartRematch, connected);
+            view.Button("back", new Rect(404, 329, 220, 39), solo ? "Back to Setup" : "Back to Lobby", Local.ResetToLobby, connected);
+            view.Footer();
+        }
+
+        private bool HasDisconnectedSeat()
+        {
+            foreach (var player in Vehicles.Players) if (!player.IsConnected) return true;
+            return false;
+        }
+
+        private string StartBlocker()
+        {
+            if (Vehicles.Players.Count == 0) return "Join a driver to start.";
+            foreach (var player in Vehicles.Players)
+                if (!player.IsConnected) return $"Reconnect P{player.PlayerIndex + 1}’s device to start.";
+            if (!Local.SelectedTrackAvailable) return NonEmpty(Local.TrackSelectionMessage) ?? "Wait for the track to load.";
+            return null;
+        }
+
+        private static string NonEmpty(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+        private void StartLocal()
+        {
+            if (StartBlocker() == null) Local.StartRaceFromLobby();
+        }
+
+        private void OpenTracks()
+        {
+            pickerNotice = null;
+            page = ScreenPage.Tracks;
+            view?.SetFocus("local-tracks", "track-" + game.TrackSession.SelectedTrackId);
+        }
+
+        private void OpenCar(LocalPlayer player)
+        {
+            if (player == null) return;
+            carSeat = player.PlayerIndex;
+            pickerNotice = null;
+            page = ScreenPage.Cars;
+            view?.SetFocus("local-cars", "car-" + (int)(player.FamilyVisual?.FamilyId ?? VehicleFamilyId.Touring));
+        }
+
+        private void ChangePage(ScreenPage target)
+        {
+            page = target;
+            notice = null;
+        }
+
+        private void Back()
+        {
+            switch (page)
+            {
+                case ScreenPage.Main: return;
+                case ScreenPage.Options:
+                case ScreenPage.Multiplayer: ChangePage(ScreenPage.Main); break;
+                case ScreenPage.LocalLobby: LeaveLocal(); break;
+                case ScreenPage.Tracks:
+                    if (solo) LeaveLocal();
+                    else ChangePage(ScreenPage.LocalLobby);
+                    break;
+                case ScreenPage.Cars:
+                    if (solo) OpenTracks();
+                    else ChangePage(ScreenPage.LocalLobby);
+                    break;
+            }
+        }
+
+        private void LeaveLocal()
+        {
+            for (int i = Vehicles.Players.Count - 1; i >= 0; i--)
+                Vehicles.TryLeavePlayer(Vehicles.Players[i].PlayerIndex);
+            ChangePage(solo ? ScreenPage.Main : ScreenPage.Multiplayer);
+        }
+    }
+}

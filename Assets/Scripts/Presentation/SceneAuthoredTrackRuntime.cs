@@ -23,7 +23,8 @@ namespace Presentation
         public bool IsReady => !taken && scene.IsValid() && scene.isLoaded && root != null;
 
         public static async Task<SceneAuthoredTrackPreload> LoadAsync(string scenePath,
-            string expectedId, string expectedRevision, CancellationToken cancellation = default)
+            string expectedId, string expectedRevision, CancellationToken cancellation = default,
+            TrackRaceFormat expectedRaceFormat = TrackRaceFormat.Circuit)
         {
             await Awaitable.MainThreadAsync();
             cancellation.ThrowIfCancellationRequested();
@@ -63,6 +64,8 @@ namespace Presentation
                     throw new InvalidOperationException("Authored scene track ID mismatch.");
                 if (!string.Equals(authoring.ContentRevision, expectedRevision, StringComparison.Ordinal))
                     throw new InvalidOperationException("Authored scene content revision mismatch.");
+                if (authoring.RaceFormat != expectedRaceFormat)
+                    throw new InvalidOperationException("Authored scene race format mismatch.");
                 IReadOnlyList<string> errors = authoring.Validate();
                 if (errors.Count != 0)
                     throw new InvalidOperationException("Authored scene invalid: " + string.Join("; ", errors));
@@ -226,22 +229,23 @@ namespace Presentation
             TrackAuthoringRoot authoring = roots[0].GetComponent<TrackAuthoringRoot>();
             if (!string.Equals(authoring.StableId, expectedId, StringComparison.Ordinal))
                 throw new InvalidOperationException("The loaded track ID differs from the selected track ID.");
-            IReadOnlyList<string> errors = authoring.Validate();
+            IReadOnlyList<string> errors = authoring.Validate(out int pickupCount);
             if (errors.Count != 0)
                 throw new InvalidOperationException("Authored track validation failed: " + string.Join("; ", errors));
 
             RaceCheckpoint[] found = authoring.GetComponentsInChildren<RaceCheckpoint>(true);
             if (mode == SceneTrackMode.Authoritative &&
-                (race.TotalLaps != authoring.Laps || race.CheckpointCount != found.Length))
-                throw new InvalidOperationException("Race rules do not match the authored track lap/checkpoint contract.");
+                (race.RaceFormat != authoring.RaceFormat || race.TotalLaps != authoring.Laps ||
+                 race.CheckpointCount != found.Length))
+                throw new InvalidOperationException("Race rules do not match the authored track format and checkpoints.");
 
             var ordered = new RaceCheckpoint[found.Length];
             foreach (RaceCheckpoint checkpoint in found) ordered[checkpoint.CheckpointIndex] = checkpoint;
             Transform[] grid = OrderedAnchors(authoring, TrackAnchorKind.Grid, 4);
             Transform[] recovery = OrderedAnchors(authoring, TrackAnchorKind.Recovery, ordered.Length);
-            Transform[] pickup = OrderedAnchors(authoring, TrackAnchorKind.Pickup, 4);
-            var pickupPositions = new Vector3[4];
-            for (int index = 0; index < 4; index++) pickupPositions[index] = pickup[index].position;
+            Transform[] pickup = OrderedAnchors(authoring, TrackAnchorKind.Pickup, pickupCount);
+            var pickupPositions = new Vector3[pickup.Length];
+            for (int index = 0; index < pickup.Length; index++) pickupPositions[index] = pickup[index].position;
 
             var registered = new List<Renderer>();
             try

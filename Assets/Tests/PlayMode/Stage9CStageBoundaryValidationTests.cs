@@ -55,13 +55,14 @@ namespace Tests.PlayMode
 
         private IEnumerator ValidateAuthoredTrack(string trackId)
         {
-            Assert.That(TrackCatalog.TryGet(trackId, out TrackDefinition definition), Is.True);
+            TrackSession tracks = new(TrackCatalog.Entries, trackId);
+            Assert.That(tracks.SelectedTrackId, Is.EqualTo(trackId));
+            TrackDefinition definition = tracks.SelectedTrack;
             root = new GameObject($"Stage9Boundary_{trackId}");
             RaceManager race = root.AddComponent<RaceManager>();
             typeof(RaceManager).GetField("countdownTime", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?.SetValue(race, 0f);
             Assert.That(race.ConfigureRace(definition.LapCount, definition.OrderedCheckpointCount), Is.True);
-            TrackSession tracks = new(TrackCatalog.Entries, trackId);
             runtime = tracks.BuildSelected(race, root.transform, null);
             Assert.That(runtime, Is.Not.Null);
             Assert.That(runtime.Grid, Has.Length.EqualTo(4));
@@ -76,7 +77,7 @@ namespace Tests.PlayMode
 
             AIManager ai = root.AddComponent<AIManager>();
             Assert.That(ai.Configure(race, humans, runtime.Grid, runtime.Checkpoints, runtime.DrivableMask), Is.True);
-            Stage3RacePresentation presentation = root.AddComponent<Stage3RacePresentation>();
+            LocalRacePresentation presentation = root.AddComponent<LocalRacePresentation>();
             presentation.Configure(race, humans, aiManager: ai);
             WeaponManager weapons = root.AddComponent<WeaponManager>();
             weapons.Configure(race, humans, presentation, runtime.DrivableMask);

@@ -17,7 +17,7 @@ namespace Tests.PlayMode
         private RaceManager race;
         private VehicleManager roster;
         private PrototypeCircuitBuilder.Result circuit;
-        private Stage3RacePresentation presentation;
+        private LocalRacePresentation presentation;
         private TrackSession tracks;
 
         public override void Setup()
@@ -87,7 +87,7 @@ namespace Tests.PlayMode
             yield return PressAndRelease(pad, GamepadButton.South);
             yield return WaitForRace();
             FinishRace(player);
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Results));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Results));
 
             yield return PressAndRelease(pad, GamepadButton.South);
             Assert.That(tracks.SelectedTrackId, Is.EqualTo("track-two"));
@@ -96,7 +96,7 @@ namespace Tests.PlayMode
             FinishRace(player);
 
             yield return PressAndRelease(pad, GamepadButton.East);
-            Assert.That(presentation.CurrentPage, Is.EqualTo(Stage3RacePresentation.DemoFlowPage.Setup));
+            Assert.That(presentation.CurrentPage, Is.EqualTo(LocalRacePresentation.DemoFlowPage.Setup));
             Assert.That(tracks.SelectedTrackId, Is.EqualTo("track-two"));
             yield return PressAndRelease(pad, GamepadButton.West);
             Assert.That(tracks.SelectedTrackId, Is.EqualTo("track-one"));
@@ -104,7 +104,7 @@ namespace Tests.PlayMode
 
         private void ConfigurePresentation()
         {
-            presentation = root.AddComponent<Stage3RacePresentation>();
+            presentation = root.AddComponent<LocalRacePresentation>();
             presentation.Configure(race, roster, trackSession: tracks,
                 selectTrackCommand: direction => tracks.TryCycle(direction));
             Physics.SyncTransforms();

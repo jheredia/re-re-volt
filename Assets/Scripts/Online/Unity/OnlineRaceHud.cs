@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Core;
 using Presentation;
 using ReReVolt.Online.Contracts;
@@ -23,6 +22,7 @@ namespace ReReVolt.Online.Unity
             public int Slot;
             public TextMeshProUGUI Text;
             public RaceTelemetryDial Telemetry;
+            public RaceTimingDisplay Timing;
             public string LastText;
             public string CombatCallout;
             public float CombatCalloutUntil;
@@ -35,6 +35,7 @@ namespace ReReVolt.Online.Unity
         private uint round;
         private int totalLaps;
         private int totalRacers;
+        private bool pointToPoint;
         private uint lastCombatEventId;
 
         public int LocalLabelCount => labels.Count;
@@ -45,7 +46,7 @@ namespace ReReVolt.Online.Unity
             foreach (LocalLabel label in labels)
                 if (label.RacerId == racerId)
                 {
-                    status = label.Text != null ? label.Text.text : null;
+                    status = label.Text != null ? label.Text.text + "\n" + label.Timing.StatusText : null;
                     return status != null;
                 }
             status = null;
@@ -72,6 +73,7 @@ namespace ReReVolt.Online.Unity
             round = lockedRoster.Round;
             totalLaps = track.LapCount;
             totalRacers = lockedRoster.Racers.Length;
+            pointToPoint = track.RaceFormat == TrackRaceFormat.PointToPoint;
             try
             {
                 canvasRoot = new GameObject("Online Race HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
@@ -117,9 +119,9 @@ namespace ReReVolt.Online.Unity
                         foreach (LocalLabel label in labels)
                         {
                             if (label.RacerId == effect.TargetId)
-                                label.CombatCallout = effect.Weapon == WeaponKind.Bolt ? "BOLT HIT" : "OIL HIT";
+                                label.CombatCallout = CombatLabels.ReceivedHit(effect.Weapon);
                             else if (label.RacerId == effect.ShooterId)
-                                label.CombatCallout = "HIT!";
+                                label.CombatCallout = CombatLabels.LandedHit(effect.Weapon);
                             else continue;
                             label.CombatCalloutUntil = Time.unscaledTime + 1.1f;
                         }
@@ -146,6 +148,8 @@ namespace ReReVolt.Online.Unity
                         label.LastText = next;
                     }
                     label.Telemetry.SetTelemetry(state.SpeedKph, state.EngineRpm);
+                    label.Timing.SetTimes(state.LapElapsed,
+                        state.FinishPosition > 0 ? state.FinishTime : snapshot.Elapsed, pointToPoint);
                     break;
                 }
             }
@@ -190,6 +194,7 @@ namespace ReReVolt.Online.Unity
             text.raycastTarget = false;
             text.text = "P" + (racer.Slot + 1) + "   GET READY";
             labels.Add(new LocalLabel { RacerId = racer.Id, Slot = racer.Slot, Text = text,
+                Timing = RaceTimingDisplay.Create(panelRect, localCount, pointToPoint),
                 Telemetry = RaceTelemetryDial.Create(viewportObject.transform, localCount) });
         }
 
@@ -200,23 +205,15 @@ namespace ReReVolt.Online.Unity
                 return player + "   START IN " + snapshot.Countdown + "\nGET READY";
             if (state.FinishPosition > 0)
                 return player + "   FINISHED #" + state.FinishPosition +
-                    "\n" + TimeLabel(state.FinishTime) +
-                    (snapshot.Phase == DrivingPhase.Racing ? "  •  TAB/RB NEXT" : "  •  LOBBY REMATCH");
-            int lap = Mathf.Clamp(state.CompletedLaps + 1, 1, totalLaps);
+                    (snapshot.Phase == DrivingPhase.Racing ? "\nTAB/RB NEXT" : "\nLOBBY REMATCH");
+            string progress = pointToPoint ? string.Empty :
+                "   LAP " + Mathf.Clamp(state.CompletedLaps + 1, 1, totalLaps) + "/" + totalLaps;
             string item = state.HeldWeapon == WeaponKind.None ? "NO ITEM" :
-                state.HeldWeapon == WeaponKind.Bolt ? "BOLT" : "OIL";
-            string timeOrHit = Time.unscaledTime < label.CombatCalloutUntil
-                ? label.CombatCallout : TimeLabel(snapshot.Elapsed);
-            return player + "   LAP " + lap + "/" + totalLaps + "   POS " + state.PositionInRace + "/" + totalRacers +
-                "\n" + timeOrHit + "  •  " + item;
-        }
-
-        private static string TimeLabel(float seconds)
-        {
-            float safe = Mathf.Max(0, seconds);
-            int minutes = Mathf.FloorToInt(safe / 60f);
-            return minutes.ToString("00", CultureInfo.InvariantCulture) + ":" +
-                (safe - minutes * 60f).ToString("00.0", CultureInfo.InvariantCulture);
+                CombatLabels.Name(state.HeldWeapon);
+            string callout = Time.unscaledTime < label.CombatCalloutUntil
+                ? label.CombatCallout + "  •  " : string.Empty;
+            return player + progress + "   POS " + state.PositionInRace + "/" + totalRacers +
+                "\n" + callout + item;
         }
 
         public void Shutdown()
@@ -238,6 +235,7 @@ namespace ReReVolt.Online.Unity
             round = 0;
             lastCombatEventId = 0;
             totalLaps = totalRacers = 0;
+            pointToPoint = false;
         }
 
         private void OnDisable() => Shutdown();

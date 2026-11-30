@@ -26,6 +26,7 @@ namespace Core
         public event Action<int> VehicleFamilyCycleRequested;
         public event Action VisualStyleCycleRequested;
         public bool GameplaySuspended { get; set; }
+        public bool ClubMenuOwnsInput { get; set; }
         public bool IsKeyboardPlayer { get; private set; }
 
         public InputDevice PairedDevice
@@ -102,6 +103,7 @@ namespace Core
             // Menu commands share the same ownership/events as driving. One press has one state-specific meaning.
             if (race.CurrentState == RaceManager.RaceState.Idle)
             {
+                if (ClubMenuOwnsInput) return;
                 int familyDirection = GetVehicleFamilyCycleDirection(keyboard, pad);
                 int modelDirection = GetHandlingModelCycleDirection(keyboard, pad);
                 if (familyDirection != 0) VehicleFamilyCycleRequested?.Invoke(familyDirection);
@@ -112,6 +114,7 @@ namespace Core
             }
             if (race.CurrentState == RaceManager.RaceState.Finished)
             {
+                if (ClubMenuOwnsInput) return;
                 if (back) BackRequested?.Invoke();
                 else if (confirm) ConfirmRequested?.Invoke();
                 return;

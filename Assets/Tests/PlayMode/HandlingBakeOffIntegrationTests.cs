@@ -92,8 +92,8 @@ namespace Tests.PlayMode
 
             HandlingBakeOffReport first = sink.Reports[0];
             Assert.That(first.Rows.Count, Is.EqualTo(2));
-            AssertRow(first.Rows[0], 1, "KEYBOARD", "MODEL D");
-            AssertRow(first.Rows[1], 2, "GAMEPAD", "MODEL D");
+            AssertRow(first.Rows[0], 1, "KEYBOARD", "MODEL C");
+            AssertRow(first.Rows[1], 2, "GAMEPAD", "MODEL C");
             Assert.That(first.Rows[0].Metrics.ActiveSampleCount, Is.GreaterThan(0));
             int firstRunSamples = first.Rows[0].Metrics.ActiveSampleCount;
 
@@ -111,8 +111,8 @@ namespace Tests.PlayMode
             Assert.That(second.RunId, Is.Not.EqualTo(first.RunId));
             Assert.That(second.Rows[0].Metrics.ActiveSampleCount, Is.LessThan(firstRunSamples),
                 "Rematch metrics must begin from an empty accumulator.");
-            AssertRow(second.Rows[0], 1, "KEYBOARD", "MODEL D");
-            AssertRow(second.Rows[1], 2, "GAMEPAD", "MODEL D");
+            AssertRow(second.Rows[0], 1, "KEYBOARD", "MODEL C");
+            AssertRow(second.Rows[1], 2, "GAMEPAD", "MODEL C");
         }
 
         [UnityTest]

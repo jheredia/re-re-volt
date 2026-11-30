@@ -50,8 +50,8 @@ namespace AudioPresentation
         private RaceManager race;
         private VehicleManager vehicles;
         private WeaponManager weapons;
-        private Stage3RacePresentation presentation;
-        private LayerMask surfaceMask = ~0;
+        private LocalRacePresentation presentation;
+        private LayerMask? surfaceMask;
         private ProceduralAudioBank bank;
         private GameObject audioRoot;
         private bool configured;
@@ -124,7 +124,7 @@ namespace AudioPresentation
         }
 
         public void Configure(RaceManager raceManager, VehicleManager roster, WeaponManager combat = null,
-            Stage3RacePresentation racePresentation = null, LayerMask? drivableMask = null)
+            LocalRacePresentation racePresentation = null, LayerMask? drivableMask = null)
         {
             if (configured) throw new InvalidOperationException("Audio presentation is already configured.");
             if (raceManager == null) throw new ArgumentNullException(nameof(raceManager));
@@ -134,7 +134,7 @@ namespace AudioPresentation
             vehicles = roster;
             weapons = combat;
             presentation = racePresentation;
-            surfaceMask = drivableMask ?? (LayerMask)~0;
+            surfaceMask = drivableMask;
             nextAmbienceAt = Time.unscaledTime + 9f;
             configured = true;
 
@@ -470,10 +470,10 @@ namespace AudioPresentation
 
         private void OnWeaponResolved(WeaponResolvedPresentationPayload payload)
         {
-            // Rejected/world hits do not fabricate a victim. Accepted payloads supply the exact recipient.
-            if (race.RaceRunning && payload.AcceptedHit)
+            if (race.RaceRunning && (payload.AcceptedHit ||
+                (payload.Kind == WeaponKind.Bolt && payload.Collider != null)))
                 TryPlayPlayerCue(payload.Kind == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.OilHit,
-                    payload.TargetPlayerIndex);
+                    payload.TargetPlayerIndex >= 0 ? payload.TargetPlayerIndex : payload.SourcePlayerIndex);
         }
 
         private void OnRecovered(int slot, RecoveryPresentationPayload payload)
@@ -501,12 +501,18 @@ namespace AudioPresentation
         private void OnVehicleImpact(VehicleImpactPayload payload)
         {
             if (!race.RaceRunning || IsPaused || !OwnsConnectedPlayer(payload.PlayerIndex)) return;
+            Collider other = payload.OtherCollider;
+            LayerMask drivableMask = surfaceMask ?? (LayerMask)(1 << PrototypeCircuitBuilder.DrivableLayer);
+            // A ramp seam can produce a side-facing contact even though it belongs to the road.
+            if (other != null && other.attachedRigidbody == null &&
+                ((drivableMask.value & (1 << other.gameObject.layer)) != 0 ||
+                 (payload.Normal.y >= .5f && TrackSurfaceMarker.TryResolve(other, out _)))) return;
+
             if (!TryPlayImpactFeedback(payload.PlayerIndex, payload.Impulse)) return;
             // Body contact and explicit material texture are separate bounded voices. Unknown surfaces retain
             // the body cue only; vehicle contact is explicit and never masquerades as a track material.
-            if (payload.OtherCollider != null &&
-                payload.OtherCollider.GetComponentInParent<VehicleController>() != null) return;
-            if (TrackSurfaceMarker.TryResolve(payload.OtherCollider, out TrackSurfaceKind surface) &&
+            if (other != null && other.GetComponentInParent<VehicleController>() != null) return;
+            if (TrackSurfaceMarker.TryResolve(other, out TrackSurfaceKind surface) &&
                 RcAudioCueData.TrySurfaceCue(surface, out AudioCueId cue))
                 TryPlayPlayerCue(cue, payload.PlayerIndex, .65f);
             else SurfaceClassificationMissCount++;
@@ -545,7 +551,7 @@ namespace AudioPresentation
         {
             cue = AudioCueId.Count;
             int count = Physics.RaycastNonAlloc(vehicle.transform.position + Vector3.up * .5f, Vector3.down,
-                surfaceHits, 2.5f, surfaceMask, QueryTriggerInteraction.Ignore);
+                surfaceHits, 2.5f, surfaceMask ?? (LayerMask)~0, QueryTriggerInteraction.Ignore);
             if (count == surfaceHits.Length) return false;
             Collider support = null;
             float nearest = float.PositiveInfinity;

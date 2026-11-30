@@ -47,7 +47,7 @@ namespace ReReVolt.Tests.Online
             yield return null;
         }
         private static OnlineLobbyAuthority Lobby(string track, int bots, bool friend = false,
-            HandlingModelId handlingModel = HandlingModelId.A)
+            HandlingModelId handlingModel = HandlingModelId.C)
         {
             var authority = new OnlineLobbyAuthority("host", 12, new[] { track }, track);
             if (friend) Assert.That(authority.AdmitPeer("friend"), Is.EqualTo(OnlineError.None));
@@ -64,7 +64,7 @@ namespace ReReVolt.Tests.Online
         [UnityTest] public IEnumerator HostAppliesOneSelectedModelToHumanAndBots()
         {
             var authority = Lobby(TrackCatalog.Default.Id, 2, handlingModel: HandlingModelId.D);
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             Assert.That(authority.Snapshot().HandlingModel, Is.EqualTo((int)HandlingModelId.D));
             Assert.That(world.RacerCount, Is.EqualTo(3));
             foreach (LobbyRacer racer in authority.Snapshot().Racers)
@@ -85,7 +85,7 @@ namespace ReReVolt.Tests.Online
         {
             var authority = Lobby(TrackCatalog.Default.Id, 1, friend: true);
             LobbyRacer[] roster = authority.Snapshot().Racers;
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             var views = holder.AddComponent<OnlineHostLocalPresentation>();
             views.Initialize(authority.Snapshot(), "host", world);
             float deadline = Time.realtimeSinceStartup + 6f;
@@ -131,7 +131,7 @@ namespace ReReVolt.Tests.Online
             foreach (var definition in TrackCatalog.Entries)
             {
                 var authority = Lobby(definition.Id, 3);
-                world.Initialize(authority);
+                world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
                 Assert.That(world.RacerCount, Is.EqualTo(4));
                 Assert.That(world.CombatInventory, Is.Not.Null);
                 Assert.That(holder.GetComponentsInChildren<OnlineHostPickup>().Length, Is.EqualTo(4));
@@ -159,7 +159,7 @@ namespace ReReVolt.Tests.Online
         {
             var authority = Lobby(TrackCatalog.Default.Id, 0);
             uint human = authority.Snapshot().Racers[0].Id;
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             float deadline = Time.realtimeSinceStartup + 6;
             while (world.Race.CurrentState == RaceManager.RaceState.Countdown &&
                    Time.realtimeSinceStartup < deadline) yield return null;
@@ -186,7 +186,7 @@ namespace ReReVolt.Tests.Online
         [UnityTest] public IEnumerator InputsAreHostOwnedAndPeerLossAbortsWithoutChangingOfflineState()
         {
             var authority = Lobby(TrackCatalog.Default.Id, 2, friend: true);
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             uint human = authority.Snapshot().Racers[0].Id;
             int fireRequests = 0;
             world.ActionRequested += (racerId, edges) =>
@@ -224,7 +224,7 @@ namespace ReReVolt.Tests.Online
         {
             var authority = Lobby(TrackCatalog.Default.Id, 0, friend: true);
             uint human = authority.Snapshot().Racers[0].Id;
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             float deadline = Time.realtimeSinceStartup + 6;
             while (world.Race.CurrentState == RaceManager.RaceState.Countdown &&
                    Time.realtimeSinceStartup < deadline) yield return null;
@@ -257,7 +257,7 @@ namespace ReReVolt.Tests.Online
             var authority = Lobby(TrackCatalog.Default.Id, 0, friend: true);
             var roster = authority.Snapshot().Racers;
             uint shooterId = roster[0].Id, targetId = roster[1].Id;
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             float deadline = Time.realtimeSinceStartup + 6;
             while (world.Race.CurrentState == RaceManager.RaceState.Countdown &&
                    Time.realtimeSinceStartup < deadline) yield return null;
@@ -287,7 +287,7 @@ namespace ReReVolt.Tests.Online
             var authority = Lobby(TrackCatalog.Default.Id, 0, friend: true);
             var roster = authority.Snapshot().Racers;
             uint shooterId = roster[0].Id, targetId = roster[1].Id;
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             float deadline = Time.realtimeSinceStartup + 6;
             while (world.Race.CurrentState == RaceManager.RaceState.Countdown &&
                    Time.realtimeSinceStartup < deadline) yield return null;
@@ -319,7 +319,7 @@ namespace ReReVolt.Tests.Online
                 Apply(authority, "host", new LobbyCommand { Action = LobbyAction.SetReady,
                     RacerId = racer.Id, Ready = true });
             Apply(authority, "host", new LobbyCommand { Action = LobbyAction.Start });
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
 
             var views = holder.AddComponent<OnlineHostLocalPresentation>();
             views.Initialize(authority.Snapshot(), "host", world);
@@ -340,7 +340,7 @@ namespace ReReVolt.Tests.Online
         {
             var authority = Lobby(TrackCatalog.Default.Id, 1);
             var original = authority.Snapshot();
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             float deadline = Time.realtimeSinceStartup + 6;
             while (world.Race.CurrentState == RaceManager.RaceState.Countdown && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(world.Race.CurrentState, Is.EqualTo(RaceManager.RaceState.Racing));
@@ -361,7 +361,7 @@ namespace ReReVolt.Tests.Online
                 if (!racer.Bot) Apply(authority, racer.Peer, new LobbyCommand { Action = LobbyAction.SetReady, RacerId = racer.Id, Ready = true });
             Apply(authority, "host", new LobbyCommand { Action = LobbyAction.Start });
             yield return null;
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             snapshot = world.CaptureSnapshot();
             Assert.That(snapshot.Round, Is.EqualTo(2));
             Assert.That(snapshot.Racers[0].RacerId, Is.EqualTo(original.Racers[0].Id));
@@ -373,7 +373,7 @@ namespace ReReVolt.Tests.Online
         [UnityTest] public IEnumerator ResultsRemainHostAuthoritativeUntilExplicitRematchAfterWorldCleanup()
         {
             var authority = Lobby(TrackCatalog.Default.Id, 0);
-            world.Initialize(authority);
+            world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
             float deadline = Time.realtimeSinceStartup + 6;
             while (world.Race.CurrentState == RaceManager.RaceState.Countdown && Time.realtimeSinceStartup < deadline) yield return null;
             uint racer = authority.Snapshot().Racers[0].Id;

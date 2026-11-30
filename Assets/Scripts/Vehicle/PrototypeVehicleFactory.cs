@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Core;
+using Presentation;
 using UnityEngine;
 
 namespace Vehicle
@@ -13,6 +13,8 @@ namespace Vehicle
     {
         private readonly VehicleFamilyVisual target;
         private readonly VehicleFamilyId oldFamilyId;
+        private readonly float oldModelScale;
+        private readonly float newModelScale;
         private readonly Renderer[] oldSourceRenderers;
         private readonly Renderer[] oldColorableBodyRenderers;
         private readonly Renderer[] newSourceRenderers;
@@ -22,11 +24,14 @@ namespace Vehicle
         private bool completed;
 
         internal VehicleFamilyVisualReplacement(VehicleFamilyVisual targetVisual, VehicleFamilyId targetFamilyId,
-            IReadOnlyList<Renderer> stagedSourceRenderers, IReadOnlyList<Renderer> stagedColorableBodyRenderers)
+            IReadOnlyList<Renderer> stagedSourceRenderers, IReadOnlyList<Renderer> stagedColorableBodyRenderers,
+            float modelScale)
         {
             target = targetVisual ?? throw new ArgumentNullException(nameof(targetVisual));
             TargetFamilyId = targetFamilyId;
             oldFamilyId = targetVisual.FamilyId;
+            oldModelScale = targetVisual.ModelScale;
+            newModelScale = modelScale;
             oldSourceRenderers = Copy(targetVisual.SourceRenderers);
             oldColorableBodyRenderers = Copy(targetVisual.ColorableBodyRenderers);
             newSourceRenderers = Copy(stagedSourceRenderers);
@@ -45,10 +50,12 @@ namespace Vehicle
             if (completed) throw new InvalidOperationException("This vehicle-family replacement is already complete.");
             if (target == null) throw new InvalidOperationException("The target vehicle was destroyed before replacement.");
 
+            bool resized = false;
             try
             {
-                // Validate and publish the marker first. The remaining operations are local GameObject state changes.
-                target.Initialize(TargetFamilyId, newSourceRenderers, newColorableBodyRenderers, target.PresentationPivot);
+                // Validate and publish the family first. The remaining operations are local GameObject state changes.
+                target.Initialize(TargetFamilyId, newSourceRenderers, newColorableBodyRenderers,
+                    target.PresentationPivot, newModelScale);
                 for (int i = 0; i < oldSourceRenderers.Length; i++)
                 {
                     Renderer renderer = oldSourceRenderers[i];
@@ -66,12 +73,18 @@ namespace Vehicle
                     renderer.gameObject.SetActive(true);
                 }
 
+                PrototypeVehicleFactory.ApplyWheelArt(target.gameObject, TargetFamilyId);
+                PrototypeVehicleFactory.RescalePresentation(target, oldModelScale);
+                resized = true;
                 DestroyRendererObjects(oldSourceRenderers);
                 completed = true;
             }
             catch
             {
-                target.Initialize(oldFamilyId, oldSourceRenderers, oldColorableBodyRenderers, target.PresentationPivot);
+                target.Initialize(oldFamilyId, oldSourceRenderers, oldColorableBodyRenderers,
+                    target.PresentationPivot, oldModelScale);
+                PrototypeVehicleFactory.ApplyWheelArt(target.gameObject, oldFamilyId);
+                if (resized) PrototypeVehicleFactory.RescalePresentation(target, newModelScale);
                 for (int i = 0; i < oldSourceRenderers.Length; i++)
                 {
                     Renderer renderer = oldSourceRenderers[i];
@@ -121,16 +134,17 @@ namespace Vehicle
         }
     }
 
-    /// <summary>Minimal usable car for code-built scenes; authored prefabs can replace it.</summary>
+    /// <summary>Spawns the shared physics prefab and installs the selected club car model.</summary>
     public static class PrototypeVehicleFactory
     {
         public const float InkOutlineWidth = .014f;
+        internal const string PhysicsPrefabResource = "ClubVehiclePhysics";
         private const string OpaqueMaterialResource = "VehicleOpaqueMaterial";
         private const string VehicleArtRoot = "VehicleArt/Club";
+        private const string WheelVisualName = "WheelVisual";
+        private const string WheelHubName = "WheelHub";
         internal const string StagedPartPrefix = "__StagedFamily__";
         internal const string RetiredPartPrefix = "__RetiredFamily__";
-        private static readonly Vector3 ChassisSize = new(1.1f, .4f, 1.7f);
-        private static readonly Color DarkDetailColor = new(.035f, .045f, .055f);
 
         public static GameObject Create(Pose pose)
         {
@@ -138,33 +152,41 @@ namespace Vehicle
         }
 
         /// <summary>
-        /// Builds one of the four visual families without changing the shared first-pass physics or handling setup.
+        /// Builds one of the four visual families on the shared race physics prefab.
         /// </summary>
         public static GameObject Create(Pose pose, VehicleFamilyId familyId)
         {
             if (!VehicleFamilyCatalog.IsDefined(familyId))
                 throw new ArgumentOutOfRangeException(nameof(familyId), familyId, "Unknown vehicle family.");
 
-            GameObject car = new GameObject("PrototypeVehicle");
-            car.transform.SetPositionAndRotation(pose.position, pose.rotation);
-            Rigidbody body = car.AddComponent<Rigidbody>();
-            body.mass = 150f;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            BoxCollider chassis = car.AddComponent<BoxCollider>();
-            chassis.size = ChassisSize;
+            GameObject prefab = Resources.Load<GameObject>(PhysicsPrefabResource);
+            if (prefab == null)
+                throw new InvalidOperationException($"Missing vehicle physics prefab Resources/{PhysicsPrefabResource}.");
+
+            Quaternion rotation = pose.rotation.Equals(default(Quaternion)) ? Quaternion.identity : pose.rotation;
+            GameObject car = UnityEngine.Object.Instantiate(prefab, pose.position, rotation);
+            car.name = "PrototypeVehicle";
 
             List<Renderer> sourceRenderers = new(10);
             List<Renderer> colorableBodyRenderers = new(8);
             Transform visualPivot = CreatePresentationPivot(car.transform);
-            CreateSilhouette(visualPivot, familyId, sourceRenderers, colorableBodyRenderers, string.Empty, true);
+            float scale = CreateSilhouette(visualPivot, familyId, sourceRenderers, colorableBodyRenderers,
+                string.Empty, true);
 
-            WheelCollider fl = CreateWheel(car.transform, "Wheel_FL", -.6f, .55f);
-            WheelCollider fr = CreateWheel(car.transform, "Wheel_FR", .6f, .55f);
-            WheelCollider rl = CreateWheel(car.transform, "Wheel_RL", -.6f, -.55f);
-            WheelCollider rr = CreateWheel(car.transform, "Wheel_RR", .6f, -.55f);
-            car.AddComponent<VehicleController>().ConfigureWheels(fl, fr, rl, rr);
-            car.AddComponent<VehicleFamilyVisual>().Initialize(familyId, sourceRenderers, colorableBodyRenderers, visualPivot);
+            var wheelArt = LoadWheelArt(familyId);
+            foreach (WheelCollider wheel in car.GetComponentsInChildren<WheelCollider>())
+            {
+                Transform visual = CreateWheelArt(wheel.transform, wheelArt);
+                visual.position = VehicleModelPrefab.ScaleWheelCenter(car.transform, wheel.transform.position,
+                    wheel.radius, 1f, scale);
+                visual.localScale = Vector3.one * scale;
+            }
+
+            VehicleController controller = car.GetComponent<VehicleController>();
+            controller.BindWheelVisuals();
+            controller.SetWheelVisualScale(scale);
+            car.AddComponent<VehicleFamilyVisual>().Initialize(familyId, sourceRenderers, colorableBodyRenderers,
+                visualPivot, scale);
             return car;
         }
 
@@ -173,28 +195,34 @@ namespace Vehicle
         /// It deliberately has no Rigidbody, WheelCollider, VehicleController, or collision
         /// components: the host is the sole simulation authority for online rounds.
         /// </summary>
-        public static GameObject CreatePresentationProxy(Pose pose, int identityIndex,
-            VehicleFamilyId familyId = VehicleFamilyId.Touring)
+        public static GameObject CreatePresentationProxy(Pose pose, VehicleFamilyId familyId = VehicleFamilyId.Touring) =>
+            CreatePresentationVisual(pose, familyId, "OnlineVehiclePresentationProxy");
+
+        internal static GameObject CreateMenuVisual(VehicleFamilyId familyId) =>
+            CreatePresentationVisual(new Pose(Vector3.zero, Quaternion.identity), familyId, "Club car preview");
+
+        private static GameObject CreatePresentationVisual(Pose pose, VehicleFamilyId familyId, string objectName)
         {
-            if (identityIndex < 0 || identityIndex >= LocalPlayerRules.MaximumPlayers)
-                throw new ArgumentOutOfRangeException(nameof(identityIndex));
             if (!VehicleFamilyCatalog.IsDefined(familyId))
                 throw new ArgumentOutOfRangeException(nameof(familyId), familyId, "Unknown vehicle family.");
 
-            GameObject proxy = new GameObject("OnlineVehiclePresentationProxy");
+            GameObject proxy = new GameObject(objectName);
             proxy.transform.SetPositionAndRotation(pose.position, pose.rotation);
             List<Renderer> sourceRenderers = new(10);
             List<Renderer> colorableBodyRenderers = new(8);
             Transform visualPivot = CreatePresentationPivot(proxy.transform);
-            CreateSilhouette(visualPivot, familyId, sourceRenderers, colorableBodyRenderers, string.Empty, true);
+            float scale = CreateSilhouette(visualPivot, familyId, sourceRenderers, colorableBodyRenderers,
+                string.Empty, true);
+            var wheelArt = LoadWheelArt(familyId);
             foreach (float x in new[] { -.6f, .6f })
             foreach (float z in new[] { -.55f, .55f })
             {
-                Transform wheel = CreateWheelArt(visualPivot);
-                wheel.localPosition = new Vector3(x, -.2f, z);
+                Transform wheel = CreateWheelArt(visualPivot, wheelArt);
+                wheel.localPosition = VehicleModelPrefab.ScalePoint(new Vector3(x, -.2f, z), scale);
+                wheel.localScale = Vector3.one * scale;
             }
-            proxy.AddComponent<VehicleFamilyVisual>().Initialize(familyId, sourceRenderers, colorableBodyRenderers, visualPivot);
-            CreatePlayerIdentityMarker(proxy, identityIndex);
+            proxy.AddComponent<VehicleFamilyVisual>().Initialize(familyId, sourceRenderers, colorableBodyRenderers,
+                visualPivot, scale);
             return proxy;
         }
 
@@ -224,8 +252,9 @@ namespace Vehicle
             List<Renderer> stagedColorable = new(8);
             try
             {
-                CreateSilhouette(current.PresentationPivot, familyId, stagedSources, stagedColorable, StagedPartPrefix, false);
-                return new VehicleFamilyVisualReplacement(current, familyId, stagedSources, stagedColorable);
+                float scale = CreateSilhouette(current.PresentationPivot, familyId, stagedSources, stagedColorable,
+                    StagedPartPrefix, false);
+                return new VehicleFamilyVisualReplacement(current, familyId, stagedSources, stagedColorable, scale);
             }
             catch
             {
@@ -247,91 +276,43 @@ namespace Vehicle
             return pivot.transform;
         }
 
-        /// <summary>
-        /// Adds a presentation-only, high-contrast roof digit for a stable local-player slot.
-        /// It deliberately sits outside <see cref="VehicleFamilyVisual.SourceRenderers"/>, so changing family
-        /// replaces only the silhouette while the player's non-color identity remains attached to the visual pivot.
-        /// </summary>
-        public static Transform CreatePlayerIdentityMarker(GameObject vehicle, int playerIndex)
-        {
-            if (vehicle == null) throw new ArgumentNullException(nameof(vehicle));
-            if (playerIndex < 0 || playerIndex >= LocalPlayerRules.MaximumPlayers)
-                throw new ArgumentOutOfRangeException(nameof(playerIndex));
-
-            VehicleFamilyVisual family = vehicle.GetComponent<VehicleFamilyVisual>();
-            Transform parent = family != null && family.PresentationPivot != null
-                ? family.PresentationPivot
-                : vehicle.transform.Find("PresentationVisualPivot") ?? vehicle.transform;
-            string markerName = $"PlayerIdentityMarker_P{playerIndex + 1}";
-            Transform existing = parent.Find(markerName);
-            if (existing != null) return existing;
-
-            GameObject marker = new GameObject(markerName);
-            marker.transform.SetParent(parent, false);
-            marker.transform.localPosition = new Vector3(0f, .66f, -.04f);
-
-            CreatePart(marker.transform, "IdentityPlate", PrimitiveType.Cube, Vector3.zero,
-                new Vector3(.58f, .025f, .72f), Vector3.zero, new Color(.018f, .022f, .025f));
-
-            // Seven-segment digits remain recognizable in grayscale and do not rely on player paint colors.
-            bool[] segments = playerIndex switch
-            {
-                0 => new[] { false, true, true, false, false, false, false },
-                1 => new[] { true, true, false, true, true, false, true },
-                2 => new[] { true, true, true, true, false, false, true },
-                _ => new[] { false, true, true, false, false, true, true }
-            };
-            Color markColor = new Color(.98f, .96f, .82f);
-            if (segments[0]) CreateIdentitySegment(marker.transform, "DigitTop", true, 0f, .24f, markColor);
-            if (segments[1]) CreateIdentitySegment(marker.transform, "DigitUpperRight", false, .18f, .12f, markColor);
-            if (segments[2]) CreateIdentitySegment(marker.transform, "DigitLowerRight", false, .18f, -.12f, markColor);
-            if (segments[3]) CreateIdentitySegment(marker.transform, "DigitBottom", true, 0f, -.24f, markColor);
-            if (segments[4]) CreateIdentitySegment(marker.transform, "DigitLowerLeft", false, -.18f, -.12f, markColor);
-            if (segments[5]) CreateIdentitySegment(marker.transform, "DigitUpperLeft", false, -.18f, .12f, markColor);
-            if (segments[6]) CreateIdentitySegment(marker.transform, "DigitMiddle", true, 0f, 0f, markColor);
-            return marker.transform;
-        }
-
-        private static void CreateIdentitySegment(Transform parent, string name, bool horizontal,
-            float x, float z, Color color)
-        {
-            CreatePart(parent, name, PrimitiveType.Cube, new Vector3(x, .03f, z),
-                horizontal ? new Vector3(.28f, .02f, .065f) : new Vector3(.065f, .02f, .25f),
-                Vector3.zero, color);
-        }
-
-        private static void CreateSilhouette(Transform parent, VehicleFamilyId familyId,
+        private static float CreateSilhouette(Transform parent, VehicleFamilyId familyId,
             List<Renderer> sourceRenderers, List<Renderer> colorableBodyRenderers, string namePrefix, bool active)
         {
-            VehicleArtDefinition art = Resources.Load<VehicleArtDefinition>(VehicleArtRoot + familyId + "/Parts");
+            string folder = VehicleArtRoot + familyId + "/";
+            VehicleModelPrefab prefab = Resources.Load<GameObject>(folder + "Model")?.GetComponent<VehicleModelPrefab>();
+            VehicleArtDefinition art = prefab != null && prefab.Art != null
+                ? prefab.Art
+                : Resources.Load<VehicleArtDefinition>(folder + "Parts");
+            float scale = prefab != null ? prefab.Scale : VehicleModelPrefab.DefaultScale;
             if (art == null || art.Parts.Count == 0)
                 throw new InvalidOperationException($"Missing authored RC body parts for {familyId}.");
 
             foreach (VehicleArtDefinition.Part part in art.Parts)
             {
-                Renderer renderer = CreateArtPart(parent, namePrefix + part.Mesh.name, part.Mesh,
-                    part.Color, active);
+                string name = namePrefix + part.Mesh.name;
+                Transform template = prefab != null ? prefab.transform.Find(part.Mesh.name) : null;
+                Renderer renderer;
+                if (template != null && template.TryGetComponent(out Renderer original))
+                {
+                    renderer = UnityEngine.Object.Instantiate(original, parent, false);
+                    renderer.name = name;
+                    renderer.transform.localPosition = template.localPosition * scale -
+                        Vector3.up * VehicleModelPrefab.GroundOffset;
+                    renderer.transform.localScale = template.localScale * scale;
+                    SetPartColor(renderer, part.Color);
+                    renderer.gameObject.SetActive(active);
+                }
+                else
+                {
+                    renderer = CreateArtPart(parent, name, part.Mesh, part.Color, active);
+                    renderer.transform.localPosition = VehicleModelPrefab.ScalePoint(Vector3.zero, scale);
+                    renderer.transform.localScale = Vector3.one * scale;
+                }
                 sourceRenderers.Add(renderer);
                 if (part.TintWithDriver) colorableBodyRenderers.Add(renderer);
             }
-        }
-
-        private static Renderer CreatePart(Transform parent, string name, PrimitiveType primitive,
-            Vector3 localPosition, Vector3 localScale, Vector3 localEulerAngles, Color? color,
-            string namePrefix = "", bool active = true)
-        {
-            GameObject part = GameObject.CreatePrimitive(primitive);
-            part.name = namePrefix + name;
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = localPosition;
-            part.transform.localRotation = Quaternion.Euler(localEulerAngles);
-            part.transform.localScale = localScale;
-            DisableAndRemovePrimitiveCollider(part);
-
-            Renderer renderer = part.GetComponent<Renderer>();
-            ConfigurePartMaterial(renderer, color);
-            part.SetActive(active);
-            return renderer;
+            return scale;
         }
 
         private static Renderer CreateArtPart(Transform parent, string name, Mesh mesh, Color color,
@@ -347,56 +328,70 @@ namespace Vehicle
             return renderer;
         }
 
-        private static void ConfigurePartMaterial(Renderer renderer, Color? color)
+        private static void ConfigurePartMaterial(Renderer renderer, Color color)
         {
             Material opaqueMaterial = Resources.Load<Material>(OpaqueMaterialResource);
             if (opaqueMaterial == null || opaqueMaterial.shader == null)
                 throw new InvalidOperationException($"Missing player-safe vehicle material Resources/{OpaqueMaterialResource}.");
             renderer.sharedMaterial = opaqueMaterial;
-            if (color.HasValue)
+            SetPartColor(renderer, color);
+        }
+
+        internal static void SetPartColor(Renderer renderer, Color color)
+        {
+            MaterialPropertyBlock properties = new MaterialPropertyBlock();
+            properties.SetColor("_BaseColor", color);
+            properties.SetColor("_Color", color);
+            renderer.SetPropertyBlock(properties);
+        }
+
+        private static (Mesh Tire, Mesh Hub) LoadWheelArt(VehicleFamilyId familyId)
+        {
+            string folder = VehicleArtRoot + familyId + "/";
+            Transform wheel = Resources.Load<GameObject>(folder + "Model")?.transform.Find("Wheel_FL/" + WheelVisualName);
+            Mesh tire = wheel?.GetComponent<MeshFilter>()?.sharedMesh;
+            Mesh hub = wheel?.Find(WheelHubName)?.GetComponent<MeshFilter>()?.sharedMesh;
+            return (tire ?? Resources.Load<Mesh>(folder + "Tire") ?? Resources.Load<Mesh>(VehicleArtRoot + "Buggy/Tire"),
+                hub ?? Resources.Load<Mesh>(folder + WheelHubName) ?? Resources.Load<Mesh>(VehicleArtRoot + "Buggy/WheelHub"));
+        }
+
+        internal static void ApplyWheelArt(GameObject vehicle, VehicleFamilyId familyId)
+        {
+            var wheelArt = LoadWheelArt(familyId);
+            foreach (MeshFilter filter in vehicle.GetComponentsInChildren<MeshFilter>(true))
             {
-                MaterialPropertyBlock properties = new MaterialPropertyBlock();
-                properties.SetColor("_BaseColor", color.Value);
-                properties.SetColor("_Color", color.Value);
-                renderer.SetPropertyBlock(properties);
+                if (filter.name == WheelVisualName)
+                    VisualStyleController.SetImportedMesh(filter, wheelArt.Tire);
+                else if (filter.name == WheelHubName)
+                    VisualStyleController.SetImportedMesh(filter, wheelArt.Hub);
             }
         }
 
-        private static Transform CreateWheelArt(Transform parent)
+        internal static void RescalePresentation(VehicleFamilyVisual visual, float previousScale)
         {
-            Transform tire = CreateArtPart(parent, "WheelVisual", Resources.Load<Mesh>(VehicleArtRoot + "Buggy/Tire"), DarkDetailColor).transform;
-            CreateArtPart(tire, "WheelHub", Resources.Load<Mesh>(VehicleArtRoot + "Buggy/WheelHub"),
-                new Color(.24f, .24f, .23f));
+            float scale = visual.ModelScale;
+            if (scale == previousScale) return;
+
+            Transform vehicle = visual.transform;
+            if (visual.TryGetComponent(out VehicleController controller)) controller.SetWheelVisualScale(scale);
+            foreach (MeshFilter filter in visual.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.name != WheelVisualName) continue;
+                Transform wheel = filter.transform;
+                if (wheel.parent.TryGetComponent(out WheelCollider collider))
+                    wheel.position = VehicleModelPrefab.ScaleWheelCenter(vehicle, wheel.position, collider.radius,
+                        previousScale, scale);
+                else
+                    wheel.localPosition = VehicleModelPrefab.ScalePoint(wheel.localPosition, scale / previousScale);
+                wheel.localScale = Vector3.one * scale;
+            }
+        }
+
+        private static Transform CreateWheelArt(Transform parent, (Mesh Tire, Mesh Hub) art)
+        {
+            Transform tire = CreateArtPart(parent, WheelVisualName, art.Tire, VehicleModelPrefab.TireColor).transform;
+            CreateArtPart(tire, WheelHubName, art.Hub, VehicleModelPrefab.HubColor);
             return tire;
-        }
-
-        private static WheelCollider CreateWheel(Transform parent, string name, float x, float z)
-        {
-            GameObject wheel = new GameObject(name);
-            wheel.transform.SetParent(parent, false);
-            wheel.transform.localPosition = new Vector3(x, -.1f, z);
-            WheelCollider collider = wheel.AddComponent<WheelCollider>();
-            collider.mass = 5f;
-            collider.radius = .25f;
-            collider.suspensionDistance = .2f;
-            JointSpring suspension = collider.suspensionSpring;
-            suspension.spring = 9000f;
-            suspension.damper = 1000f;
-            suspension.targetPosition = .5f;
-            collider.suspensionSpring = suspension;
-
-            CreateWheelArt(wheel.transform);
-            return collider;
-        }
-
-        private static void DisableAndRemovePrimitiveCollider(GameObject primitive)
-        {
-            Collider primitiveCollider = primitive.GetComponent<Collider>();
-            if (primitiveCollider == null) return;
-            // Runtime removal is deferred, so disable immediately to keep all family collision footprints identical.
-            primitiveCollider.enabled = false;
-            if (Application.isPlaying) UnityEngine.Object.Destroy(primitiveCollider);
-            else UnityEngine.Object.DestroyImmediate(primitiveCollider);
         }
 
         internal static void DestroyGeneratedObject(UnityEngine.Object generated)

@@ -51,8 +51,8 @@ namespace ReReVolt.Tests.Online
             clientLobby = new OnlineLobbyProtocol(clientNetwork, Time.realtimeSinceStartupAsDouble);
             hostRound = hostRoot.AddComponent<OnlineRoundCoordinator>();
             clientRound = clientRoot.AddComponent<OnlineRoundCoordinator>();
-            hostRound.Initialize(hostLobby, hostRoot.AddComponent<Stage3Bootstrap>());
-            clientRound.Initialize(clientLobby, clientRoot.AddComponent<Stage3Bootstrap>());
+            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>());
+            clientRound.Initialize(clientLobby, clientRoot.AddComponent<GameBootstrap>());
             deadline = Time.realtimeSinceStartup + 5f;
             while ((clientLobby.Snapshot == null || hostLobby.Snapshot.Racers.Length != 2) &&
                    Time.realtimeSinceStartup < deadline)
@@ -105,18 +105,24 @@ namespace ReReVolt.Tests.Online
             deadline = Time.realtimeSinceStartup + 3f;
             while (world.CombatInventory.HeldWeapon(clientId) == WeaponKind.None &&
                    Time.realtimeSinceStartup < deadline) yield return new WaitForFixedUpdate();
-            Assert.That(world.CombatInventory.HeldWeapon(clientId), Is.EqualTo(WeaponKind.Oil));
+            WeaponKind item = world.CombatInventory.HeldWeapon(clientId);
+            Assert.That(item, Is.EqualTo(WeaponKind.Oil).Or.EqualTo(WeaponKind.Bolt));
+            string itemLabel = CombatLabels.Name(item);
             Assert.That(world.CombatInventory.IsPickupAvailable(1, world.Race.ElapsedTime), Is.False);
+            int expectedVisibleCrates = world.PickupPositions.Count - 1;
             deadline = Time.realtimeSinceStartup + 2f;
-            while ((!clientHud.TryGetLocalStatus(clientId, out string status) || !status.Contains("OIL") ||
-                    clientCombat.VisiblePickupCount != 3) && Time.realtimeSinceStartup < deadline)
+            while ((!clientHud.TryGetLocalStatus(clientId, out string status) || !status.Contains(itemLabel) ||
+                    clientCombat.VisiblePickupCount != expectedVisibleCrates) && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.That(clientHud.TryGetLocalStatus(clientId, out string heldStatus) && heldStatus.Contains("OIL"),
+            Assert.That(clientHud.TryGetLocalStatus(clientId, out string heldStatus) && heldStatus.Contains(itemLabel),
                 Is.True, "The client HUD must receive the host-owned inventory state.");
-            Assert.That(clientCombat.VisiblePickupCount, Is.EqualTo(3),
+            Assert.That(clientCombat.VisiblePickupCount, Is.EqualTo(expectedVisibleCrates),
                 "The client must hide the consumed pickup from a host snapshot.");
 
-            shooter.Teleport(new Pose(new Vector3(-15f, .6f, -5f), Quaternion.identity));
+            Vector3 clearStraight = world.PickupPositions[0] + Vector3.right * 4f;
+            shooter.Teleport(item == WeaponKind.Oil
+                ? new Pose(clearStraight, Quaternion.Euler(0f, 90f, 0f))
+                : new Pose(new Vector3(0f, 10f, -8f), Quaternion.identity));
             target.Teleport(new Pose(new Vector3(0f, 10f, 0f), Quaternion.identity));
             Physics.SyncTransforms();
             yield return new WaitForFixedUpdate();
@@ -130,9 +136,9 @@ namespace ReReVolt.Tests.Online
                 "Only the host may turn the client's Fire edge into a live weapon.");
             Assert.That(AcknowledgedInput(world.CaptureSnapshot(), clientId), Is.GreaterThan(beforeFire));
             Assert.That(world.CombatInventory.HeldWeapon(clientId), Is.EqualTo(WeaponKind.None));
-            DrivingWeaponState oil = world.CaptureSnapshot().Weapons[0];
-            Assert.That(oil.ShooterId, Is.EqualTo(clientId));
-            Assert.That(oil.Kind, Is.EqualTo(WeaponKind.Oil));
+            DrivingWeaponState weapon = world.CaptureSnapshot().Weapons[0];
+            Assert.That(weapon.ShooterId, Is.EqualTo(clientId));
+            Assert.That(weapon.Kind, Is.EqualTo(item));
             deadline = Time.realtimeSinceStartup + 2f;
             while ((clientCombat.LiveWeaponViewCount == 0 ||
                     !clientHud.TryGetLocalStatus(clientId, out string statusAfterFire) ||
@@ -143,8 +149,14 @@ namespace ReReVolt.Tests.Online
             Assert.That(clientHud.TryGetLocalStatus(clientId, out string emptyStatus) && emptyStatus.Contains("NO ITEM"),
                 Is.True);
 
-            // Place the other authoritative racer on the host's actual oil position after arming.
-            target.Teleport(new Pose(new Vector3(oil.Position.X, .6f, oil.Position.Z), Quaternion.identity));
+            // Put the target in the host's hazard or in front of the current projectile.
+            Assert.That(world.Combat.LiveCount, Is.EqualTo(1));
+            weapon = world.CaptureSnapshot().Weapons[0];
+            Vector3 position = new(weapon.Position.X, weapon.Position.Y, weapon.Position.Z);
+            Vector3 contact = item == WeaponKind.Oil
+                ? new Vector3(position.x, .6f, position.z)
+                : position + new Vector3(weapon.Direction.X, weapon.Direction.Y, weapon.Direction.Z) * 2.5f;
+            target.Teleport(new Pose(contact, Quaternion.identity));
             Physics.SyncTransforms();
             deadline = Time.realtimeSinceStartup + 2f;
             while (world.Combat.HitCount == 0 && Time.realtimeSinceStartup < deadline)

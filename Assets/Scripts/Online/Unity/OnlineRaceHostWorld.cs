@@ -5,6 +5,7 @@ using Core;
 using Presentation;
 using ReReVolt.Online.Contracts;
 using UnityEngine;
+using Weapons;
 using Vehicle;
 
 namespace ReReVolt.Online.Unity
@@ -29,7 +30,7 @@ namespace ReReVolt.Online.Unity
             public Action RecoveryHandler;
         }
         private readonly List<Racer> racers = new List<Racer>(4);
-        private readonly OnlineHostPickup[] pickups = new OnlineHostPickup[OnlineCombatInventoryAuthority.PickupCount];
+        private OnlineHostPickup[] pickups = Array.Empty<OnlineHostPickup>();
         private OnlineLobbyAuthority authority;
         private OnlineInputAuthority input;
         private LobbySnapshot roster;
@@ -49,7 +50,7 @@ namespace ReReVolt.Online.Unity
 
         /// <summary>The host must first validate Start and lock the roster in Countdown.</summary>
         public void Initialize(OnlineLobbyAuthority lobby, VisualStyleController style = null,
-            SceneAuthoredTrackPreload preload = null)
+            SceneAuthoredTrackPreload preload = null, Func<int, WeaponKind> drawPickup = null)
         {
             if (initialized || content != null) throw new InvalidOperationException("This world already owns a round.");
             if (lobby == null || lobby.Phase != OnlinePhase.Countdown || lobby.Round == 0)
@@ -64,7 +65,7 @@ namespace ReReVolt.Online.Unity
                 content.transform.SetParent(transform, false);
                 Race = content.AddComponent<RaceManager>();
                 Race.ControlsGlobalGameState = false;
-                if (!Race.ConfigureRace(definition.LapCount, definition.OrderedCheckpointCount))
+                if (!Race.ConfigureRace(definition.LapCount, definition.OrderedCheckpointCount, definition.RaceFormat))
                     throw new InvalidOperationException("Online race rules rejected track configuration.");
                 track = definition.IsSceneAuthored
                     ? (preload ?? throw new InvalidOperationException("Authored online track was not preloaded."))
@@ -74,21 +75,24 @@ namespace ReReVolt.Online.Unity
                 if (track.Grid == null || track.Grid.Length < roster.Racers.Length || track.Checkpoints == null ||
                     track.Checkpoints.Length != definition.OrderedCheckpointCount)
                     throw new InvalidOperationException("Online track runtime is incomplete.");
+                VehicleRecovery.ConfigureTrackFallRecovery(Race, track);
                 var checkpoints = new Transform[track.Checkpoints.Length];
                 for (int i = 0; i < checkpoints.Length; i++) checkpoints[i] = track.Checkpoints[i].transform;
                 for (int i = 0; i < roster.Racers.Length; i++) CreateRacer(roster.Racers[i], i, checkpoints);
-                CombatInventory = new OnlineCombatInventoryAuthority(authority);
+                if (track.PickupPositions == null)
+                    throw new InvalidOperationException("Online track pickup sites are missing.");
+                pickups = new OnlineHostPickup[track.PickupPositions.Count];
+                CombatInventory = new OnlineCombatInventoryAuthority(authority, pickups.Length, drawPickup);
                 Combat = new OnlineHostCombat(CombatInventory, Race, track.DrivableMask);
                 foreach (Racer racer in racers)
                     Combat.Register(racer.Id, racer.Vehicle, racer.Body, racer.Progress);
-                if (track.PickupPositions == null || track.PickupPositions.Count != pickups.Length)
-                    throw new InvalidOperationException("Online tracks require four authored pickup sites.");
+                var pickupArt = new CombatWeaponArt(style);
                 for (int i = 0; i < pickups.Length; i++)
                 {
                     GameObject site = new GameObject("Online pickup " + (i + 1));
                     site.transform.SetParent(content.transform, false);
                     pickups[i] = site.AddComponent<OnlineHostPickup>();
-                    pickups[i].Initialize(this, i, track.PickupPositions[i], style);
+                    pickups[i].Initialize(this, i, track.PickupPositions[i], pickupArt);
                 }
                 input = new OnlineInputAuthority(authority);
                 Race.RaceStateChanged += OnRaceStateChanged;
@@ -104,7 +108,7 @@ namespace ReReVolt.Online.Unity
         {
             Transform grid = track.Grid[gridIndex];
             Pose pose = new Pose(grid.position, grid.rotation);
-            GameObject car = PrototypeVehicleFactory.Create(pose);
+            GameObject car = PrototypeVehicleFactory.Create(pose, (VehicleFamilyId)identity.VehicleFamily);
             car.name = "Online Racer " + identity.Id;
             car.transform.SetParent(content.transform, true);
             var racer = new Racer { Id = identity.Id, Vehicle = car.GetComponent<VehicleController>(), Body = car.GetComponent<Rigidbody>() };
@@ -112,7 +116,6 @@ namespace ReReVolt.Online.Unity
             if (!racer.Vehicle.TrySelectHandlingModel((HandlingModelId)roster.HandlingModel))
                 throw new InvalidOperationException("The selected race handling model is unavailable.");
             racer.Vehicle.SetInputEnabled(false);
-            PrototypeVehicleFactory.CreatePlayerIdentityMarker(car, gridIndex);
             racer.Recovery = car.AddComponent<VehicleRecovery>();
             racer.Recovery.Initialize(pose, Race);
             racer.Recovery.ConfigureGroundMask(track.DrivableMask);
@@ -148,8 +151,7 @@ namespace ReReVolt.Online.Unity
             bool canDrive = Race.RaceRunning && Time.timeScale > 0;
             for (int i = 0; i < pickups.Length; i++)
                 if (pickups[i] != null)
-                    pickups[i].Refresh(canDrive && CombatInventory.IsPickupAvailable(i, Race.ElapsedTime),
-                        CombatInventory.Offering(i));
+                    pickups[i].Refresh(canDrive && CombatInventory.IsPickupAvailable(i, Race.ElapsedTime));
             foreach (var racer in racers)
             {
                 if (racer.Bot != null)
@@ -179,6 +181,7 @@ namespace ReReVolt.Online.Unity
         {
             if (!initialized || Race.CurrentState == RaceManager.RaceState.Idle)
                 throw new InvalidOperationException("No online round is active.");
+            float elapsed = Race.ElapsedTime;
             var states = new DrivingRacerState[racers.Count];
             for (int i = 0; i < racers.Count; i++)
             {
@@ -191,6 +194,7 @@ namespace ReReVolt.Online.Unity
                     Rotation = new WorldRotation { X = q.x, Y = q.y, Z = q.z, W = q.w },
                     SpeedKph = BoundedTelemetry(racer.Vehicle.CurrentSpeed, DrivingRacerState.MaximumSpeedKph),
                     EngineRpm = BoundedTelemetry(racer.Vehicle.EngineRpm, DrivingRacerState.MaximumEngineRpm),
+                    LapElapsed = racer.Progress.LapElapsedAt(elapsed),
                     CompletedLaps = racer.Progress.CompletedLaps, NextCheckpoint = racer.Progress.NextCheckpointIndex,
                     PositionInRace = racer.Progress.CurrentPosition, FinishPosition = racer.Progress.FinishPosition,
                     FinishTime = racer.Progress.FinishTime, AcknowledgedInput = racer.AcknowledgedInput,
@@ -200,12 +204,12 @@ namespace ReReVolt.Online.Unity
             }
             var pickupStates = new DrivingPickupState[pickups.Length];
             for (int i = 0; i < pickupStates.Length; i++)
-                pickupStates[i] = new DrivingPickupState { Index = i, Offering = CombatInventory.Offering(i),
-                    Available = Race.RaceRunning && CombatInventory.IsPickupAvailable(i, Race.ElapsedTime) };
+                pickupStates[i] = new DrivingPickupState { Index = i,
+                    Available = Race.RaceRunning && CombatInventory.IsPickupAvailable(i, elapsed) };
             return new DrivingWorldSnapshot
             {
                 Epoch = roster.Epoch, Round = roster.Round, Sequence = ++snapshotSequence, Tick = tick,
-                TrackId = roster.TrackId, Elapsed = Race.ElapsedTime, Racers = states,
+                TrackId = roster.TrackId, Elapsed = elapsed, Racers = states,
                 Pickups = pickupStates, Weapons = Combat.CaptureWeapons(), CombatEvents = Combat.CaptureEvents(),
                 Phase = Race.CurrentState == RaceManager.RaceState.Countdown ? DrivingPhase.Countdown :
                     Race.CurrentState == RaceManager.RaceState.Finished ? DrivingPhase.Results : DrivingPhase.Racing,
@@ -295,7 +299,7 @@ namespace ReReVolt.Online.Unity
             {
                 if (racer.Body != body || racer.Progress.IsFinished) continue;
                 if (CombatInventory.TryCollect(racer.Id, pickupIndex, Race.ElapsedTime, out _))
-                    pickups[pickupIndex].Refresh(false, CombatInventory.Offering(pickupIndex));
+                    pickups[pickupIndex].Refresh(false);
                 return;
             }
         }

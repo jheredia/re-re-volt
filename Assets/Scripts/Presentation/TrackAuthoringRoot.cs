@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Core;
 using UnityEngine;
 
@@ -14,12 +15,14 @@ namespace Presentation
     {
         [SerializeField] private string stableId = "custom-beta-track";
         [SerializeField] private string contentRevision = "beta-template-v1";
-        [Min(1)] [SerializeField] private int laps = 3;
+        [Min(1)][SerializeField] private int laps = 3;
+        [SerializeField] private TrackRaceFormat raceFormat;
         [SerializeField] private LayerMask drivableMask = 1 << PrototypeCircuitBuilder.DrivableLayer;
 
         public string StableId => stableId;
         public string ContentRevision => contentRevision;
         public int Laps => laps;
+        public TrackRaceFormat RaceFormat => raceFormat;
         public LayerMask DrivableMask => drivableMask;
 
         public void Configure(string id, int lapCount)
@@ -29,29 +32,41 @@ namespace Presentation
 
         public void Configure(string id, int lapCount, string revision)
         {
+            Configure(id, lapCount, revision, raceFormat);
+        }
+
+        public void Configure(string id, int lapCount, string revision, TrackRaceFormat format)
+        {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A track needs a stable ID.", nameof(id));
             if (lapCount < 1) throw new ArgumentOutOfRangeException(nameof(lapCount));
+            if (!RaceManager.IsValidRaceFormat(format, lapCount))
+                throw new ArgumentException("The race format is invalid for the supplied lap count.", nameof(format));
             if (string.IsNullOrWhiteSpace(revision)) throw new ArgumentException("A track needs a content revision.", nameof(revision));
             stableId = id.Trim();
             laps = lapCount;
+            raceFormat = format;
             contentRevision = revision.Trim();
         }
 
         /// <summary>Returns actionable authoring errors without changing the scene.</summary>
-        public IReadOnlyList<string> Validate()
+        public IReadOnlyList<string> Validate() => Validate(out _);
+
+        internal IReadOnlyList<string> Validate(out int pickupCount)
         {
             var errors = new List<string>();
             if (string.IsNullOrWhiteSpace(stableId)) errors.Add("Set a non-empty stable track ID.");
             if (string.IsNullOrWhiteSpace(contentRevision)) errors.Add("Set a non-empty content revision.");
-            if (laps < 1) errors.Add("Lap count must be at least one.");
+            if (!RaceManager.IsValidRaceFormat(raceFormat, laps))
+                errors.Add("Set a valid race format and lap count. Point-to-point tracks have one run.");
             if (drivableMask.value == 0) errors.Add("Assign a non-empty drivable layer mask.");
 
             TrackAuthoringAnchor[] anchors = GetComponentsInChildren<TrackAuthoringAnchor>(true);
+            pickupCount = anchors.Count(anchor => anchor.Kind == TrackAnchorKind.Pickup);
             ValidateAnchors(anchors, TrackAnchorKind.Grid, 4, errors);
-            ValidateAnchors(anchors, TrackAnchorKind.Pickup, 4, errors);
+            ValidateAnchors(anchors, TrackAnchorKind.Pickup, pickupCount, errors);
 
             RaceCheckpoint[] checkpoints = GetComponentsInChildren<RaceCheckpoint>(true);
-            if (checkpoints.Length < 4) errors.Add("Place at least four ordered RaceCheckpoint triggers.");
+            if (checkpoints.Length == 0) errors.Add("Place a race gate at the finish.");
             var checkpointIndices = new HashSet<int>();
             foreach (RaceCheckpoint checkpoint in checkpoints)
             {
@@ -85,8 +100,8 @@ namespace Presentation
                     errors.Add($"Renderer '{renderer.name}' needs a MeshRenderer to use ink outlines.");
             if (GetComponentInChildren<Camera>(true) != null || GetComponentInChildren<AudioListener>(true) != null)
                 errors.Add("Track scene must not contain a Camera or AudioListener.");
-            if (GetComponentInChildren<RaceManager>(true) != null || GetComponentInChildren<Stage3Bootstrap>(true) != null)
-                errors.Add("Track scene must not contain a RaceManager or Stage3Bootstrap.");
+            if (GetComponentInChildren<RaceManager>(true) != null || GetComponentInChildren<GameBootstrap>(true) != null)
+                errors.Add("Track scene must not contain a RaceManager or GameBootstrap.");
             return errors;
         }
 
