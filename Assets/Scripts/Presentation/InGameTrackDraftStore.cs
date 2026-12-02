@@ -170,7 +170,7 @@ namespace Presentation
         private sealed class SavedProp
         {
             public string id;
-            public int routePiece;
+            public int routePiece = 0;
             public int pieceId;
             public float u;
             public float v;

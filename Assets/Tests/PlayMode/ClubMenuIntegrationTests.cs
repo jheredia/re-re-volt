@@ -5,6 +5,7 @@ using Presentation;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Vehicle;
 
@@ -78,6 +79,54 @@ namespace Tests.PlayMode
             yield return KeyPress(Key.Enter);
             Assert.That(bootstrap.RaceManager.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
             Assert.That(bootstrap.AIManager.ActiveBotCount, Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator TrackPagingReturnsToThePreviousTrackAndCarCarouselWraps()
+        {
+            var pad = InputSystem.AddDevice<Gamepad>();
+            yield return AwaitMenu("main");
+            yield return PadPress(pad, GamepadButton.South);
+            yield return AwaitMenu("local-tracks");
+            yield return TrackLoaded();
+            Assert.That(bootstrap.TrackSession.Entries.Count, Is.GreaterThanOrEqualTo(4));
+            string previousTrack = bootstrap.TrackSession.Entries[2].Id;
+
+            yield return PadPress(pad, GamepadButton.DpadRight);
+            yield return PadPress(pad, GamepadButton.DpadRight);
+            yield return PadPress(pad, GamepadButton.DpadDown);
+            yield return PadPress(pad, GamepadButton.South);
+            yield return PadPress(pad, GamepadButton.DpadLeft);
+            yield return PadPress(pad, GamepadButton.South);
+            yield return AwaitMenu("local-cars");
+            Assert.That(bootstrap.TrackSession.SelectedTrackId, Is.EqualTo(previousTrack));
+
+            yield return PadPress(pad, GamepadButton.DpadLeft);
+            yield return PadPress(pad, GamepadButton.South);
+            Assert.That(bootstrap.VehicleManager.Players[0].FamilyVisual.FamilyId, Is.EqualTo(VehicleFamilyId.Drift));
+            yield return PadPress(pad, GamepadButton.East);
+            yield return AwaitMenu("local-tracks");
+            yield return TrackLoaded();
+            yield return PadPress(pad, GamepadButton.South);
+            yield return AwaitMenu("local-cars");
+            Assert.That(bootstrap.TrackSession.SelectedTrackId, Is.EqualTo(previousTrack));
+        }
+
+        [UnityTest]
+        public IEnumerator BackLeavesAnEmptyLocalLobbyAndRestoresTheMultiplayerChoice()
+        {
+            yield return AwaitMenu("main");
+            yield return KeyPress(Key.DownArrow);
+            yield return KeyPress(Key.Enter);
+            yield return AwaitMenu("multiplayer");
+            yield return KeyPress(Key.Enter);
+            yield return AwaitMenu("local");
+            yield return KeyPress(Key.Delete);
+            Assert.That(bootstrap.VehicleManager.Players, Is.Empty);
+            yield return KeyPress(Key.Escape);
+            yield return AwaitMenu("multiplayer");
+            yield return KeyPress(Key.Enter);
+            yield return AwaitMenu("local");
         }
 
         [UnityTest]
@@ -164,9 +213,22 @@ namespace Tests.PlayMode
         [UnityTearDown]
         public IEnumerator Cleanup()
         {
+            string trackPath = null;
+            if (bootstrap != null)
+            {
+                yield return TrackLoaded();
+                trackPath = bootstrap.TrackSession?.SelectedTrack?.ScenePath;
+            }
             if (root != null) Object.Destroy(root);
             if (GameManager.Instance != null) Object.Destroy(GameManager.Instance.gameObject);
             yield return null;
+            if (!string.IsNullOrEmpty(trackPath))
+            {
+                float deadline = Time.realtimeSinceStartup + 15f;
+                while (SceneManager.GetSceneByPath(trackPath).isLoaded && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(SceneManager.GetSceneByPath(trackPath).isLoaded, Is.False);
+            }
             if (hadPreferences) PlayerPrefs.SetString(DemoFlowPreferences.StorageKey, savedPreferences);
             else PlayerPrefs.DeleteKey(DemoFlowPreferences.StorageKey);
             PlayerPrefs.Save();

@@ -70,6 +70,8 @@ namespace Core
     /// </summary>
     public sealed class RaceSession
     {
+        public const int MaximumSelectableLaps = 9;
+
         public const int DefaultMaximumRacers = 4;
 
         private readonly List<RacerState> registrationOrder = new();

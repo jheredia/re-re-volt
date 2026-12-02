@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Core;
 using Presentation;
 using ReReVolt.Online.Contracts;
 using Unity.Collections;
@@ -15,7 +16,7 @@ namespace ReReVolt.Online.Unity
     public sealed class OnlineLobbyProtocol : IDisposable
     {
         private const string Channel = "rrv.lobby.v1";
-        private const int ProtocolVersion = 5;
+        private const int ProtocolVersion = 6;
         private const int MaximumBytes = 8192;
         [Serializable]
         private sealed class Envelope
@@ -73,7 +74,8 @@ namespace ReReVolt.Online.Unity
                 ulong epoch = BitConverter.ToUInt64(epochBytes, 0);
                 authority = new OnlineLobbyAuthority(LocalPeer, epoch == 0 ? 1UL : epoch, ids,
                     TrackCatalog.SelectableDefault.Id, id => TrackCatalog.TryGet(id, out var track) ? track.ContentRevision : null,
-                    id => TrackCatalog.TryGet(id, out var track) && track.IsSceneAuthored);
+                    id => TrackCatalog.TryGet(id, out var track) && track.IsSceneAuthored,
+                    id => TrackCatalog.TryGet(id, out var track) && track.RaceFormat == TrackRaceFormat.Circuit);
                 admitted.Add(network.LocalClientId);
                 Snapshot = authority.Snapshot();
             }
@@ -323,8 +325,17 @@ namespace ReReVolt.Online.Unity
                 snapshot.Peers == null || snapshot.Peers.Length < 1 || snapshot.Peers.Length > 4 ||
                 !TrackCatalog.TryGet(snapshot.TrackId, out var track) || !track.IsAvailable ||
                 snapshot.TrackContentRevision != track.ContentRevision ||
+                snapshot.LapOverride < 0 || snapshot.LapOverride > RaceSession.MaximumSelectableLaps ||
+                (snapshot.LapOverride > 0 && track.RaceFormat != TrackRaceFormat.Circuit) ||
                 !OnlineLobbyAuthority.SupportsHandlingModel(snapshot.HandlingModel) ||
                 !Enum.IsDefined(typeof(OnlinePhase), snapshot.Phase)) return false;
+            if (snapshot.Chat != null)
+            {
+                if (snapshot.Chat.Length > OnlineLobbyAuthority.MaximumChatLines) return false;
+                foreach (LobbyChatLine line in snapshot.Chat)
+                    if (line == null || !ulong.TryParse(line.Peer, NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+                        !OnlineLobbyAuthority.IsValidChatMessage(line.Message)) return false;
+            }
             var peers = new HashSet<string>(snapshot.Peers, StringComparer.Ordinal);
             if (peers.Count != snapshot.Peers.Length || !peers.Contains(snapshot.HostPeer)) return false;
             var ids = new HashSet<uint>();
@@ -343,7 +354,7 @@ namespace ReReVolt.Online.Unity
         private static string CompatibilityFingerprint()
         {
             // Bump protocol/content revision whenever wire semantics or online gameplay compatibility changes.
-            var text = new StringBuilder("rrv-stage10-lobby-10|").Append(Application.version);
+            var text = new StringBuilder("rrv-stage10-lobby-11|").Append(Application.version);
             foreach (var entry in TrackCatalog.SelectableEntries)
             {
                 text.Append('|').Append(entry.Id).Append(':').Append(entry.LapCount).Append(':')

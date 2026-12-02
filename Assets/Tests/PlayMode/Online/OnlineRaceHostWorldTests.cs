@@ -282,6 +282,69 @@ namespace ReReVolt.Tests.Online
             Assert.That(impact[0].TargetId, Is.EqualTo(targetId));
         }
 
+        [UnityTest] public IEnumerator HostPublishesFireworkSceneryImpactBeforeTheFuseExpires()
+        {
+            var authority = Lobby(TrackCatalog.Default.Id, 0);
+            uint shooterId = authority.Snapshot().Racers[0].Id;
+            world.Initialize(authority, drawPickup: _ => Weapons.WeaponKind.Bolt);
+            float deadline = Time.realtimeSinceStartup + 6f;
+            while (world.Race.CurrentState == RaceManager.RaceState.Countdown &&
+                   Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(world.Race.CurrentState, Is.EqualTo(RaceManager.RaceState.Racing));
+            Assert.That(world.TryGetVehicle(shooterId, out VehicleController shooter), Is.True);
+
+            GameObject barrier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            barrier.transform.SetParent(holder.transform, false);
+            barrier.transform.position = new Vector3(100f, 10f, 6f);
+            barrier.transform.localScale = new Vector3(4f, 3f, .3f);
+            shooter.Teleport(new Pose(new Vector3(100f, 10f, 0f), Quaternion.identity));
+            Physics.SyncTransforms();
+            Assert.That(world.CombatInventory.TryCollect(shooterId, 0, world.Race.ElapsedTime, out _), Is.True);
+            Assert.That(world.Combat.TryFire(shooterId), Is.True);
+            world.Combat.Step(.3f);
+
+            Assert.That(world.Combat.LiveCount, Is.Zero);
+            Assert.That(world.Combat.HitCount, Is.Zero);
+            DrivingCombatEvent[] bursts = world.Combat.CaptureEvents();
+            Assert.That(bursts.Length, Is.EqualTo(1));
+            Assert.That(bursts[0].Kind, Is.EqualTo(DrivingCombatEventKind.WorldImpact));
+            Assert.That(bursts[0].TargetId, Is.Zero);
+            Assert.That(bursts[0].Position.Z, Is.EqualTo(5.85f).Within(.02f));
+        }
+
+        [UnityTest] public IEnumerator HostFireworkFusePublishesOneBurstAtTheFinalPosition()
+        {
+            var authority = Lobby(TrackCatalog.Default.Id, 0);
+            uint shooterId = authority.Snapshot().Racers[0].Id;
+            world.Initialize(authority, drawPickup: _ => Weapons.WeaponKind.Bolt);
+            float deadline = Time.realtimeSinceStartup + 6f;
+            while (world.Race.CurrentState == RaceManager.RaceState.Countdown &&
+                   Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(world.Race.CurrentState, Is.EqualTo(RaceManager.RaceState.Racing));
+            Assert.That(world.TryGetVehicle(shooterId, out VehicleController shooter), Is.True);
+            shooter.Teleport(new Pose(new Vector3(100f, 10f, 0f), Quaternion.Euler(-35f, 0f, 0f)));
+            Physics.SyncTransforms();
+            Assert.That(world.CombatInventory.TryCollect(shooterId, 0, world.Race.ElapsedTime, out _), Is.True);
+            Assert.That(world.Combat.TryFire(shooterId), Is.True);
+            DrivingWeaponState launched = world.Combat.CaptureWeapons()[0];
+
+            world.Combat.Step(Weapons.CombatTuning.BoltLifetime - .1f);
+            Assert.That(world.Combat.LiveCount, Is.EqualTo(1));
+            Assert.That(world.Combat.CaptureEvents(), Is.Empty);
+            world.Combat.Step(.2f);
+            world.Combat.Step(.2f);
+
+            Assert.That(world.Combat.LiveCount, Is.Zero);
+            Assert.That(world.Combat.HitCount, Is.Zero);
+            DrivingCombatEvent[] bursts = world.Combat.CaptureEvents();
+            Assert.That(bursts.Length, Is.EqualTo(1));
+            Assert.That(bursts[0].Kind, Is.EqualTo(DrivingCombatEventKind.FuseExpired));
+            Assert.That(bursts[0].TargetId, Is.Zero);
+            Assert.That(bursts[0].Position.Y, Is.EqualTo(launched.Position.Y).Within(.01f));
+            Assert.That(bursts[0].Position.Z, Is.EqualTo(launched.Position.Z +
+                Weapons.CombatTuning.BoltSpeed * Weapons.CombatTuning.BoltLifetime).Within(.05f));
+        }
+
         [UnityTest] public IEnumerator HostOilArmsOnDrivableRoadAndHitsAnotherRacer()
         {
             var authority = Lobby(TrackCatalog.Default.Id, 0, friend: true);

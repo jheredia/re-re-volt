@@ -75,6 +75,9 @@ namespace ReReVolt.Online.Unity
                 if (track.Grid == null || track.Grid.Length < roster.Racers.Length || track.Checkpoints == null ||
                     track.Checkpoints.Length != definition.OrderedCheckpointCount)
                     throw new InvalidOperationException("Online track runtime is incomplete.");
+                if (roster.LapOverride > 0 &&
+                    !Race.TryReconfigureIdleRace(roster.LapOverride, definition.OrderedCheckpointCount, definition.RaceFormat))
+                    throw new InvalidOperationException("Online race rules rejected the host's lap selection.");
                 VehicleRecovery.ConfigureTrackFallRecovery(Race, track);
                 var checkpoints = new Transform[track.Checkpoints.Length];
                 for (int i = 0; i < checkpoints.Length; i++) checkpoints[i] = track.Checkpoints[i].transform;
@@ -188,6 +191,10 @@ namespace ReReVolt.Online.Unity
                 var racer = racers[i];
                 Vector3 p = racer.Body.position, v = racer.Body.linearVelocity, a = racer.Body.angularVelocity;
                 Quaternion q = racer.Body.rotation;
+                int tireScrubDepth = 0;
+                if (Race.RaceRunning && !racer.Progress.IsFinished && racer.Vehicle.HasTireScrub &&
+                    racer.Vehicle.TryGetRearTireContact(out WheelHit tireContact))
+                    tireScrubDepth = Mathf.Clamp(Mathf.RoundToInt(Vector3.Dot(p - tireContact.point, q * Vector3.up) * 1000f), 1, 2000);
                 states[i] = new DrivingRacerState
                 {
                     RacerId = racer.Id, Position = Vector(p), Velocity = Vector(v), AngularVelocity = Vector(a),
@@ -195,6 +202,7 @@ namespace ReReVolt.Online.Unity
                     SpeedKph = BoundedTelemetry(racer.Vehicle.CurrentSpeed, DrivingRacerState.MaximumSpeedKph),
                     EngineRpm = BoundedTelemetry(racer.Vehicle.EngineRpm, DrivingRacerState.MaximumEngineRpm),
                     LapElapsed = racer.Progress.LapElapsedAt(elapsed),
+                    TireScrubDepth = tireScrubDepth,
                     CompletedLaps = racer.Progress.CompletedLaps, NextCheckpoint = racer.Progress.NextCheckpointIndex,
                     PositionInRace = racer.Progress.CurrentPosition, FinishPosition = racer.Progress.FinishPosition,
                     FinishTime = racer.Progress.FinishTime, AcknowledgedInput = racer.AcknowledgedInput,

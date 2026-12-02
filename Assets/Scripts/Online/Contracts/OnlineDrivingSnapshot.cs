@@ -41,6 +41,8 @@ namespace ReReVolt.Online.Contracts
         public WorldRotation Rotation;
         // Host measured, bounded display telemetry. Never used for client simulation.
         public float SpeedKph, EngineRpm, LapElapsed;
+        // Rear contact depth below the car, in millimeters. Zero means no active tire scrub.
+        public int TireScrubDepth;
         public int CompletedLaps, NextCheckpoint, PositionInRace, FinishPosition;
         public float FinishTime;
         public ulong AcknowledgedInput;
@@ -64,7 +66,7 @@ namespace ReReVolt.Online.Contracts
         public float Age;
     }
 
-    public enum DrivingCombatEventKind { Hit, WorldImpact, WallGrind }
+    public enum DrivingCombatEventKind { Hit, WorldImpact, WallGrind, FuseExpired }
 
     [Serializable]
     public struct DrivingCombatEvent
@@ -168,9 +170,10 @@ namespace ReReVolt.Online.Contracts
                 else if (effect.WeaponId == 0 ||
                     !humans.Contains(effect.ShooterId) ||
                     (effect.Weapon != WeaponKind.Bolt && effect.Weapon != WeaponKind.Oil) ||
-                    (effect.Kind != DrivingCombatEventKind.Hit && effect.Kind != DrivingCombatEventKind.WorldImpact) ||
-                    (effect.Kind == DrivingCombatEventKind.Hit && !racers.Contains(effect.TargetId)) ||
-                    (effect.Kind == DrivingCombatEventKind.WorldImpact && effect.TargetId != 0))
+                    (effect.Kind != DrivingCombatEventKind.Hit && effect.Kind != DrivingCombatEventKind.WorldImpact &&
+                     effect.Kind != DrivingCombatEventKind.FuseExpired) ||
+                    (effect.Kind == DrivingCombatEventKind.FuseExpired && effect.Weapon != WeaponKind.Bolt) ||
+                    (effect.Kind == DrivingCombatEventKind.Hit ? !racers.Contains(effect.TargetId) : effect.TargetId != 0))
                     return SnapshotError.InvalidState;
                 previousEventId = effect.Id;
             }
@@ -189,6 +192,7 @@ namespace ReReVolt.Online.Contracts
                 if (!racer.Position.IsFinite || !racer.Velocity.IsFinite || !racer.AngularVelocity.IsFinite || !racer.Rotation.IsValid ||
                     !WorldVector.Finite(racer.SpeedKph) || racer.SpeedKph < 0 || racer.SpeedKph > DrivingRacerState.MaximumSpeedKph ||
                     !WorldVector.Finite(racer.EngineRpm) || racer.EngineRpm < 0 || racer.EngineRpm > DrivingRacerState.MaximumEngineRpm ||
+                    racer.TireScrubDepth < 0 || racer.TireScrubDepth > 2000 ||
                     !WorldVector.Finite(racer.LapElapsed) || racer.LapElapsed < 0 || racer.LapElapsed > candidate.Elapsed ||
                     (racer.HeldWeapon != WeaponKind.None && racer.HeldWeapon != WeaponKind.Bolt && racer.HeldWeapon != WeaponKind.Oil) ||
                     racer.CompletedLaps < 0 || racer.CompletedLaps > laps || racer.NextCheckpoint < 0 || racer.NextCheckpoint >= checkpoints ||

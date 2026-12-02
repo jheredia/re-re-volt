@@ -20,6 +20,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/CustomTracks/sunset-patio-sweep/Track_sunset-patio-sweep.unity
     guid: 58aa88a8fff8b4c39960d045c7e1f753
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/rio-claro-descent/Track_rio-claro-descent.unity
+    guid: 3430c746b5f58463687db9d0a76262ba
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

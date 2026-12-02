@@ -31,7 +31,7 @@ namespace Presentation
         private GameObject subject;
         private Renderer[] carRenderers;
         private Material roadMaterial;
-        private Mesh routeMesh, finishMesh, arrowMesh;
+        private Mesh routeMesh, startMesh, finishMesh, arrowMesh;
         private Transform arrow;
         private Vector3[] points;
         private float[] distance;
@@ -69,7 +69,7 @@ namespace Presentation
             return Show(angle, 0);
         }
 
-        internal Texture Course(string id, TextAsset line, float angle, float elapsed)
+        internal Texture Course(string id, TextAsset line, bool pointToPoint, float angle, float elapsed)
         {
             if (line == null) return null;
             if (routeId != id || subject == null)
@@ -87,28 +87,38 @@ namespace Presentation
 
                 roadMaterial ??= new Material(Resources.Load<Shader>("ClubMenu/RoutePreview"));
                 var ribbon = new Surface();
-                ribbon.Strip(points, .145f, 0f, RoadEdge);
-                ribbon.Strip(points, .113f, .012f, Road);
-                ribbon.Strip(points, .025f, .024f, Guide);
+                ribbon.Strip(points, pointToPoint ? .068f : .145f, 0f, RoadEdge, pointToPoint);
+                ribbon.Strip(points, pointToPoint ? .052f : .113f, .012f, Road, pointToPoint);
+                ribbon.Strip(points, pointToPoint ? .018f : .025f, .024f, Guide, pointToPoint);
                 routeMesh = ribbon.Build("Menu course ribbon");
                 AddSurface("Road and racing line", routeMesh);
 
                 var finish = new Surface();
-                const float tile = .053f;
+                float tile = pointToPoint ? .026f : .053f;
                 for (int row = 0; row < 2; row++)
                 for (int col = 0; col < 5; col++)
                     finish.Tile((col - 2.5f) * tile, (row - 1) * tile, tile, (row + col) % 2 == 0 ? Chalk : RoadEdge);
                 finishMesh = finish.Build("Menu finish checker");
-                Transform lineMarker = AddSurface("Start and finish", finishMesh);
-                lineMarker.SetLocalPositionAndRotation(points[0] + Vector3.up * .042f,
-                    Quaternion.LookRotation(Vector3.ProjectOnPlane(points[1] - points[0], Vector3.up)));
+                if (pointToPoint)
+                {
+                    var start = new Surface();
+                    for (int col = 0; col < 5; col++)
+                        start.Tile((col - 2.5f) * tile, -.5f * tile, tile, Chalk);
+                    startMesh = start.Build("Menu start bar");
+                    PlaceMarker("Start", startMesh, points[0], points[1] - points[0]);
+                    PlaceMarker("Finish", finishMesh, points[^1], points[^1] - points[^2]);
+                }
+                else
+                {
+                    PlaceMarker("Start and finish", finishMesh, points[0], points[1] - points[0]);
+                }
 
                 arrowMesh = new Mesh { name = "Menu racing direction" };
                 arrowMesh.vertices = new[] { new Vector3(0, 0, .17f), new Vector3(-.092f, 0, -.07f), new Vector3(.092f, 0, -.07f) };
                 arrowMesh.colors32 = new[] { Chalk, Chalk, Chalk };
                 arrowMesh.triangles = new[] { 0, 1, 2 };
                 arrow = AddSurface("Racing direction", arrowMesh);
-                Aim(new Vector3(0, 5, -5), 1.76f);
+                Aim(new Vector3(0, 5, -5), pointToPoint ? 1.96f : 1.76f);
             }
             return Show(angle, elapsed);
         }
@@ -195,6 +205,12 @@ namespace Presentation
             return child.transform;
         }
 
+        private void PlaceMarker(string label, Mesh mesh, Vector3 position, Vector3 direction)
+        {
+            AddSurface(label, mesh).SetLocalPositionAndRotation(position + Vector3.up * .042f,
+                Quaternion.LookRotation(Vector3.ProjectOnPlane(direction, Vector3.up)));
+        }
+
         private static Vector3[] Normalize(Vector3[] authored)
         {
             Bounds bounds = new(authored[0], Vector3.zero);
@@ -231,9 +247,10 @@ namespace Presentation
                 subject = null;
             }
             Destroy(routeMesh);
+            Destroy(startMesh);
             Destroy(finishMesh);
             Destroy(arrowMesh);
-            routeMesh = finishMesh = arrowMesh = null;
+            routeMesh = startMesh = finishMesh = arrowMesh = null;
             arrow = null;
             routeId = null;
             family = null;
@@ -257,13 +274,15 @@ namespace Presentation
             private readonly List<Color32> colors = new();
             private readonly List<int> triangles = new();
 
-            public void Strip(Vector3[] route, float width, float lift, Color32 color)
+            public void Strip(Vector3[] route, float width, float lift, Color32 color, bool pointToPoint)
             {
                 int start = vertices.Count;
                 int segments = route.Length - 1;
                 for (int i = 0; i <= segments; i++)
                 {
-                    Vector3 direction = route[(i + 1) % segments] - route[(i + segments - 1) % segments];
+                    int previous = pointToPoint ? Mathf.Max(0, i - 1) : (i + segments - 1) % segments;
+                    int next = pointToPoint ? Mathf.Min(segments, i + 1) : (i + 1) % segments;
+                    Vector3 direction = route[next] - route[previous];
                     Vector3 lateral = Vector3.Cross(Vector3.up, direction).normalized * width;
                     Vector3 center = route[i] + Vector3.up * lift;
                     vertices.Add(center - lateral);

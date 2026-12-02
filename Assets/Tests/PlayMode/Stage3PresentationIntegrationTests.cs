@@ -75,6 +75,22 @@ namespace Tests.PlayMode
             Assert.That(race.TotalLaps, Is.EqualTo(3));
             Assert.That(race.CheckpointCount, Is.EqualTo(8));
             Assert.That(roster.AllowControllerJoining, Is.False);
+            Assert.That(HudLabel(1, "Race Timing/Race Progress").text, Is.EqualTo("LAP 1/3"));
+            Assert.That(HudLabel(1, "Countdown").gameObject.activeInHierarchy, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SoloPointToPointUsesElapsedTimeWithoutALapOrPositionCounter()
+        {
+            Assert.That(race.ConfigureRace(1, PrototypeCircuitBuilder.OrderedCheckpointCount,
+                TrackRaceFormat.PointToPoint), Is.True);
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            Assert.That(roster.TryJoinGamepad(pad, out _), Is.True);
+            yield return PressAndRelease(pad, GamepadButton.South);
+            Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
+            Assert.That(HudLabel(1, "Race Timing/Race Progress").gameObject.activeSelf, Is.False);
+            Assert.That(HudLabel(1, "Race Timing/Clocks/Timing Title").text, Is.EqualTo("ELAPSED"));
+            Assert.That(HudLabel(1, "Race Timing/Clocks/Lap Time").gameObject.activeSelf, Is.False);
         }
 
         [UnityTest]
@@ -107,11 +123,19 @@ namespace Tests.PlayMode
             Assert.That(presentation.IsPaused, Is.False);
             Assert.That(Time.timeScale, Is.EqualTo(1f));
 
-            for (int lap = 0; lap < race.TotalLaps; lap++)
+            for (int checkpoint = 0; checkpoint < race.CheckpointCount; checkpoint++)
+                Assert.That(race.ReportCheckpoint(player.Racer.RacerId, checkpoint), Is.True);
+            yield return new WaitForSecondsRealtime(.15f);
+            Assert.That(HudLabel(1, "Race Timing/Race Progress").text, Is.EqualTo("LAP 2/3"));
+
+            for (int lap = 1; lap < race.TotalLaps; lap++)
                 for (int checkpoint = 0; checkpoint < race.CheckpointCount; checkpoint++)
                     Assert.That(race.ReportCheckpoint(player.Racer.RacerId, checkpoint), Is.True);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Finished));
             Assert.That(presentation.ModalVisible, Is.True);
+            Assert.That(HudLabel(1, "Race Timing/Clocks/Timing Title").text, Is.EqualTo("FINISHED #1"));
+            Assert.That(HudLabel(1, "Race Timing/Clocks/Race Time").text,
+                Is.EqualTo(RaceTimingDisplay.FormatTime(player.Racer.FinishTime)));
 
             yield return PressAndRelease(pad, GamepadButton.South);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
@@ -237,25 +261,27 @@ namespace Tests.PlayMode
                     $"SplitHUD/Player_{playerIndex + 1}_HUD/WorkshopLabel");
                 RectTransform badgeRect = badge.GetComponent<RectTransform>();
                 Assert.That(badgeRect.sizeDelta, Is.EqualTo(new Vector2(420f, 88f)));
-                TextMeshProUGUI raceData = badge.Find("RaceData").GetComponent<TextMeshProUGUI>();
-                raceData.ForceMeshUpdate();
-                Assert.That(raceData.text, Does.Contain($"P{playerIndex + 1}"));
-                Assert.That(raceData.text, Does.Contain(
-                    DriverPersonaCatalog.GetForPlayerSlot(playerIndex).Callsign));
-                Assert.That(raceData.isTextOverflowing, Is.False);
+                Assert.That(badge.gameObject.activeSelf, Is.False, "Driver plates belong to countdown and pause.");
 
                 var timing = badge.parent.Find("Race Timing").GetComponent<RectTransform>();
-                Assert.That(timing.anchoredPosition.y, Is.LessThan(badgeRect.anchoredPosition.y - badgeRect.sizeDelta.y));
+                Assert.That(timing.anchoredPosition.y - timing.sizeDelta.y, Is.GreaterThan(badgeRect.anchoredPosition.y));
+                TextMeshProUGUI progress = HudLabel(playerIndex + 1, "Race Timing/Race Progress");
+                Assert.That(progress.text, Does.Contain($"P{playerIndex + 1}"));
+                Assert.That(progress.text, Does.Contain("LAP 1/3"));
                 foreach (TextMeshProUGUI clock in timing.GetComponentsInChildren<TextMeshProUGUI>())
                 {
                     clock.ForceMeshUpdate();
                     Assert.That(clock.isTextOverflowing, Is.False);
                 }
+                Assert.That(badge.parent.Find("Race Telemetry/Engine Value"), Is.Null);
 
                 VehicleFamilyVisual family = roster.Players[playerIndex].FamilyVisual;
                 Assert.That(family.PresentationPivot.Find($"PlayerIdentityMarker_P{playerIndex + 1}"), Is.Null);
             }
         }
+
+        private TextMeshProUGUI HudLabel(int player, string path) => presentation.PresentationCanvas.transform
+            .Find($"SplitHUD/Player_{player}_HUD/{path}").GetComponent<TextMeshProUGUI>();
 
         private static IEnumerator PressAndRelease(Gamepad pad, GamepadButton button)
         {

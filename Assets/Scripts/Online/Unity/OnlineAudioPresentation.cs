@@ -16,6 +16,7 @@ namespace ReReVolt.Online.Unity
         private readonly int[] localSlots = new int[4];
         private readonly WeaponKind[] held = new WeaponKind[4];
         private readonly uint[] recovery = new uint[4];
+        private readonly bool[] tireScrub = new bool[4];
         private RcAudioPresentation audio;
         private OnlineRaceMessageRouting routing;
         private ulong epoch, lastSequence;
@@ -99,6 +100,13 @@ namespace ReReVolt.Online.Unity
                     if (velocity.IsFinite)
                         audio.SetOnlineEngineSpeed(i, Mathf.Sqrt(velocity.X * velocity.X +
                             velocity.Y * velocity.Y + velocity.Z * velocity.Z) * 3.6f);
+                    bool scrubbing = snapshot.Phase == DrivingPhase.Racing && state.TireScrubDepth > 0;
+                    if (scrubbing != tireScrub[i])
+                        audio.TryPlayPlayerCue(scrubbing ? AudioCueId.SkidStart : AudioCueId.SkidEnd, i);
+                    if (scrubbing)
+                        audio.TryPlayPlayerCue(AudioCueId.SkidScrub, i, Mathf.Lerp(.4f, 1f,
+                            Mathf.InverseLerp(6f, 60f, state.SpeedKph)));
+                    tireScrub[i] = scrubbing;
                     if (!first && snapshot.Phase == DrivingPhase.Racing)
                     {
                         if (state.RecoveryRevision > recovery[i]) audio.TryPlayPlayerCue(AudioCueId.Recovery, i);
@@ -127,7 +135,8 @@ namespace ReReVolt.Online.Unity
                     if (effect.Kind == DrivingCombatEventKind.Hit &&
                         (TryLocalIndex(effect.TargetId, out int listener) || TryLocalIndex(effect.ShooterId, out listener)))
                         audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.OilHit, listener);
-                    else if (effect.Kind == DrivingCombatEventKind.WorldImpact &&
+                    else if ((effect.Kind == DrivingCombatEventKind.WorldImpact ||
+                              effect.Kind == DrivingCombatEventKind.FuseExpired) &&
                         TryLocalIndex(effect.ShooterId, out int shooter))
                         audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.Impact, shooter);
                 }
@@ -162,6 +171,7 @@ namespace ReReVolt.Online.Unity
             Array.Clear(localSlots, 0, localSlots.Length);
             Array.Clear(held, 0, held.Length);
             Array.Clear(recovery, 0, recovery.Length);
+            Array.Clear(tireScrub, 0, tireScrub.Length);
             epoch = lastSequence = 0;
             round = lastWeaponId = lastEventId = 0;
             trackId = null;

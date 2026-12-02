@@ -36,6 +36,8 @@ namespace ReReVolt.Tests.Online
                 var countdown = Snapshot(roster, DrivingPhase.Countdown);
                 countdown.Countdown = 3;
                 hud.ApplySnapshot(countdown);
+                Transform firstViewport = holder.transform.Find("Online Race HUD/Online Viewport 1");
+                Assert.That(firstViewport.Find("WorkshopLabel").gameObject.activeInHierarchy, Is.True);
                 Assert.That(hud.TryGetLocalStatus(11, out string first), Is.True);
                 Assert.That(first, Does.Contain("P1   START IN 3"));
                 Assert.That(first, Does.Contain("LAP 00:00.00"));
@@ -50,6 +52,8 @@ namespace ReReVolt.Tests.Online
                 racing.Racers[0].PositionInRace = 2;
                 racing.Racers[0].HeldWeapon = WeaponKind.Bolt;
                 hud.ApplySnapshot(racing);
+                Assert.That(firstViewport.Find("WorkshopLabel").gameObject.activeSelf, Is.False);
+                Assert.That(firstViewport.Find("WeaponIdentity/FireworkIcon").gameObject.activeSelf, Is.True);
                 Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
                 Assert.That(first, Does.Contain("LAP 2/" + TrackCatalog.Default.LapCount));
                 Assert.That(first, Does.Contain("POS 2/3"));
@@ -112,6 +116,44 @@ namespace ReReVolt.Tests.Online
             }
             yield return null;
             Assert.That(hud == null, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator PointToPointShowsElapsedTimeAndFreezesItAtTheFinish()
+        {
+            var holder = new GameObject("Online point-to-point HUD test");
+            var hud = holder.AddComponent<OnlineRaceHud>();
+            var roster = new LobbySnapshot
+            {
+                Epoch = 72, Round = 1, TrackId = "rio-claro-descent", Phase = OnlinePhase.Countdown,
+                Racers = new[] { new LobbyRacer { Id = 11, Peer = "host", Slot = 0 } }
+            };
+            try
+            {
+                hud.Initialize(roster, "host");
+                var snapshot = Snapshot(roster, DrivingPhase.Racing);
+                snapshot.Elapsed = 11.74f;
+                hud.ApplySnapshot(snapshot);
+                Assert.That(hud.TryGetLocalStatus(11, out string running), Is.True);
+                Assert.That(running, Does.Contain("ELAPSED 00:11.74"));
+                Assert.That(running, Does.Not.Contain("LAP "));
+                Assert.That(running, Does.Not.Contain("1/1"));
+
+                snapshot.Racers[0].FinishPosition = 1;
+                snapshot.Racers[0].FinishTime = 13.22f;
+                snapshot.Elapsed = 21.4f;
+                hud.ApplySnapshot(snapshot);
+                Assert.That(hud.TryGetLocalStatus(11, out string finished), Is.True);
+                Assert.That(finished, Does.Contain("FINISHED #1"));
+                Assert.That(finished, Does.Contain("00:13.22"));
+                Assert.That(finished, Does.Not.Contain("00:21.40"));
+            }
+            finally
+            {
+                hud.Shutdown();
+                Object.Destroy(holder);
+            }
+            yield return null;
         }
 
         private static DrivingWorldSnapshot Snapshot(LobbySnapshot roster, DrivingPhase phase) =>

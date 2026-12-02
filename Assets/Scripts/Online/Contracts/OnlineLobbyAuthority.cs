@@ -5,7 +5,7 @@ using Core;
 namespace ReReVolt.Online.Contracts
 {
     public enum OnlinePhase { Lobby, Countdown, Racing, Results, Loading }
-    public enum LobbyAction { AddHuman, RemoveHuman, SetReady, SelectTrack, SetBots, Start, Rematch, SetHandlingModel, SetVehicleFamily }
+    public enum LobbyAction { AddHuman, RemoveHuman, SetReady, SelectTrack, SetBots, Start, Rematch, SetHandlingModel, SetVehicleFamily, SetLaps, SendChat }
     public enum OnlineError
     {
         None, WrongEpoch, StaleRevision, UnknownPeer, NotHost, NotOwner, Capacity,
@@ -23,8 +23,17 @@ namespace ReReVolt.Online.Contracts
         public bool Ready;
         public int BotCount;
         public int HandlingModel;
+        public int LapOverride;
         public int VehicleFamily;
         public string TrackId;
+        public string Message;
+    }
+
+    [Serializable]
+    public sealed class LobbyChatLine
+    {
+        public string Peer;
+        public string Message;
     }
 
     [Serializable]
@@ -48,23 +57,30 @@ namespace ReReVolt.Online.Contracts
         public string TrackId;
         public string TrackContentRevision;
         public int HandlingModel;
+        public int LapOverride;
         public OnlinePhase Phase;
         public string[] Peers;
         public LobbyRacer[] Racers;
+        public LobbyChatLine[] Chat;
     }
 
     /// <summary>Only the host holds this mutable state. Actor IDs come from the transport envelope.</summary>
     public sealed class OnlineLobbyAuthority
     {
+        public const int MaximumChatLength = 120;
+        public const int MaximumChatLines = 6;
         private readonly OnlineRacerRoster roster;
         private readonly string host;
         private readonly HashSet<string> tracks;
         private readonly Func<string, string> trackRevision;
         private readonly Func<string, bool> requiresLoad;
+        private readonly Func<string, bool> canOverrideLaps;
         private readonly List<string> peers = new List<string>(4);
         private readonly HashSet<uint> ready = new HashSet<uint>();
         private readonly Dictionary<uint, int> families = new Dictionary<uint, int>();
+        private readonly Queue<LobbyChatLine> chat = new Queue<LobbyChatLine>(MaximumChatLines);
         private string track;
+        private int lapOverride;
         // Keep existing wire IDs 2 (C) and 3 (D).
         private int handlingModel = 3;
         public static bool SupportsHandlingModel(int id) => id is 2 or 3;
@@ -76,7 +92,8 @@ namespace ReReVolt.Online.Contracts
         public OnlinePhase Phase { get; private set; }
 
         public OnlineLobbyAuthority(string hostPeer, ulong epoch, IEnumerable<string> trackIds, string initialTrack,
-            Func<string, string> revision = null, Func<string, bool> loadRequired = null)
+            Func<string, string> revision = null, Func<string, bool> loadRequired = null,
+            Func<string, bool> supportsLapOverride = null)
         {
             tracks = new HashSet<string>(trackIds ?? throw new ArgumentNullException(nameof(trackIds)), StringComparer.Ordinal);
             if (!tracks.Contains(initialTrack)) throw new ArgumentException("Initial track must be in the catalog.");
@@ -85,6 +102,7 @@ namespace ReReVolt.Online.Contracts
             track = initialTrack;
             trackRevision = revision ?? (_ => "code-v1");
             requiresLoad = loadRequired ?? (_ => false);
+            canOverrideLaps = supportsLapOverride ?? (_ => true);
             peers.Add(host);
             roster.AddHuman(host, 0, Epoch, roster.Revision, out _);
         }
@@ -177,7 +195,23 @@ namespace ReReVolt.Online.Contracts
                     if (!tracks.Contains(command.TrackId ?? string.Empty)) return OnlineError.InvalidCommand;
                     if (track == command.TrackId) return OnlineError.None;
                     track = command.TrackId;
+                    lapOverride = 0;
                     Changed();
+                    return OnlineError.None;
+                case LobbyAction.SetLaps:
+                    if (authenticatedPeer != host) return OnlineError.NotHost;
+                    if (!canOverrideLaps(track) ||
+                        command.LapOverride < 1 || command.LapOverride > RaceSession.MaximumSelectableLaps)
+                        return OnlineError.InvalidCommand;
+                    if (lapOverride == command.LapOverride) return OnlineError.None;
+                    lapOverride = command.LapOverride;
+                    Changed();
+                    return OnlineError.None;
+                case LobbyAction.SendChat:
+                    string message = command.Message?.Trim();
+                    if (!IsValidChatMessage(message)) return OnlineError.InvalidCommand;
+                    if (chat.Count == MaximumChatLines) chat.Dequeue();
+                    chat.Enqueue(new LobbyChatLine { Peer = authenticatedPeer, Message = message });
                     return OnlineError.None;
                 case LobbyAction.SetBots:
                     if (authenticatedPeer != host) return OnlineError.NotHost;
@@ -256,8 +290,17 @@ namespace ReReVolt.Online.Contracts
                     VehicleFamily = families.TryGetValue(racers[i].Id, out var family) ? family : 0 };
             return new LobbySnapshot { Epoch = Epoch, Revision = Revision, Round = Round,
                 HostPeer = host, TrackId = track, TrackContentRevision = trackRevision(track),
-                HandlingModel = handlingModel,
-                Phase = Phase, Peers = peers.ToArray(), Racers = result };
+                HandlingModel = handlingModel, LapOverride = lapOverride,
+                Phase = Phase, Peers = peers.ToArray(), Racers = result,
+                Chat = Array.ConvertAll(chat.ToArray(), line => new LobbyChatLine { Peer = line.Peer, Message = line.Message }) };
+        }
+
+        public static bool IsValidChatMessage(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message) || message.Length > MaximumChatLength) return false;
+            foreach (char character in message)
+                if (char.IsControl(character) || character == '<' || character == '>') return false;
+            return true;
         }
 
         private bool AllReady()

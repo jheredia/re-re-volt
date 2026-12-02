@@ -23,6 +23,21 @@
    Settings. Unity returns to the scene that was open before import. Use a copy
    with a fresh ID to bake another version alongside an existing scene.
 
+## Upper Workshop Sprint example
+
+The [example layout](examples/7dccd51c7fd64d13b3e4b3810c426f7a.json) starts at
+level +1 and snaps a 9 m grid directly to a left-aligned 7 m road. Piece 2
+holds the first checkpoint and forks onto a 4 m ledge at level +2. The ledge
+descends and merges before piece 12. Piece 14 holds the second checkpoint
+and the separate finish. In the map, each checkpoint shows a recovery
+arrow pointing along the road.
+
+For a desktop test, copy the example into `TrackDrafts` under the game's
+persistent data folder and keep the JSON filename. Load it from Drafts,
+save and reopen it, then drive both routes. Export the saved layout and
+bake it in Unity using the steps above. Check the branch's Split and Merge
+markers and the checkpoint and recovery anchors in the resulting scene.
+
 ## Editing the baked scene
 
 The scene contains one editable GameObject per road piece under `Roads`, grouped

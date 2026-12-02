@@ -375,26 +375,19 @@ namespace Tests.PlayMode
             {
                 Transform viewport = hud.PresentationCanvas.transform.Find($"SplitHUD/Player_{playerIndex + 1}_HUD");
                 Assert.That(viewport, Is.Not.Null);
-                RectTransform badge = viewport.Find("WorkshopLabel").GetComponent<RectTransform>();
-                RectTransform raceData = badge.Find("RaceData").GetComponent<RectTransform>();
+                RectTransform badge = viewport.Find("Race Timing").GetComponent<RectTransform>();
+                TextMeshProUGUI progress = badge.Find("Race Progress").GetComponent<TextMeshProUGUI>();
                 Viewport expected = LocalPlayerRules.GetViewport(players.Length, playerIndex);
                 float viewportWidth = expected.Width * 1920f;
-                float availableRaceDataWidth = badge.sizeDelta.x - raceData.offsetMin.x + raceData.offsetMax.x;
 
-                Assert.That(badge.sizeDelta, Is.EqualTo(new Vector2(420f, 88f)),
-                    "Four-player HUDs use the compact quadrant layout.");
                 Assert.That(badge.anchoredPosition.x, Is.GreaterThanOrEqualTo(0f));
                 Assert.That(badge.anchoredPosition.x + badge.sizeDelta.x, Is.LessThanOrEqualTo(viewportWidth),
                     $"P{playerIndex + 1} badge must stay inside its four-player viewport.");
-                Assert.That(raceData.offsetMin.x, Is.EqualTo(82f), "Compact portrait keeps its bounded left inset.");
-                Assert.That(raceData.offsetMax.x, Is.EqualTo(-80f), "Compact weapon identity keeps its right reserve.");
-                Assert.That(availableRaceDataWidth, Is.GreaterThanOrEqualTo(250f),
-                    $"P{playerIndex + 1} RaceData must retain a readable compact width.");
-                Assert.That(raceData.rect.width, Is.EqualTo(availableRaceDataWidth).Within(.01f));
-                TextMeshProUGUI raceLabel = raceData.GetComponent<TextMeshProUGUI>();
-                raceLabel.ForceMeshUpdate();
-                Assert.That(raceLabel.isTextOverflowing, Is.False,
-                    $"P{playerIndex + 1} essential HUD copy must fit its compact badge.");
+                Assert.That(progress.text, Does.Contain($"P{playerIndex + 1}"));
+                Assert.That(progress.text, Does.Contain("LAP "));
+                progress.ForceMeshUpdate(ignoreActiveState: true);
+                Assert.That(progress.isTextOverflowing, Is.False,
+                    $"P{playerIndex + 1} lap and position must fit its timing card.");
             }
         }
 
@@ -503,11 +496,10 @@ namespace Tests.PlayMode
 
         private void AssertHudIdentity(int playerIndex, WeaponKind kind)
         {
-            Transform badge = hud.PresentationCanvas.transform.Find(
-                $"SplitHUD/Player_{playerIndex + 1}_HUD/WorkshopLabel");
-            Assert.That(badge, Is.Not.Null);
+            Transform viewport = hud.PresentationCanvas.transform.Find($"SplitHUD/Player_{playerIndex + 1}_HUD");
+            Assert.That(viewport, Is.Not.Null);
             string suffix = kind == WeaponKind.Bolt ? "FIREWORK" : kind == WeaponKind.Oil ? "OIL" : "EMPTY";
-            Transform identity = badge.Find("WeaponIdentity");
+            Transform identity = viewport.Find("WeaponIdentity");
             Assert.That(identity, Is.Not.Null, $"P{playerIndex + 1} owns its {suffix} identity.");
             Assert.That(identity.Find("FireworkIcon").gameObject.activeSelf, Is.EqualTo(kind == WeaponKind.Bolt));
             Assert.That(identity.Find("OilIcon").gameObject.activeSelf, Is.EqualTo(kind == WeaponKind.Oil));

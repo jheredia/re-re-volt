@@ -4,31 +4,35 @@ using Vehicle;
 namespace Weapons
 {
     /// <summary>Bounded physics queries and visual transform; lifetime is stepped by WeaponManager only.</summary>
+    [DefaultExecutionOrder(-50)]
     public sealed class LiveCombatWeapon : MonoBehaviour
     {
         private readonly RaycastHit[] hits = new RaycastHit[32];
         private readonly Collider[] overlaps = new Collider[32];
         private readonly int[] overlapTargetSlots = new int[32];
         private WeaponManager owner;
-        private float speed, radius, lifetime, oilRadius, armingDelay, shooterGrace;
+        private FireworkFlight firework;
+        private Vector3 previousPosition;
+        private float oilAge, oilLifetime, oilRadius, armingDelay, shooterGrace;
         private Transform oilMarker;
 
         public WeaponKind Kind { get; private set; }
         public LocalPlayer Shooter { get; private set; }
         public Vector3 Direction { get; private set; }
-        public float Age { get; private set; }
+        public Vector3 Position => firework?.Position ?? transform.position;
+        public float Age => firework?.Age ?? oilAge;
         public bool IsArmed => Kind == WeaponKind.Bolt || Age >= armingDelay;
 
         internal void Initialize(WeaponManager manager, LocalPlayer shooter, WeaponKind kind, Vector3 direction,
-            float projectileSpeed, float projectileRadius, float seconds, float hazardRadius, float arming, float grace)
+            FireworkFlight flight, float seconds, float hazardRadius, float arming, float grace)
         {
             owner = manager;
             Shooter = shooter;
             Kind = kind;
             Direction = direction;
-            speed = projectileSpeed;
-            radius = projectileRadius;
-            lifetime = seconds;
+            firework = flight;
+            previousPosition = Position;
+            oilLifetime = seconds;
             oilRadius = hazardRadius;
             armingDelay = arming;
             shooterGrace = grace;
@@ -36,30 +40,23 @@ namespace Weapons
 
         internal bool Step(float delta)
         {
-            Age += delta;
-            if (Age >= lifetime) return false;
-            if (Kind == WeaponKind.Oil) return StepOil();
-
-            // Overlap catches point-blank spawns; swept spheres prevent tunnelling at high relative speeds.
-            int count = Physics.OverlapSphereNonAlloc(transform.position, radius, overlaps, ~0, QueryTriggerInteraction.Ignore);
-            if (count == overlaps.Length) return false;
-            for (int i = 0; i < count; i++)
-                if (!IsShooter(overlaps[i])) return Impact(overlaps[i], transform.position);
-
-            float distance = speed * delta;
-            count = Physics.SphereCastNonAlloc(transform.position, radius, Direction, hits, distance, ~0, QueryTriggerInteraction.Ignore);
-            if (count == hits.Length) return false;
-            int nearest = -1;
-            float nearestDistance = float.PositiveInfinity;
-            for (int i = 0; i < count; i++)
+            if (firework != null)
             {
-                if (IsShooter(hits[i].collider) || hits[i].distance >= nearestDistance) continue;
-                nearest = i;
-                nearestDistance = hits[i].distance;
+                previousPosition = Position;
+                bool active = firework.Step(delta, overlaps, hits, out Collider contact, out Vector3 point);
+                Direction = firework.Direction;
+                return active || Impact(contact, point);
             }
-            if (nearest >= 0) return Impact(hits[nearest].collider, hits[nearest].point);
-            transform.position += Direction * distance;
-            return true;
+            oilAge += delta;
+            return Age < oilLifetime && StepOil();
+        }
+
+        private void Update()
+        {
+            if (firework == null) return;
+            float t = Mathf.Clamp01((float)((Time.timeAsDouble - Time.fixedTimeAsDouble) / Time.fixedDeltaTime));
+            transform.SetPositionAndRotation(Vector3.LerpUnclamped(previousPosition, Position, t),
+                CombatWeaponArt.SmoothFireworkRotation(transform.rotation, Direction, Time.deltaTime));
         }
 
         internal void SetOilMarker(Transform marker)
@@ -72,9 +69,10 @@ namespace Weapons
 
         private bool Impact(Collider collider, Vector3 point)
         {
-            bool accepted = owner.TryHit(this, collider, out LocalPlayer target);
+            LocalPlayer target = null;
+            bool accepted = collider != null && owner.TryHit(this, collider, out target);
             owner.NotifyWeaponResolved(this, target, point, collider, accepted);
-            owner.ShowBurst(point, Kind);
+            if (!accepted) owner.ShowBurst(point, Kind);
             return false;
         }
 

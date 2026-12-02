@@ -24,17 +24,6 @@ namespace Presentation
             Results
         }
 
-        private sealed class WeaponHudIdentity
-        {
-            internal GameObject FireworkIcon;
-            internal GameObject OilIcon;
-            internal TextMeshProUGUI Label;
-        }
-
-        private static readonly Color FireworkHudColor = new(1f, .43f, .04f, 1f);
-        private static readonly Color OilHudColor = new(.72f, .28f, 1f, 1f);
-        private static readonly Color EmptyHudColor = new(.42f, .48f, .48f, 1f);
-
         private enum PauseReason
         {
             None,
@@ -42,13 +31,9 @@ namespace Presentation
             Disconnect
         }
 
-        private readonly Dictionary<int, TextMeshProUGUI> hudLabels = new();
-        private readonly Dictionary<int, RaceTelemetryDial> telemetryDials = new();
-        private readonly Dictionary<int, RaceTimingDisplay> timingDisplays = new();
-        private readonly Dictionary<int, RawImage> hudPortraits = new();
+        private readonly Dictionary<int, RaceHudView> raceHuds = new();
         private readonly List<RawImage> lobbyPortraits = new();
-        private readonly Dictionary<int, string> weaponLabels = new();
-        private readonly Dictionary<int, WeaponHudIdentity> weaponIdentities = new();
+        private readonly Dictionary<int, WeaponKind> heldWeapons = new();
         private readonly string[] combatCallouts = new string[LocalPlayerRules.MaximumPlayers];
         private readonly float[] combatCalloutUntil = new float[LocalPlayerRules.MaximumPlayers];
         private RaceManager race;
@@ -61,17 +46,19 @@ namespace Presentation
         private TextMeshProUGUI lobbySubtitle;
         private TextMeshProUGUI lobbyPlayers;
         private GameObject hudRoot;
-        private TextMeshProUGUI countdownLabel;
+        private int countdown = -1;
         private GameObject modalPanel;
         private TextMeshProUGUI modalHeading;
         private TextMeshProUGUI modalBody;
         private TextMeshProUGUI modalFooter;
         private PauseReason pauseReason;
+        private bool confirmingQuit;
         private int pauseInputFrame = -1;
         private int selectedSettingsRow;
         private float nextHudRefresh;
         private float countdownHideAt = -1f;
         private string latestResultsBody;
+        private float showResultsAt;
         private bool configured;
         private bool subscribed;
         private DriverPortraitAtlas portraitAtlas;
@@ -84,8 +71,17 @@ namespace Presentation
         private bool applyingPreferences;
         private bool useClubMenu;
 
-        public int HudCount => hudLabels.Count;
-        public int HudPortraitCount => hudPortraits.Count;
+        public int HudCount => raceHuds.Count;
+        public int HudPortraitCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (RaceHudView view in raceHuds.Values)
+                    if (view.HasPortrait) count++;
+                return count;
+            }
+        }
         public int LobbyPortraitCount => lobbyPortraits.Count;
         public bool PortraitAtlasAvailable =>
             portraitAtlas?.GetTexture(DriverPortraitSheet.Founders) != null;
@@ -101,6 +97,7 @@ namespace Presentation
         public string ModalHeadingText => modalHeading != null ? modalHeading.text : string.Empty;
         public string ModalBodyText => modalBody != null ? modalBody.text : string.Empty;
         public string ModalFooterText => modalFooter != null ? modalFooter.text : string.Empty;
+        internal bool HoldingResults => showResultsAt > 0f && Time.unscaledTime < showResultsAt;
         public string PreferenceRecoveryMessage => preferences?.RecoveryMessage ?? string.Empty;
         public int SelectedBotCount => ai?.SelectedBotCount ?? 0;
         public PresentationResponseLevel CameraMotionSetting => preferences?.CameraMotion ?? PresentationResponseLevel.Full;
@@ -126,9 +123,14 @@ namespace Presentation
         /// <summary>Updates the HUD for a player's single-slot weapon inventory.</summary>
         public void SetWeaponSlot(int playerIndex, string weaponName)
         {
-            if (string.IsNullOrWhiteSpace(weaponName)) weaponLabels.Remove(playerIndex);
-            else weaponLabels[playerIndex] = weaponName.Trim().ToUpperInvariant();
-            RefreshWeaponIdentity(playerIndex);
+            WeaponKind kind = weaponName?.Trim().ToUpperInvariant() switch
+            {
+                CombatLabels.Firework => WeaponKind.Bolt,
+                CombatLabels.Oil => WeaponKind.Oil,
+                _ => WeaponKind.None
+            };
+            if (kind == WeaponKind.None) heldWeapons.Remove(playerIndex);
+            else heldWeapons[playerIndex] = kind;
             RefreshHudText();
         }
 
@@ -269,14 +271,19 @@ namespace Presentation
 
             if (countdownHideAt > 0f && Time.unscaledTime >= countdownHideAt)
             {
-                countdownHideAt = -1f;
-                countdownLabel.gameObject.SetActive(false);
+                OnCountdownChanged(-1);
             }
 
             if (Time.unscaledTime >= nextHudRefresh)
             {
                 nextHudRefresh = Time.unscaledTime + .1f;
                 RefreshHudText();
+            }
+
+            if (showResultsAt > 0f && !HoldingResults)
+            {
+                showResultsAt = 0f;
+                if (race.CurrentState == RaceManager.RaceState.Finished) ShowResultsModal();
             }
 
         }
@@ -322,19 +329,34 @@ namespace Presentation
         private void ReadPausedSettingsInput()
         {
             if (pauseReason != PauseReason.Manual || race.CurrentState != RaceManager.RaceState.Racing ||
-                preferences == null || AnyPlayerDisconnected()) return;
+                AnyPlayerDisconnected()) return;
 
             for (int i = 0; i < vehicles.Players.Count; i++)
             {
                 LocalPlayer player = vehicles.Players[i];
-                if (!CanEditPausedSettings(player) || !player.User.valid) continue;
+                if (!player.IsConnected || !player.User.valid) continue;
                 foreach (InputDevice device in player.User.pairedDevices)
                 {
                     if (!device.added || !device.enabled) continue;
                     bool pressed = device is Keyboard keyboard
                         ? keyboard.enterKey.wasPressedThisFrame
                         : device is Gamepad pad && pad.buttonSouth.wasPressedThisFrame;
+                    bool quit = device is Keyboard quitKey
+                        ? quitKey.qKey.wasPressedThisFrame
+                        : device is Gamepad quitPad && quitPad.buttonNorth.wasPressedThisFrame;
+                    if (quit && i == 0)
+                    {
+                        confirmingQuit = true;
+                        ShowManualPauseModal();
+                        return;
+                    }
                     if (!pressed) continue;
+                    if (confirmingQuit)
+                    {
+                        if (i == 0) ResetToLobby();
+                        return;
+                    }
+                    if (!CanEditPausedSettings(player)) continue;
 
                     CycleSelectedPausedSetting();
                     selectedSettingsRow = (selectedSettingsRow + 1) % 3;
@@ -428,6 +450,7 @@ namespace Presentation
         internal void ResetToLobby()
         {
             latestResultsBody = null;
+            confirmingQuit = false;
             pauseReason = PauseReason.None;
             Time.timeScale = 1f;
             race.ResetRace();
@@ -456,6 +479,12 @@ namespace Presentation
             pauseInputFrame = Time.frameCount;
             if (pauseReason == PauseReason.Manual)
             {
+                if (confirmingQuit)
+                {
+                    confirmingQuit = false;
+                    ShowManualPauseModal();
+                    return;
+                }
                 pauseReason = PauseReason.None;
                 Time.timeScale = 1f;
                 vehicles.SetAllVehiclesEnabled(true);
@@ -465,6 +494,7 @@ namespace Presentation
             else
             {
                 pauseReason = PauseReason.Manual;
+                confirmingQuit = false;
                 selectedSettingsRow = 0;
                 vehicles.SetAllVehiclesEnabled(false);
                 if (GameManager.Instance != null) GameManager.Instance.PauseGame();
@@ -475,6 +505,12 @@ namespace Presentation
 
         private void ShowManualPauseModal()
         {
+            if (confirmingQuit)
+            {
+                ShowModal("QUIT RACE?", "Return to setup and end this race.",
+                    "ENTER / A / CROSS   QUIT RACE\nESC / MENU / START   BACK");
+                return;
+            }
             string recoveryLine = string.IsNullOrEmpty(PreferenceRecoveryMessage)
                 ? string.Empty
                 : $"\nNOTICE  {PreferenceRecoveryMessage}";
@@ -483,7 +519,7 @@ namespace Presentation
             string vfxLine = $"\n{(selectedSettingsRow == 2 ? "> " : "  ")}VFX DENSITY  {GetVfxDensityLabel(VfxDensitySetting)}";
             ShowModal("RACE PAUSED / SETTINGS",
                 "DRIVING AND THE WORKSHOP CLOCK ARE SUSPENDED." + responseLine + vfxLine + recoveryLine,
-                "ENTER / A / CROSS   CYCLE VALUE, THEN NEXT ROW\nVALUES   OFF / REDUCED / FULL\nESC / MENU / START   RESUME");
+                "ENTER / A / CROSS   CYCLE VALUE, THEN NEXT ROW\nQ / Y / TRIANGLE   QUIT RACE\nESC / MENU / START   RESUME");
         }
 
         private void OnControllerConnectionChanged(LocalPlayer player)
@@ -549,6 +585,7 @@ namespace Presentation
             {
                 case RaceManager.RaceState.Idle:
                     latestResultsBody = null;
+                    showResultsAt = 0f;
                     Array.Clear(combatCallouts, 0, combatCallouts.Length);
                     Array.Clear(combatCalloutUntil, 0, combatCalloutUntil.Length);
                     CurrentPage = vehicles.Players.Count == 0 ? DemoFlowPage.Title : DemoFlowPage.Setup;
@@ -556,7 +593,7 @@ namespace Presentation
                     vehicles.SetAllVehiclesEnabled(true);
                     lobbyPanel.SetActive(!useClubMenu);
                     hudRoot.SetActive(false);
-                    countdownLabel.gameObject.SetActive(false);
+                    OnCountdownChanged(-1);
                     if (!AnyPlayerDisconnected()) HideModal();
                     RefreshLobbyText();
                     break;
@@ -566,6 +603,7 @@ namespace Presentation
                     lobbyPanel.SetActive(false);
                     hudRoot.SetActive(true);
                     HideModal();
+                    RefreshHudText();
                     break;
                 case RaceManager.RaceState.Racing:
                     CurrentPage = DemoFlowPage.Race;
@@ -573,34 +611,29 @@ namespace Presentation
                     lobbyPanel.SetActive(false);
                     hudRoot.SetActive(true);
                     if (pauseReason == PauseReason.None) vehicles.SetAllVehiclesEnabled(true);
+                    RefreshHudText();
                     break;
                 case RaceManager.RaceState.Finished:
                     CurrentPage = DemoFlowPage.Results;
                     vehicles.AllowControllerJoining = false;
                     vehicles.SetAllVehiclesEnabled(false);
                     Time.timeScale = 0f;
-                    countdownLabel.gameObject.SetActive(false);
+                    OnCountdownChanged(-1);
                     break;
             }
         }
 
         private void OnCountdownChanged(int number)
         {
-            if (number < 0)
-            {
-                countdownLabel.gameObject.SetActive(false);
-                return;
-            }
-            countdownLabel.gameObject.SetActive(true);
-            countdownLabel.text = number > 0 ? number.ToString() : "GO!";
-            if (number == 0) countdownHideAt = Time.unscaledTime + .9f;
+            countdown = number;
+            countdownHideAt = number == 0 ? Time.unscaledTime + .9f : -1f;
+            foreach (RaceHudView view in raceHuds.Values) view.SetCountdown(number);
         }
 
         private void OnRaceCompleted(IReadOnlyList<RacerState> standings)
         {
             pauseReason = PauseReason.None;
             CurrentPage = DemoFlowPage.Results;
-            RefreshHudText();
             StringBuilder results = new StringBuilder(160);
             for (int i = 0; i < standings.Count; i++)
             {
@@ -609,7 +642,14 @@ namespace Presentation
                     .Append("      ").Append(FormatTime(racer.FinishTime)).AppendLine();
             }
             latestResultsBody = results.ToString();
-            ShowResultsModal();
+            foreach (LocalPlayer player in vehicles.Players)
+            {
+                if (!useClubMenu || !LocalRaceSpectator.IsHoldingFinish(race, player.Racer)) continue;
+                showResultsAt = Mathf.Max(showResultsAt, Time.unscaledTime + LocalRaceSpectator.FinishHoldSeconds -
+                    (race.ElapsedTime - player.Racer.FinishTime));
+            }
+            RefreshHudText();
+            if (!HoldingResults) ShowResultsModal();
         }
 
         private void ShowResultsModal()
@@ -621,71 +661,20 @@ namespace Presentation
         private void RefreshPlayerPresentation()
         {
             if (hudRoot == null) return;
-            foreach (TextMeshProUGUI label in hudLabels.Values)
-                if (label != null) Destroy(label.transform.parent.parent.gameObject);
-            hudLabels.Clear();
-            telemetryDials.Clear();
-            timingDisplays.Clear();
-            hudPortraits.Clear();
-            weaponIdentities.Clear();
-
-            for (int displayIndex = 0; displayIndex < vehicles.Players.Count; displayIndex++)
+            foreach (RaceHudView view in raceHuds.Values)
             {
-                LocalPlayer player = vehicles.Players[displayIndex];
-                bool compact = vehicles.Players.Count == LocalPlayerRules.MaximumPlayers;
-                Viewport viewport = LocalPlayerRules.GetViewport(vehicles.Players.Count, displayIndex);
-                GameObject viewportRoot = CreateUiObject($"Player_{player.PlayerIndex + 1}_HUD", hudRoot.transform);
-                RectTransform viewportRect = viewportRoot.GetComponent<RectTransform>();
-                viewportRect.anchorMin = new Vector2(viewport.X, viewport.Y);
-                viewportRect.anchorMax = new Vector2(viewport.X + viewport.Width, viewport.Y + viewport.Height);
-                viewportRect.offsetMin = Vector2.zero;
-                viewportRect.offsetMax = Vector2.zero;
+                view.Root.SetActive(false);
+                Destroy(view.Root);
+            }
+            raceHuds.Clear();
 
-                GameObject badge = CreatePanel("WorkshopLabel", viewportRoot.transform,
-                    new Color(.045f, .055f, .055f, .86f));
-                RectTransform badgeRect = badge.GetComponent<RectTransform>();
-                badgeRect.anchorMin = new Vector2(0f, 1f);
-                badgeRect.anchorMax = new Vector2(0f, 1f);
-                badgeRect.pivot = new Vector2(0f, 1f);
-                badgeRect.anchoredPosition = compact ? new Vector2(12f, -12f) : new Vector2(18f, -18f);
-                badgeRect.sizeDelta = compact ? new Vector2(420f, 88f) : new Vector2(540f, 108f);
-
-                float textInset = compact ? 12f : 16f;
-                DriverPersonaDefinition persona = DriverPersonaCatalog.GetForPlayerSlot(player.PlayerIndex);
-                Texture portraitTexture = GetPortraitTexture(persona);
-                if (portraitTexture != null)
-                {
-                    RawImage portrait = CreatePortrait($"HudPortrait_P{player.PlayerIndex + 1}", badge.transform,
-                        portraitTexture, persona.PortraitUv);
-                    RectTransform portraitRect = portrait.rectTransform;
-                    portraitRect.anchorMin = new Vector2(0f, 1f);
-                    portraitRect.anchorMax = new Vector2(0f, 1f);
-                    portraitRect.pivot = new Vector2(0f, 1f);
-                    portraitRect.anchoredPosition = compact ? new Vector2(8f, -12f) : new Vector2(10f, -10f);
-                    portraitRect.sizeDelta = compact ? new Vector2(64f, 64f) : new Vector2(88f, 88f);
-                    hudPortraits[player.PlayerIndex] = portrait;
-                    textInset = compact ? 82f : 108f;
-                }
-
-                TextMeshProUGUI label = CreateText("RaceData", badge.transform, compact ? 17f : 22f, Color.white,
-                    TextAlignmentOptions.TopLeft, FontStyles.Bold);
-                label.enableAutoSizing = true;
-                label.fontSizeMin = compact ? 14f : 15f;
-                label.fontSizeMax = compact ? 17f : 22f;
-                if (compact)
-                {
-                    label.lineSpacing = -8f;
-                }
-                RectTransform textRect = label.rectTransform;
-                Stretch(textRect);
-                textRect.offsetMin = new Vector2(textInset, compact ? 6f : 8f);
-                textRect.offsetMax = new Vector2(compact ? -80f : -112f, compact ? -6f : -9f);
-                hudLabels[player.PlayerIndex] = label;
-                timingDisplays[player.PlayerIndex] = RaceTimingDisplay.Create(badgeRect, vehicles.Players.Count,
-                    race.RaceFormat == TrackRaceFormat.PointToPoint);
-                telemetryDials[player.PlayerIndex] = RaceTelemetryDial.Create(viewportRoot.transform, vehicles.Players.Count);
-                weaponIdentities[player.PlayerIndex] = CreateWeaponIdentity(badge.transform, compact);
-                RefreshWeaponIdentity(player.PlayerIndex);
+            int count = vehicles.Players.Count;
+            for (int index = 0; index < count; index++)
+            {
+                int slot = vehicles.Players[index].PlayerIndex;
+                var view = new RaceHudView(hudRoot.transform, $"Player_{slot + 1}_HUD", slot, index, count, portraitAtlas);
+                view.SetCountdown(countdown);
+                raceHuds.Add(slot, view);
             }
             RebuildLobbyPortraits();
             RefreshHudText();
@@ -695,95 +684,28 @@ namespace Presentation
         private void RefreshHudText()
         {
             if (vehicles == null) return;
-            int total = race?.Racers.Count ?? vehicles.Players.Count;
+            int total = race.Racers.Count;
+            int laps = race.RaceFormat == TrackRaceFormat.Circuit ? race.TotalLaps : 0;
             float elapsed = race.ElapsedTime;
-            bool pointToPoint = race.RaceFormat == TrackRaceFormat.PointToPoint;
-            for (int i = 0; i < vehicles.Players.Count; i++)
+            bool showDrivers = race.CurrentState == RaceManager.RaceState.Countdown || pauseReason == PauseReason.Manual;
+            foreach (LocalPlayer player in vehicles.Players)
             {
-                LocalPlayer player = vehicles.Players[i];
-                if (!hudLabels.TryGetValue(player.PlayerIndex, out TextMeshProUGUI label)) continue;
+                int slot = player.PlayerIndex;
+                if (!raceHuds.TryGetValue(slot, out RaceHudView view)) continue;
                 RacerState racer = player.Racer;
-                string status = player.IsConnected ? string.Empty : "   INPUT LOST";
-                string weapon = weaponLabels.TryGetValue(player.PlayerIndex, out string weaponName)
-                    ? weaponName
-                    : "--";
-                string callout = Time.unscaledTime < combatCalloutUntil[player.PlayerIndex]
-                    ? combatCallouts[player.PlayerIndex] + "   " : string.Empty;
-                DriverPersonaDefinition persona = DriverPersonaCatalog.GetForPlayerSlot(player.PlayerIndex);
-                string progress = pointToPoint ? "POINT-TO-POINT" : $"LAP {racer.CurrentLap}/{race.TotalLaps}";
-                label.text = $"P{player.PlayerIndex + 1}   {HandlingModelCatalog.GetPublicLabel(player.Vehicle.SelectedHandlingModel)}   " +
-                             $"{GetVehicleFamilyLabel(player)}   " +
-                             $"{racer.CurrentPosition}/{total}\n" +
-                             (racer.IsFinished
-                                 ? $"{persona.Callsign}   FINISHED #{racer.FinishPosition}   SPECTATING{status}\n"
-                                 : $"{persona.Callsign}   {progress}{status}\n") +
-                             (racer.IsFinished
-                                 ? (race.CurrentState == RaceManager.RaceState.Racing ? "TAB/RB NEXT" : "RESULTS")
-                                 : $"{callout}WPN [{weapon}]");
-                if (timingDisplays.TryGetValue(player.PlayerIndex, out RaceTimingDisplay timing))
-                    timing.SetTimes(racer.LapElapsedAt(elapsed), racer.IsFinished ? racer.FinishTime : elapsed,
-                        pointToPoint);
-                if (telemetryDials.TryGetValue(player.PlayerIndex, out RaceTelemetryDial dial))
-                    dial.SetTelemetry(player.Vehicle.CurrentSpeed, player.Vehicle.EngineRpm);
+                view.SetDriver(player.FamilyVisual?.FamilyId ?? VehicleFamilyCatalog.DefaultId,
+                    player.Vehicle.SelectedHandlingModel, showDrivers);
+                string status = !player.IsConnected ? "INPUT LOST"
+                    : racer.IsFinished && race.RaceRunning && !LocalRaceSpectator.IsHoldingFinish(race, racer)
+                        ? "SPECTATE  ·  TAB/RB NEXT"
+                        : null;
+                view.SetRace(racer.CurrentLap, laps, racer.CurrentPosition, total, racer.FinishPosition,
+                    racer.LapElapsedAt(elapsed), racer.IsFinished ? racer.FinishTime : elapsed, status);
+                heldWeapons.TryGetValue(slot, out WeaponKind weapon);
+                view.SetItem(weapon, Time.unscaledTime < combatCalloutUntil[slot] ? combatCallouts[slot] : null,
+                    !racer.IsFinished);
+                view.SetTelemetry(player.Vehicle.CurrentSpeed, player.Vehicle.EngineRpm);
             }
-        }
-
-        private WeaponHudIdentity CreateWeaponIdentity(Transform parent, bool compact)
-        {
-            GameObject root = CreatePanel("WeaponIdentity", parent, new Color(.015f, .02f, .02f, .82f));
-            RectTransform rootRect = root.GetComponent<RectTransform>();
-            rootRect.anchorMin = new Vector2(1f, .5f);
-            rootRect.anchorMax = new Vector2(1f, .5f);
-            rootRect.pivot = new Vector2(1f, .5f);
-            rootRect.anchoredPosition = new Vector2(compact ? -6f : -8f, 0f);
-            rootRect.sizeDelta = compact ? new Vector2(68f, 68f) : new Vector2(94f, 90f);
-
-            GameObject firework = CreateWeaponIcon("FireworkIcon", "FireworkIcon", root.transform, compact);
-            GameObject oil = CreateWeaponIcon("OilIcon", "OilCanIcon", root.transform, compact);
-
-            TextMeshProUGUI slotLabel = CreateText("WeaponName", root.transform, compact ? 12f : 16f, EmptyHudColor,
-                TextAlignmentOptions.Center, FontStyles.Bold);
-            slotLabel.textWrappingMode = TextWrappingModes.NoWrap;
-            RectTransform labelRect = slotLabel.rectTransform;
-            labelRect.anchorMin = new Vector2(0f, 0f);
-            labelRect.anchorMax = new Vector2(1f, 0f);
-            labelRect.pivot = new Vector2(.5f, 0f);
-            labelRect.anchoredPosition = new Vector2(0f, compact ? 2f : 4f);
-            labelRect.sizeDelta = new Vector2(-4f, compact ? 16f : 20f);
-
-            return new WeaponHudIdentity { FireworkIcon = firework, OilIcon = oil, Label = slotLabel };
-        }
-
-        private static void ConfigureIconRoot(RectTransform rect, bool compact)
-        {
-            rect.anchorMin = new Vector2(.5f, 1f);
-            rect.anchorMax = new Vector2(.5f, 1f);
-            rect.pivot = new Vector2(.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, compact ? -1f : -4f);
-            rect.sizeDelta = new Vector2(56f, 58f);
-            rect.localScale = compact ? Vector3.one * .72f : Vector3.one;
-        }
-
-        private static GameObject CreateWeaponIcon(string name, string asset, Transform parent, bool compact)
-        {
-            GameObject icon = CreateUiObject(name, parent);
-            ConfigureIconRoot(icon.GetComponent<RectTransform>(), compact);
-            RawImage image = icon.AddComponent<RawImage>();
-            image.texture = Resources.Load<Texture2D>("WeaponArt/" + asset);
-            image.raycastTarget = false;
-            return icon;
-        }
-
-        private void RefreshWeaponIdentity(int playerIndex)
-        {
-            if (!weaponIdentities.TryGetValue(playerIndex, out WeaponHudIdentity identity)) return;
-            bool hasLabel = weaponLabels.TryGetValue(playerIndex, out string weaponName);
-            bool firework = hasLabel && string.Equals(weaponName, CombatLabels.Firework, StringComparison.Ordinal);
-            bool oil = hasLabel && string.Equals(weaponName, CombatLabels.Oil, StringComparison.Ordinal);
-            identity.FireworkIcon.SetActive(firework);
-            identity.OilIcon.SetActive(oil);
-            identity.Label.text = firework || oil ? weaponName : "EMPTY";
-            identity.Label.color = firework ? FireworkHudColor : oil ? OilHudColor : EmptyHudColor;
         }
 
         private void RefreshLobbyText()
@@ -997,14 +919,6 @@ namespace Presentation
             lobbyPortraitRect.anchorMax = new Vector2(1f, .66f);
             lobbyPortraitRect.offsetMin = new Vector2(58f, 10f);
             lobbyPortraitRect.offsetMax = new Vector2(-45f, -10f);
-
-            countdownLabel = CreateText("Countdown", canvas.transform, 142f, new Color(.98f, .7f, .12f),
-                TextAlignmentOptions.Center, FontStyles.Bold);
-            countdownLabel.rectTransform.anchorMin = new Vector2(.3f, .32f);
-            countdownLabel.rectTransform.anchorMax = new Vector2(.7f, .75f);
-            countdownLabel.rectTransform.offsetMin = Vector2.zero;
-            countdownLabel.rectTransform.offsetMax = Vector2.zero;
-            countdownLabel.gameObject.SetActive(false);
 
             modalPanel = CreatePanel("Modal", canvas.transform, new Color(.035f, .045f, .045f, .96f));
             RectTransform modalRect = modalPanel.GetComponent<RectTransform>();

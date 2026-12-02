@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using Core;
 using Presentation;
 using ReReVolt.Online.Contracts;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Vehicle;
 using Weapons;
 
 namespace ReReVolt.Online.Unity
@@ -19,11 +19,8 @@ namespace ReReVolt.Online.Unity
         private sealed class LocalLabel
         {
             public uint RacerId;
-            public int Slot;
-            public TextMeshProUGUI Text;
-            public RaceTelemetryDial Telemetry;
-            public RaceTimingDisplay Timing;
-            public string LastText;
+            public RaceHudView View;
+            public VehicleFamilyId Family;
             public string CombatCallout;
             public float CombatCalloutUntil;
         }
@@ -35,7 +32,9 @@ namespace ReReVolt.Online.Unity
         private uint round;
         private int totalLaps;
         private int totalRacers;
-        private bool pointToPoint;
+        private HandlingModelId handling;
+        private bool wasCountingDown;
+        private float goUntil;
         private uint lastCombatEventId;
 
         public int LocalLabelCount => labels.Count;
@@ -46,8 +45,8 @@ namespace ReReVolt.Online.Unity
             foreach (LocalLabel label in labels)
                 if (label.RacerId == racerId)
                 {
-                    status = label.Text != null ? label.Text.text + "\n" + label.Timing.StatusText : null;
-                    return status != null;
+                    status = label.View.StatusText;
+                    return true;
                 }
             status = null;
             return false;
@@ -71,9 +70,11 @@ namespace ReReVolt.Online.Unity
 
             epoch = lockedRoster.Epoch;
             round = lockedRoster.Round;
-            totalLaps = track.LapCount;
+            totalLaps = track.RaceFormat == TrackRaceFormat.PointToPoint
+                ? 0
+                : lockedRoster.LapOverride > 0 ? lockedRoster.LapOverride : track.LapCount;
             totalRacers = lockedRoster.Racers.Length;
-            pointToPoint = track.RaceFormat == TrackRaceFormat.PointToPoint;
+            handling = HandlingModelCatalog.ResolveImplementedModel((HandlingModelId)lockedRoster.HandlingModel);
             try
             {
                 canvasRoot = new GameObject("Online Race HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
@@ -84,7 +85,17 @@ namespace ReReVolt.Online.Unity
                 CanvasScaler scaler = canvasRoot.GetComponent<CanvasScaler>();
                 scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
                 scaler.referenceResolution = new Vector2(1920, 1080);
-                for (int i = 0; i < owned.Count; i++) CreateLabel(owned[i], i, owned.Count);
+                scaler.matchWidthOrHeight = .5f;
+                for (int i = 0; i < owned.Count; i++)
+                {
+                    LobbyRacer racer = owned[i];
+                    var view = new RaceHudView(canvasRoot.transform, $"Online Viewport {i + 1}", racer.Slot,
+                        i, owned.Count, DriverPortraitAtlas.Runtime);
+                    var family = (VehicleFamilyId)racer.VehicleFamily;
+                    view.SetRace(1, totalLaps, 0, 0, 0, 0, 0, null);
+                    view.SetDriver(family, handling, true);
+                    labels.Add(new LocalLabel { RacerId = racer.Id, View = view, Family = family });
+                }
             }
             catch
             {
@@ -135,85 +146,32 @@ namespace ReReVolt.Online.Unity
                             }
                     lastCombatEventId = effect.Id;
                 }
+            bool countingDown = snapshot.Phase == DrivingPhase.Countdown;
+            float now = Time.unscaledTime;
+            if (wasCountingDown && snapshot.Phase == DrivingPhase.Racing) goUntil = now + .9f;
+            wasCountingDown = countingDown;
+            int countdown = countingDown ? snapshot.Countdown
+                : snapshot.Phase == DrivingPhase.Racing && now < goUntil ? 0 : -1;
+
             foreach (LocalLabel label in labels)
             {
                 for (int i = 0; i < snapshot.Racers.Length; i++)
                 {
                     DrivingRacerState state = snapshot.Racers[i];
                     if (state.RacerId != label.RacerId) continue;
-                    string next = Format(label, state, snapshot);
-                    if (!string.Equals(next, label.LastText, StringComparison.Ordinal))
-                    {
-                        label.Text.text = next;
-                        label.LastText = next;
-                    }
-                    label.Telemetry.SetTelemetry(state.SpeedKph, state.EngineRpm);
-                    label.Timing.SetTimes(state.LapElapsed,
-                        state.FinishPosition > 0 ? state.FinishTime : snapshot.Elapsed, pointToPoint);
+                    bool finished = state.FinishPosition > 0;
+                    string status = !finished ? null : snapshot.Phase == DrivingPhase.Racing
+                        ? "SPECTATE  ·  TAB/RB NEXT"
+                        : "LOBBY REMATCH";
+                    label.View.SetDriver(label.Family, handling, countingDown);
+                    label.View.SetCountdown(countdown);
+                    label.View.SetRace(state.CompletedLaps + 1, totalLaps, state.PositionInRace, totalRacers,
+                        state.FinishPosition, state.LapElapsed, finished ? state.FinishTime : snapshot.Elapsed, status);
+                    label.View.SetItem(state.HeldWeapon, now < label.CombatCalloutUntil ? label.CombatCallout : null, !finished);
+                    label.View.SetTelemetry(state.SpeedKph, state.EngineRpm);
                     break;
                 }
             }
-        }
-
-        private void CreateLabel(LobbyRacer racer, int displayIndex, int localCount)
-        {
-            Viewport viewport = LocalPlayerRules.GetViewport(localCount, displayIndex);
-            GameObject viewportObject = new GameObject("Online Viewport " + (displayIndex + 1), typeof(RectTransform));
-            viewportObject.transform.SetParent(canvasRoot.transform, false);
-            RectTransform viewportRect = viewportObject.GetComponent<RectTransform>();
-            viewportRect.anchorMin = new Vector2(viewport.X, viewport.Y);
-            viewportRect.anchorMax = new Vector2(viewport.X + viewport.Width, viewport.Y + viewport.Height);
-            viewportRect.offsetMin = viewportRect.offsetMax = Vector2.zero;
-
-            GameObject panelObject = new GameObject("P" + (racer.Slot + 1) + " Online Status",
-                typeof(RectTransform), typeof(Image));
-            panelObject.transform.SetParent(viewportObject.transform, false);
-            RectTransform panelRect = panelObject.GetComponent<RectTransform>();
-            panelRect.anchorMin = panelRect.anchorMax = new Vector2(0, 1);
-            panelRect.pivot = new Vector2(0, 1);
-            panelRect.anchoredPosition = new Vector2(14, -14);
-            panelRect.sizeDelta = localCount >= 3 ? new Vector2(318, 74) :
-                localCount == 2 ? new Vector2(370, 84) : new Vector2(420, 88);
-            Image background = panelObject.GetComponent<Image>();
-            background.color = new Color(.025f, .055f, .065f, .88f);
-            background.raycastTarget = false;
-
-            GameObject textObject = new GameObject("Status Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-            textObject.transform.SetParent(panelObject.transform, false);
-            RectTransform textRect = textObject.GetComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = new Vector2(12, 6);
-            textRect.offsetMax = new Vector2(-10, -5);
-            TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
-            text.fontSize = localCount >= 3 ? 18 : 22;
-            text.color = Color.white;
-            text.alignment = TextAlignmentOptions.MidlineLeft;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Ellipsis;
-            text.raycastTarget = false;
-            text.text = "P" + (racer.Slot + 1) + "   GET READY";
-            labels.Add(new LocalLabel { RacerId = racer.Id, Slot = racer.Slot, Text = text,
-                Timing = RaceTimingDisplay.Create(panelRect, localCount, pointToPoint),
-                Telemetry = RaceTelemetryDial.Create(viewportObject.transform, localCount) });
-        }
-
-        private string Format(LocalLabel label, DrivingRacerState state, DrivingWorldSnapshot snapshot)
-        {
-            string player = "P" + (label.Slot + 1);
-            if (snapshot.Phase == DrivingPhase.Countdown)
-                return player + "   START IN " + snapshot.Countdown + "\nGET READY";
-            if (state.FinishPosition > 0)
-                return player + "   FINISHED #" + state.FinishPosition +
-                    (snapshot.Phase == DrivingPhase.Racing ? "\nTAB/RB NEXT" : "\nLOBBY REMATCH");
-            string progress = pointToPoint ? string.Empty :
-                "   LAP " + Mathf.Clamp(state.CompletedLaps + 1, 1, totalLaps) + "/" + totalLaps;
-            string item = state.HeldWeapon == WeaponKind.None ? "NO ITEM" :
-                CombatLabels.Name(state.HeldWeapon);
-            string callout = Time.unscaledTime < label.CombatCalloutUntil
-                ? label.CombatCallout + "  •  " : string.Empty;
-            return player + progress + "   POS " + state.PositionInRace + "/" + totalRacers +
-                "\n" + callout + item;
         }
 
         public void Shutdown()
@@ -235,7 +193,8 @@ namespace ReReVolt.Online.Unity
             round = 0;
             lastCombatEventId = 0;
             totalLaps = totalRacers = 0;
-            pointToPoint = false;
+            wasCountingDown = false;
+            goUntil = 0;
         }
 
         private void OnDisable() => Shutdown();

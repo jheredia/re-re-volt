@@ -1,100 +1,81 @@
 using System;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Presentation
 {
-    /// <summary>Per-viewport lap and race clocks placed just beneath the driver's status badge.</summary>
+    /// <summary>Race and current-lap times displayed on one driver's timing card.</summary>
     public sealed class RaceTimingDisplay
     {
-        private readonly TextMeshProUGUI lap;
-        private readonly TextMeshProUGUI race;
-        private int lastLap = -1;
-        private int lastRace = -1;
+        private static readonly Vector2 TopLeft = new(0, 1);
+        private readonly RectTransform clocks;
+        private readonly TextMeshProUGUI title, race, lap;
+        private readonly bool compact;
+        private int lastLap = -1, lastRace = -1, lastFinish = -1;
         private bool pointToPoint;
+        private string lapTime, raceTime;
 
-        private RaceTimingDisplay(TextMeshProUGUI lap, TextMeshProUGUI race)
+        private RaceTimingDisplay(RectTransform clocks, TextMeshProUGUI title, TextMeshProUGUI race,
+            TextMeshProUGUI lap, bool compact)
         {
-            this.lap = lap;
+            this.clocks = clocks;
+            this.title = title;
             this.race = race;
+            this.lap = lap;
+            this.compact = compact;
         }
 
-        public string StatusText => pointToPoint ? race.text : lap.text + "   " + race.text;
+        public string StatusText => (lastFinish > 0 ? title.text + "   " : string.Empty) + (pointToPoint
+            ? "ELAPSED " + raceTime
+            : "LAP " + lapTime + "   RACE " + raceTime);
 
-        public static RaceTimingDisplay Create(RectTransform badge, int localPlayerCount, bool pointToPoint = false)
+        internal static RaceTimingDisplay Create(Transform board, float width, bool compact)
         {
-            bool compact = localPlayerCount >= 3;
-            var panel = new GameObject("Race Timing", typeof(RectTransform), typeof(Image));
-            panel.transform.SetParent(badge.parent, false);
-            RectTransform rect = panel.GetComponent<RectTransform>();
-            rect.anchorMin = badge.anchorMin;
-            rect.anchorMax = badge.anchorMax;
-            rect.pivot = badge.pivot;
-            rect.anchoredPosition = badge.anchoredPosition + Vector2.down * (badge.sizeDelta.y + 4f);
-            rect.sizeDelta = new Vector2(Mathf.Min(badge.sizeDelta.x, compact ? 252f : 312f), compact ? 30f : 36f);
-
-            Image background = panel.GetComponent<Image>();
-            background.color = new Color(.025f, .055f, .065f, .88f);
-            background.raycastTarget = false;
-
-            float fontSize = compact ? 16f : 20f;
-            RaceTimingDisplay display = new(
-                CreateClock(panel.transform, "Lap Time", fontSize, new Color(.99f, .78f, .33f), 0f),
-                CreateClock(panel.transform, "Race Time", fontSize, Color.white, .5f));
-            display.SetTimes(0f, 0f, pointToPoint);
-            return display;
+            var clocks = new GameObject("Clocks", typeof(RectTransform)).GetComponent<RectTransform>();
+            clocks.SetParent(board, false);
+            clocks.anchorMin = clocks.anchorMax = clocks.pivot = TopLeft;
+            clocks.sizeDelta = new Vector2(width, 101);
+            TextMeshProUGUI title = RaceHudView.Text("Timing Title", clocks, TopLeft, 14, 0,
+                width - 76, 27, compact ? 22 : 25, ClubMenuView.Ink);
+            TextMeshProUGUI race = RaceHudView.Text("Race Time", clocks, TopLeft, 14, -24,
+                width - 28, compact ? 46 : 58, compact ? 43 : 56, ClubMenuView.Ink);
+            TextMeshProUGUI lap = RaceHudView.Text("Lap Time", clocks, TopLeft, 15, -81,
+                width - 30, 29, 26, ClubMenuView.Ink);
+            for (int i = 0; i < 6; i++)
+                RaceHudView.Fill("Checker", clocks, TopLeft, width - 61 + i * 8, -4 - (i % 2) * 8,
+                    8, 8, ClubMenuView.Ink);
+            return new RaceTimingDisplay(clocks, title, race, lap, compact);
         }
 
-        public void SetTimes(float lapSeconds, float raceSeconds, bool pointToPoint = false)
+        internal float SetTimes(float lapSeconds, float raceSeconds, bool isPointToPoint, int finish, bool showProgress)
         {
-            if (this.pointToPoint != pointToPoint)
+            float top = showProgress ? 43 : 11;
+            clocks.anchoredPosition = new Vector2(0, -top);
+            if (pointToPoint != isPointToPoint || lastFinish != finish)
             {
-                this.pointToPoint = pointToPoint;
-                lap.gameObject.SetActive(!pointToPoint);
-                race.rectTransform.anchorMin = new Vector2(pointToPoint ? 0f : .5f, 0f);
-                lastRace = -1;
+                pointToPoint = isPointToPoint;
+                lastFinish = finish;
+                title.text = finish > 0 ? $"FINISHED #{finish}" : pointToPoint ? "ELAPSED" : "RACE TIME";
+                lap.gameObject.SetActive(!pointToPoint && !compact && finish == 0);
             }
-            int lapCentiseconds = pointToPoint ? lastLap : Centiseconds(lapSeconds);
+            int lapCentiseconds = Centiseconds(lapSeconds);
             int raceCentiseconds = Centiseconds(raceSeconds);
             if (lastLap != lapCentiseconds)
             {
-                lap.text = "LAP " + FormatCentiseconds(lapCentiseconds);
+                lapTime = FormatCentiseconds(lapCentiseconds);
+                lap.text = "LAP TIME  " + lapTime;
                 lastLap = lapCentiseconds;
             }
             if (lastRace != raceCentiseconds)
             {
-                race.text = (pointToPoint ? "ELAPSED " : "RACE ") + FormatCentiseconds(raceCentiseconds);
+                raceTime = FormatCentiseconds(raceCentiseconds);
+                race.text = raceTime;
                 lastRace = raceCentiseconds;
             }
+            return top + (lap.gameObject.activeSelf ? 117 : compact ? 74 : 89);
         }
 
         public static string FormatTime(float seconds) => FormatCentiseconds(Centiseconds(seconds));
-
-        private static TextMeshProUGUI CreateClock(Transform parent, string name, float size,
-            Color color, float left)
-        {
-            var item = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            item.transform.SetParent(parent, false);
-            RectTransform rect = item.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(left, 0f);
-            rect.anchorMax = new Vector2(left + .5f, 1f);
-            rect.offsetMin = new Vector2(10f, 0f);
-            rect.offsetMax = new Vector2(-4f, 0f);
-
-            var text = item.GetComponent<TextMeshProUGUI>();
-            text.fontSize = size;
-            text.enableAutoSizing = true;
-            text.fontSizeMin = size * .65f;
-            text.fontSizeMax = size;
-            text.fontStyle = FontStyles.Bold;
-            text.color = color;
-            text.alignment = TextAlignmentOptions.MidlineLeft;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Ellipsis;
-            text.raycastTarget = false;
-            return text;
-        }
 
         private static int Centiseconds(float seconds)
         {

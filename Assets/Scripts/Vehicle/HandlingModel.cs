@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Vehicle
 {
     /// <summary>Stable handling identifiers. A and B are retained for preference migration.</summary>
@@ -103,8 +105,19 @@ namespace Vehicle
             if (requested == LongitudinalDirection.Stationary)
                 return new DirectionAwareDriveDecision(0f, manualBrake, false);
 
-            float motorInput = totalSpeed < UnityEngine.Mathf.Max(0f, maximumSpeed) ? throttle : 0f;
+            // The travel limiter caps speed independently of torque, so gravity cannot switch
+            // the driven wheels on and off repeatedly on a downhill road.
+            float motorInput = maximumSpeed > 0f ? throttle : 0f;
             return new DirectionAwareDriveDecision(motorInput, manualBrake, false);
+        }
+
+        public static Vector3 LimitTravelSpeed(Vector3 velocity, Vector3 roadNormal, float maximumSpeed)
+        {
+            maximumSpeed = Mathf.Max(0f, maximumSpeed);
+            if (velocity.sqrMagnitude <= maximumSpeed * maximumSpeed) return velocity;
+            Vector3 travel = Vector3.ProjectOnPlane(velocity, roadNormal);
+            // Do not cap jump or suspension movement perpendicular to the road.
+            return velocity + (Vector3.ClampMagnitude(travel, maximumSpeed) - travel);
         }
 
         /// <summary>
@@ -235,7 +248,7 @@ namespace Vehicle
             DirectionAwareDriveDecision drive = vehicle.EvaluateDirectionAwareDrive(signedLongitudinalSpeed);
             float targetSteerAngle = DirectionAwareWheelColliderModel.CalculateTargetSteerAngle(
                 vehicle.SteerInput, vehicle.ThrottleInput, signedLongitudinalSpeed,
-                vehicle.MaximumSpeedMetersPerSecond, vehicle.MaximumSteerAngle,
+                vehicle.SteeringReferenceSpeedMetersPerSecond, vehicle.MaximumSteerAngle,
                 vehicle.CombatSteeringMultiplier);
             currentSteerAngle = DirectionAwareWheelColliderModel.MoveSteerTowards(currentSteerAngle,
                 targetSteerAngle, vehicle.MaximumSteerAngle, UnityEngine.Time.fixedDeltaTime);
@@ -465,7 +478,7 @@ namespace Vehicle
             DirectionAwareDriveDecision drive = vehicle.EvaluateDirectionAwareDrive(signedLongitudinalSpeed);
             float targetSteerAngle = DirectionAwareWheelColliderModel.CalculateTargetSteerAngle(
                 vehicle.SteerInput, vehicle.ThrottleInput, signedLongitudinalSpeed,
-                vehicle.MaximumSpeedMetersPerSecond, vehicle.MaximumSteerAngle,
+                vehicle.SteeringReferenceSpeedMetersPerSecond, vehicle.MaximumSteerAngle,
                 vehicle.CombatSteeringMultiplier);
             currentSteerAngle = DirectionAwareWheelColliderModel.MoveSteerTowards(currentSteerAngle,
                 targetSteerAngle, vehicle.MaximumSteerAngle, UnityEngine.Time.fixedDeltaTime);

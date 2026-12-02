@@ -205,6 +205,7 @@ namespace ReReVolt.Online.Unity
 
         private void Close()
         {
+            CloseClubClipboard();
             if (typingKeyboard != null) typingKeyboard.onTextInput -= OnTextInput;
             typingKeyboard = null;
             if (bootstrap != null && bootstrap.VehicleManager != null)
@@ -216,6 +217,16 @@ namespace ReReVolt.Online.Unity
 
         private void OnTextInput(char character)
         {
+            if (visible && clubPicker == ClubPicker.Chat)
+            {
+                if (!char.IsControl(character) && character != '<' && character != '>' &&
+                    (clubChatText?.Length ?? 0) < OnlineLobbyAuthority.MaximumChatLength)
+                {
+                    clubChatText += character;
+                    clubTypedChat = true;
+                }
+                return;
+            }
             if (!visible || !enteringCode || code.Length >= 12) return;
             char value = char.ToUpperInvariant(character);
             if (CodeAlphabet.IndexOf(value) < 0) return;

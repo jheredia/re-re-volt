@@ -180,7 +180,7 @@ MonoBehaviour:
   wheelVisualScale: 0.5625
   maxMotorTorque: 800
   maxBrakeTorque: 2000
-  maxSpeed: 25
+  maxSpeed: 33.333332
   maxSteerAngle: 40
   normalRearGrip: 1.5
   downforce: 50

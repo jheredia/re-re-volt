@@ -312,8 +312,14 @@ namespace Weapons
             WeaponKind kind = state.Inventory.Held;
             Vector3 position;
             Vector3 direction;
+            FireworkFlight firework = null;
             if (kind == WeaponKind.Bolt)
-                position = CombatWeaponPlacement.ResolveBolt(car, forward, drivableMask, projectileRadius, out direction);
+            {
+                firework = new FireworkFlight(car, forward, drivableMask, projectileRadius,
+                    projectileSpeed, projectileLifetime);
+                position = firework.Position;
+                direction = firework.Direction;
+            }
             else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, oilRadius,
                 out position, out direction))
                 return;
@@ -323,8 +329,7 @@ namespace Weapons
             weaponObject.transform.SetPositionAndRotation(position, kind == WeaponKind.Bolt ?
                 Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction));
             LiveCombatWeapon weapon = weaponObject.AddComponent<LiveCombatWeapon>();
-            weapon.Initialize(this, player, kind, direction, projectileSpeed, projectileRadius,
-                kind == WeaponKind.Bolt ? projectileLifetime : oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
+            weapon.Initialize(this, player, kind, direction, firework, oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
             liveWeapons.Add(weapon);
             weapon.SetOilMarker(Art.BuildLive(weapon.transform, kind, oilRadius));
             if (kind == WeaponKind.Bolt)

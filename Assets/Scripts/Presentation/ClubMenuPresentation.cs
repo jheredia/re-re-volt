@@ -72,6 +72,7 @@ namespace Presentation
         {
             if (game == null || game.TrackEditor.IsOpen) return;
             bool online = Online?.IsOpen == true;
+            if (!online && Local.HoldingResults) return;
             if (!online && Race.CurrentState is not (RaceManager.RaceState.Idle or RaceManager.RaceState.Finished)) return;
             view ??= new ClubMenuView(previewStage);
             if (view.LastPaintedFrame < Time.frameCount - 1)
@@ -135,6 +136,12 @@ namespace Presentation
                 {
                     if (player == null)
                     {
+                        if (back && HostSeat == null)
+                        {
+                            LeaveLocal();
+                            view.Hide();
+                            return true;
+                        }
                         if (!join) return false;
                         if (TryJoin(device)) notice = null;
                         else notice = "No seat is available for that device.";
@@ -182,7 +189,8 @@ namespace Presentation
         }
 
         private bool ShowsScreen => game != null && !game.TrackEditor.IsOpen && (Online?.IsOpen == true
-            ? Online.ShowsScreen : Race.CurrentState is RaceManager.RaceState.Idle or RaceManager.RaceState.Finished);
+            ? Online.ShowsScreen : !Local.HoldingResults &&
+                Race.CurrentState is RaceManager.RaceState.Idle or RaceManager.RaceState.Finished);
 
         private void OnGUI()
         {
@@ -328,8 +336,11 @@ namespace Presentation
             view.Text(new Rect(487, 71, 275, 42), "RACE SETTINGS", 22, Ink, true);
             var track = game.TrackSession.SelectedTrack;
             view.Button("track", new Rect(487, 125, 274, 37), track.DisplayName, OpenTracks, HostSeat != null);
-            view.Button("ai", new Rect(487, 175, 274, 37), "AI opponents  ·  " + game.AIManager.SelectedBotCount,
+            view.Button("ai", new Rect(487, 175, 154, 37), "AI opponents  ·  " + game.AIManager.SelectedBotCount,
                 () => game.AIManager.TryCycleSelectedBotCount(), HostSeat != null);
+            if (track.RaceFormat == TrackRaceFormat.Circuit)
+                view.Button("laps", new Rect(651, 175, 110, 37), "Laps · " + Race.TotalLaps, CycleLocalLaps,
+                    HostSeat != null && Local.SelectedTrackAvailable);
             view.Button("my-car", new Rect(487, 225, 274, 37), "Change My Car", source => OpenCar(source == null ? HostSeat : FindDevice(source)),
                 HostSeat?.IsConnected == true);
             view.Text(new Rect(489, 268, 267, 60), notice ?? StartBlocker() ?? NonEmpty(game.AIManager.LastRosterError) ?? HandlingModelCatalog.GetPublicLabel(Vehicles.RaceHandlingModel),
@@ -359,7 +370,16 @@ namespace Presentation
                     }
                 }, () => SetHandling(HandlingModelId.C), () => SetHandling(HandlingModelId.D),
                 solo ? "Start Race" : "Return to Lobby", solo ? StartLocal : Back, !solo || StartBlocker() == null, Back,
-                solo ? () => game.AIManager.TryCycleSelectedBotCount() : null, game.AIManager.SelectedBotCount);
+                solo ? () => game.AIManager.TryCycleSelectedBotCount() : null, game.AIManager.SelectedBotCount,
+                solo && Local.SelectedTrackAvailable && Race.RaceFormat == TrackRaceFormat.Circuit ? CycleLocalLaps : null,
+                Race.TotalLaps);
+        }
+
+        private void CycleLocalLaps()
+        {
+            if (!Local.SelectedTrackAvailable || Race.RaceFormat != TrackRaceFormat.Circuit) return;
+            Race.TryReconfigureIdleRace(Race.TotalLaps % RaceSession.MaximumSelectableLaps + 1,
+                Race.CheckpointCount, Race.RaceFormat);
         }
 
         private void SetHandling(HandlingModelId model)

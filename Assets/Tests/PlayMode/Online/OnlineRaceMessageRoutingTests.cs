@@ -26,8 +26,9 @@ namespace ReReVolt.Tests.Online
             Assert.That(decoded.Racers[0].Edges, Is.EqualTo(InputEdges.Recover));
         }
 
-        [Test]
-        public void SnapshotCodecFeedsOnlyValidatedRepairState()
+        [TestCase(DrivingCombatEventKind.WorldImpact)]
+        [TestCase(DrivingCombatEventKind.FuseExpired)]
+        public void SnapshotCodecFeedsOnlyValidatedRepairState(DrivingCombatEventKind eventKind)
         {
             var authority = new OnlineLobbyAuthority("host", 44, new[] { "track" }, "track");
             ReadyAndStart(authority);
@@ -58,7 +59,7 @@ namespace ReReVolt.Tests.Online
                     Direction = new WorldVector(0, 0, 1), Age = .1f } },
                 CombatEvents = new[] { new DrivingCombatEvent { Id = 1, WeaponId = 1,
                     ShooterId = lobby.Racers[0].Id, TargetId = 0, Weapon = Weapons.WeaponKind.Bolt,
-                    Kind = DrivingCombatEventKind.WorldImpact, Position = new WorldVector(2, 2, 3) } }
+                    Kind = eventKind, Position = new WorldVector(2, 2, 3) } }
             };
 
             Assert.That(OnlineRaceWireCodec.TryEncodeSnapshot(source, out var bytes), Is.True);
@@ -71,7 +72,7 @@ namespace ReReVolt.Tests.Online
             Assert.That(receiver.Latest.Racers[0].EngineRpm, Is.EqualTo(5400f));
             Assert.That(receiver.Latest.Racers[0].LapElapsed, Is.EqualTo(2f));
             Assert.That(receiver.Latest.Weapons[0].Id, Is.EqualTo(1));
-            Assert.That(receiver.Latest.CombatEvents[0].Kind, Is.EqualTo(DrivingCombatEventKind.WorldImpact));
+            Assert.That(receiver.Latest.CombatEvents[0].Kind, Is.EqualTo(eventKind));
         }
 
         [Test]

@@ -65,7 +65,8 @@ namespace ReReVolt.Online.Unity
             {
                 throw new ArgumentException("Only the NGO host may own an online race world.", nameof(hostWorld));
             }
-            receiver = network.IsHost ? null : new OnlineDrivingSnapshotReceiver(lockedRoster, track.LapCount, track.OrderedCheckpointCount, pickupCount);
+            int laps = lockedRoster.LapOverride > 0 ? lockedRoster.LapOverride : track.LapCount;
+            receiver = network.IsHost ? null : new OnlineDrivingSnapshotReceiver(lockedRoster, laps, track.OrderedCheckpointCount, pickupCount);
             network.CustomMessagingManager.RegisterNamedMessageHandler(InputChannel, ReceiveInput);
             network.CustomMessagingManager.RegisterNamedMessageHandler(SnapshotChannel, ReceiveSnapshot);
         }
@@ -163,7 +164,7 @@ namespace ReReVolt.Online.Unity
     public static class OnlineRaceWireCodec
     {
         private const int InputVersion = 4;
-        private const int SnapshotVersion = 9;
+        private const int SnapshotVersion = 10;
         private const int MaximumInputBytes = 2048;
         private const int MaximumSnapshotBytes = 8192;
 

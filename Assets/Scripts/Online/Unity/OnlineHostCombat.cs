@@ -30,6 +30,7 @@ namespace ReReVolt.Online.Unity
             internal WeaponKind Kind;
             internal Vector3 Position, Direction;
             internal float Age;
+            internal FireworkFlight Firework;
         }
 
         private readonly OnlineCombatInventoryAuthority inventory;
@@ -77,14 +78,20 @@ namespace ReReVolt.Online.Unity
             WeaponKind kind = inventory.HeldWeapon(shooterId);
             Vector3 position;
             Vector3 direction;
+            FireworkFlight firework = null;
             if (kind == WeaponKind.Bolt)
-                position = CombatWeaponPlacement.ResolveBolt(car, forward, drivableMask, CombatTuning.BoltRadius, out direction);
+            {
+                firework = new FireworkFlight(car, forward, drivableMask, CombatTuning.BoltRadius,
+                    CombatTuning.BoltSpeed, CombatTuning.BoltLifetime);
+                position = firework.Position;
+                direction = firework.Direction;
+            }
             else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, CombatTuning.OilRadius,
                 out position, out direction))
                 return false;
             if (!inventory.TryFire(shooterId, race.ElapsedTime, out kind)) return false;
             weapons.Add(new LiveWeapon { Id = ++nextWeaponId, ShooterId = shooterId, Kind = kind,
-                Position = position, Direction = direction });
+                Position = position, Direction = direction, Firework = firework });
             return true;
         }
 
@@ -155,35 +162,24 @@ namespace ReReVolt.Online.Unity
 
         private bool StepWeapon(LiveWeapon weapon, float delta)
         {
-            weapon.Age += delta;
-            if (weapon.Age >= (weapon.Kind == WeaponKind.Bolt ? CombatTuning.BoltLifetime : CombatTuning.OilLifetime)) return false;
-            return weapon.Kind == WeaponKind.Bolt ? StepBolt(weapon, delta) : StepOil(weapon);
-        }
-
-        private bool StepBolt(LiveWeapon weapon, float delta)
-        {
-            int count = Physics.OverlapSphereNonAlloc(weapon.Position, CombatTuning.BoltRadius, overlaps, ~0,
-                QueryTriggerInteraction.Ignore);
-            if (count == overlaps.Length) return false;
-            for (int i = 0; i < count; i++)
-                if (!IsShooter(weapon, overlaps[i])) { Impact(weapon, overlaps[i], weapon.Position); return false; }
-
-            float distance = CombatTuning.BoltSpeed * delta;
-            count = Physics.SphereCastNonAlloc(weapon.Position, CombatTuning.BoltRadius, weapon.Direction, hits, distance,
-                ~0, QueryTriggerInteraction.Ignore);
-            if (count == hits.Length) return false;
-            int nearest = -1;
-            float nearestDistance = float.PositiveInfinity;
-            for (int i = 0; i < count; i++)
+            if (weapon.Firework == null)
             {
-                Collider collider = hits[i].collider;
-                if (collider == null || IsShooter(weapon, collider) || hits[i].distance >= nearestDistance) continue;
-                nearest = i;
-                nearestDistance = hits[i].distance;
+                weapon.Age += delta;
+                return weapon.Age < CombatTuning.OilLifetime && StepOil(weapon);
             }
-            if (nearest >= 0) { Impact(weapon, hits[nearest].collider, hits[nearest].point); return false; }
-            weapon.Position += weapon.Direction * distance;
-            return true;
+
+            bool flying = weapon.Firework.Step(delta, overlaps, hits, out Collider contact, out Vector3 point);
+            weapon.Position = weapon.Firework.Position;
+            weapon.Direction = weapon.Firework.Direction;
+            weapon.Age = weapon.Firework.Age;
+            if (flying) return true;
+
+            Racer target = contact != null ? Find(contact.attachedRigidbody) : null;
+            bool accepted = target != null && TryHit(weapon, target);
+            DrivingCombatEventKind kind = contact == null ? DrivingCombatEventKind.FuseExpired :
+                accepted ? DrivingCombatEventKind.Hit : DrivingCombatEventKind.WorldImpact;
+            Record(weapon, accepted ? target.Id : 0, point, kind);
+            return false;
         }
 
         private bool StepOil(LiveWeapon weapon)
@@ -213,15 +209,6 @@ namespace ReReVolt.Online.Unity
                 }
             }
             return true;
-        }
-
-        private void Impact(LiveWeapon weapon, Collider collider, Vector3 point)
-        {
-            if (collider == null) return;
-            Racer target = Find(collider.attachedRigidbody);
-            bool accepted = target != null && TryHit(weapon, target);
-            Record(weapon, accepted ? target.Id : 0, point,
-                accepted ? DrivingCombatEventKind.Hit : DrivingCombatEventKind.WorldImpact);
         }
 
         private void Record(LiveWeapon weapon, uint targetId, Vector3 point, DrivingCombatEventKind kind)
@@ -269,8 +256,6 @@ namespace ReReVolt.Online.Unity
                 Mathf.Min(impact ? CombatTuning.BoltSteeringMultiplier : 1f, oil ? CombatTuning.OilSteeringMultiplier : 1f));
         }
 
-        private bool IsShooter(LiveWeapon weapon, Collider collider) =>
-            collider != null && collider.attachedRigidbody == Find(weapon.ShooterId)?.Body;
         private Racer Find(uint id)
         {
             for (int i = 0; i < racers.Count; i++) if (racers[i].Id == id) return racers[i];

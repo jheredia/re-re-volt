@@ -177,7 +177,7 @@ namespace Presentation
         private readonly HumanBinding[] humans = new HumanBinding[LocalPlayerRules.MaximumPlayers];
         private readonly List<AIBinding> bots = new(3);
         private readonly PooledEntry[] skidByPlayer = new PooledEntry[LocalPlayerRules.MaximumPlayers];
-        private readonly RaycastHit[] surfaceHits = new RaycastHit[16];
+        private readonly TrailRenderer[] tireMarks = new TrailRenderer[LocalPlayerRules.MaximumPlayers];
         private MaterialPropertyBlock properties;
         private RaceManager race;
         private VehicleManager vehicles;
@@ -188,6 +188,7 @@ namespace Presentation
         private Material effectMaterial;
         private bool configured;
         private bool subscribed;
+        private bool onlineTireFeedback;
         private VfxDensityLevel density = VfxDensityLevel.Full;
 
         public VfxDensityLevel Density => density;
@@ -344,6 +345,27 @@ namespace Presentation
         {
             for (int i = 0; i < pools.Length; i++) pools[i]?.ReleaseAll();
             for (int i = 0; i < skidByPlayer.Length; i++) skidByPlayer[i] = null;
+            foreach (TrailRenderer mark in tireMarks)
+            {
+                if (mark == null) continue;
+                mark.emitting = false;
+                mark.Clear();
+            }
+        }
+
+        public void SetOnlineTireFeedback(bool active)
+        {
+            if (onlineTireFeedback == active) return;
+            onlineTireFeedback = active;
+            ClearActiveEffects();
+        }
+
+        public void UpdateOnlineTireFeedback(int slot, bool scrubbing, Vector3 point, Vector3 normal)
+        {
+            if (!onlineTireFeedback || !CanPresent() || !scrubbing)
+                ReleaseSkid(slot);
+            else
+                ShowSkid(slot, point, normal, TrackSurfaceKind.Unclassified);
         }
 
         private bool TryPresentBoltTravel(WeaponSpawnedPresentationPayload payload)
@@ -560,6 +582,7 @@ namespace Presentation
 
         private void UpdateSkidSmoke()
         {
+            if (onlineTireFeedback) return;
             if (density == VfxDensityLevel.Off || !race.RaceRunning || Time.timeScale <= 0f)
             {
                 ReleaseSkids();
@@ -570,49 +593,63 @@ namespace Presentation
             {
                 HumanBinding binding = humans[playerIndex];
                 VehicleController vehicle = binding?.Player?.Vehicle;
-                if (vehicle == null || !vehicle.isActiveAndEnabled || !vehicle.IsDrifting ||
-                    !TryFindExplicitSurface(vehicle.transform.position + Vector3.up * .5f,
-                        out RaycastHit hit, out TrackSurfaceKind surface))
+                if (vehicle == null || !vehicle.isActiveAndEnabled || !vehicle.HasTireScrub ||
+                    !vehicle.TryGetRearTireContact(out WheelHit hit))
                 {
                     ReleaseSkid(playerIndex);
                     continue;
                 }
-
-                PooledEntry entry = skidByPlayer[playerIndex];
-                if (entry == null || !entry.Active)
-                {
-                    entry = Acquire(RaceVfxFamily.SkidSmoke);
-                    if (entry == null) continue;
-                    skidByPlayer[playerIndex] = entry;
-                    ConfigureEntry(entry, playerIndex, hit.point + hit.normal * .04f,
-                        Quaternion.FromToRotation(Vector3.up, hit.normal), CollisionColor(surface), 1f,
-                        float.PositiveInfinity);
-                }
-                if (entry.Surface != surface) ApplyEntryColor(entry, CollisionColor(surface));
-                entry.Surface = surface;
-                entry.FollowTarget = vehicle.transform;
-                entry.Root.transform.position = hit.point + hit.normal * .04f;
-                entry.Root.transform.rotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
+                TrackSurfaceMarker.TryResolve(hit.collider, out TrackSurfaceKind surface);
+                ShowSkid(playerIndex, hit.point, hit.normal, surface);
             }
         }
 
-        private bool TryFindExplicitSurface(Vector3 origin, out RaycastHit nearestHit, out TrackSurfaceKind surface)
+        private void ShowSkid(int slot, Vector3 point, Vector3 normal, TrackSurfaceKind surface)
         {
-            nearestHit = default;
-            surface = TrackSurfaceKind.Unclassified;
-            int count = Physics.RaycastNonAlloc(origin, Vector3.down, surfaceHits, 2.5f, ~0,
-                QueryTriggerInteraction.Ignore);
-            if (count == surfaceHits.Length) return false;
-            float nearest = float.PositiveInfinity;
-            for (int i = 0; i < count; i++)
+            TrailRenderer mark = tireMarks[slot];
+            if (mark == null)
             {
-                if (surfaceHits[i].distance >= nearest ||
-                    !TrackSurfaceMarker.TryResolve(surfaceHits[i].collider, out TrackSurfaceKind candidate)) continue;
-                nearest = surfaceHits[i].distance;
-                nearestHit = surfaceHits[i];
-                surface = candidate;
+                var markObject = new GameObject("Tire Mark " + (slot + 1));
+                markObject.transform.SetParent(vfxRoot.transform, false);
+                mark = markObject.AddComponent<TrailRenderer>();
+                mark.emitting = false;
+                mark.sharedMaterial = effectMaterial;
+                mark.alignment = LineAlignment.TransformZ;
+                mark.time = 1.1f;
+                mark.minVertexDistance = .19f;
+                mark.startWidth = .15f;
+                mark.endWidth = .12f;
+                mark.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mark.receiveShadows = false;
+                Color rubber = new(.11f, .10f, .09f);
+                properties.Clear();
+                properties.SetColor("_Color", rubber);
+                properties.SetColor("_BaseColor", rubber);
+                properties.SetColor("_EmissionColor", Color.black);
+                mark.SetPropertyBlock(properties);
+                tireMarks[slot] = mark;
             }
-            return surface != TrackSurfaceKind.Unclassified;
+            Vector3 markPoint = point + normal * .02f;
+            if ((!mark.emitting && (mark.transform.position - markPoint).sqrMagnitude > .25f) ||
+                (mark.transform.position - markPoint).sqrMagnitude > 16f)
+                mark.Clear();
+            mark.transform.SetPositionAndRotation(markPoint, Quaternion.FromToRotation(Vector3.forward, normal));
+            mark.emitting = true;
+
+            Vector3 smokePoint = point + normal * .08f;
+            Quaternion smokeRotation = Quaternion.FromToRotation(Vector3.up, normal);
+            Color smokeColor = surface == TrackSurfaceKind.Unclassified ? new Color(.55f, .54f, .51f) : CollisionColor(surface);
+            PooledEntry entry = skidByPlayer[slot];
+            if (entry == null || !entry.Active)
+            {
+                entry = Acquire(RaceVfxFamily.SkidSmoke);
+                if (entry == null) return;
+                skidByPlayer[slot] = entry;
+                ConfigureEntry(entry, slot, smokePoint, smokeRotation, smokeColor, 1f, float.PositiveInfinity);
+            }
+            if (entry.Surface != surface) ApplyEntryColor(entry, smokeColor);
+            entry.Surface = surface;
+            entry.Root.transform.SetPositionAndRotation(smokePoint, smokeRotation);
         }
 
         private static bool TryResolveCollisionSurface(Collider otherCollider, out TrackSurfaceKind surface)
@@ -633,6 +670,7 @@ namespace Presentation
 
         private void ReleaseSkid(int playerIndex)
         {
+            if (tireMarks[playerIndex] != null) tireMarks[playerIndex].emitting = false;
             PooledEntry entry = skidByPlayer[playerIndex];
             if (entry != null) GetPool(RaceVfxFamily.SkidSmoke).Release(entry);
             skidByPlayer[playerIndex] = null;
@@ -657,7 +695,16 @@ namespace Presentation
                     if (entries[entryIndex].Active && entries[entryIndex].RecipientPlayerIndex == playerIndex)
                         pool.Release(entries[entryIndex]);
             }
-            if (playerIndex >= 0 && playerIndex < skidByPlayer.Length) skidByPlayer[playerIndex] = null;
+            if (playerIndex >= 0 && playerIndex < skidByPlayer.Length)
+            {
+                skidByPlayer[playerIndex] = null;
+                TrailRenderer mark = tireMarks[playerIndex];
+                if (mark != null)
+                {
+                    mark.emitting = false;
+                    mark.Clear();
+                }
+            }
         }
 
         private PooledEntry Acquire(RaceVfxFamily family) => GetPool(family).Acquire();
@@ -792,7 +839,7 @@ namespace Presentation
         {
             float pulse = 1f + Mathf.Sin(now * (family == RaceVfxFamily.SkidSmoke ? 5f : 12f)) * .08f;
             if (family == RaceVfxFamily.BoltTravel)
-                entry.Root.transform.Rotate(0f, 0f, 180f * Time.deltaTime, Space.Self);
+                entry.Root.transform.Rotate(0f, 0f, 180f * (now - entry.StartedAt), Space.Self);
             else if (family == RaceVfxFamily.SkidSmoke)
                 entry.Root.transform.localScale = Vector3.one * pulse;
             else

@@ -35,7 +35,7 @@ namespace Vehicle
         [Header("Engine")]
         [SerializeField] private float maxMotorTorque = 800f; // Maximum torque the engine can apply to the wheels
         [SerializeField] private float maxBrakeTorque = 2000f; // Maximum torque the brakes can apply to the wheels
-        [SerializeField] private float maxSpeed = 25f; // Maximum speed in m/s (90 km/h)
+        [SerializeField] private float maxSpeed = 120f / 3.6f; // Travel speed cap in m/s
 
         #endregion
        
@@ -63,8 +63,11 @@ namespace Vehicle
         private Rigidbody vehicleRigidBody;
         private Vector3 prePhysicsVelocity;
         private Vector3 prePhysicsAngularVelocity;
+        private Vector3 roadNormal = Vector3.up;
+        private bool supportedBeforePhysics;
         private float nextWallSparkTime;
         private const float LandingRecoverySeconds = .18f;
+        private const float BriefAirborneSeconds = .10f;
         private const float ChassisRockMaxSpeed = 1.25f;
         private const float ChassisRockRollRate = 3.25f;
         private const float ChassisRockMaxRollAcceleration = 36f;
@@ -97,6 +100,8 @@ namespace Vehicle
             (surfaceFrontLeft + surfaceFrontRight + surfaceRearLeft + surfaceRearRight) * .25f;
         internal float CombatSteeringMultiplier => combatSteering;
         internal float MaximumSpeedMetersPerSecond => maxSpeed;
+        // Raising the speed cap should not retune steering assistance at existing speeds.
+        internal float SteeringReferenceSpeedMetersPerSecond => Mathf.Min(maxSpeed, 25f);
         internal float MaximumSteerAngle => maxSteerAngle * 1.15f;
         internal float SpeedMetersPerSecond => vehicleRigidBody != null ? vehicleRigidBody.linearVelocity.magnitude : 0f;
         internal float SignedLongitudinalSpeed => vehicleRigidBody != null
@@ -106,7 +111,7 @@ namespace Vehicle
             ? Vector3.Dot(vehicleRigidBody.linearVelocity, transform.right)
             : 0f;
         internal float CurrentYawRateDegreesPerSecond => vehicleRigidBody != null
-            ? Vector3.Dot(vehicleRigidBody.angularVelocity, transform.up) * Mathf.Rad2Deg
+            ? Vector3.Dot(vehicleRigidBody.angularVelocity, roadNormal) * Mathf.Rad2Deg
             : 0f;
         internal int GroundedWheelCount => IsConfigured
             ? (wheelFL.isGrounded ? 1 : 0) + (wheelFR.isGrounded ? 1 : 0) +
@@ -154,6 +159,9 @@ namespace Vehicle
         /// <summary>Presentation-only virtual engine revs; no gearbox or motor torque depends on this value.</summary>
         public float EngineRpm { get; private set; } = ArcadeEngineTachometer.IdleRpm;
         public bool IsDrifting { get; private set; }
+        internal float AppliedBrakeFraction { get; private set; }
+        public bool HasTireScrub => inputEnabled && (IsDrifting || AppliedBrakeFraction >= .55f) &&
+            GroundedWheelCount > 0 && CurrentSpeed >= 6f;
         public bool IsConfigured => wheelFL != null && wheelFR != null && wheelRL != null && wheelRR != null;
         public event Action<Vector3, Vector3> WallGrindObserved;
         #endregion
@@ -181,6 +189,8 @@ namespace Vehicle
             prePhysicsAngularVelocity = vehicleRigidBody.angularVelocity;
             if (!inputEnabled)
             {
+                AppliedBrakeFraction = 0f;
+                supportedBeforePhysics = false;
                 airborneSeconds = landingSeconds = 0f;
                 wheelRL.motorTorque = wheelRR.motorTorque = 0f;
                 ApplyBrake(maxBrakeTorque); // Apply brakes to stop the car if input is disabled
@@ -191,14 +201,20 @@ namespace Vehicle
 
             SampleRoadGrip();
             int groundedWheels = GroundedWheelCount;
+            supportedBeforePhysics = groundedWheels >= 2;
+            // Clamp travel, not suspension or jump velocity, and keep the requested motor torque.
+            Vector3 limitedVelocity = DirectionAwareWheelColliderModel.LimitTravelSpeed(
+                prePhysicsVelocity, airborneSeconds >= BriefAirborneSeconds && groundedWheels == 0
+                    ? Vector3.up : roadNormal, maxSpeed);
+            if (limitedVelocity != prePhysicsVelocity) vehicleRigidBody.linearVelocity = limitedVelocity;
+            prePhysicsVelocity = limitedVelocity;
             UpdateLanding(groundedWheels);
             GetHandlingModelRuntime().FixedStep(this);
             if (!TryRockChassis(groundedWheels))
             {
                 if (groundedWheels == 0) ApplyAirControl();
-                else if (landingSeconds > 0f) StabilizeTouchdown();
+                else if (groundedWheels >= 2 && landingSeconds > 0f) StabilizeTouchdown();
             }
-            if (groundedWheels >= 2) ApplyCorneringAssist();
             // Slicks reduce drive and braking traction as well as lateral grip.
             float traction = Mathf.Lerp(.65f, 1f, combatGrip);
             ApplyForwardRoadGrip(wheelFL, forwardLeftBaseline, surfaceFrontLeft * traction);
@@ -222,30 +238,36 @@ namespace Vehicle
         {
             Collider other = collision.collider;
             if (!IsConfigured || vehicleRigidBody == null || other == null) return;
-            if (other.attachedRigidbody != null)
-            {
-                if (!inputEnabled) return;
-                Vector3 velocityChange = Vector3.ProjectOnPlane(prePhysicsVelocity - vehicleRigidBody.linearVelocity,
-                    Vector3.up);
-                if (velocityChange.sqrMagnitude >= 25f && handlingModelRuntime is DeliberateDriftHandlingModelRuntime drift)
-                    drift.CancelDrift();
-                return;
-            }
-            Vector3 incoming = Vector3.ProjectOnPlane(prePhysicsVelocity, Vector3.up);
+            bool dynamicBody = other.attachedRigidbody != null;
+            Vector3 supportNormal = supportedBeforePhysics ? roadNormal : Vector3.up;
+            Vector3 incoming = Vector3.ProjectOnPlane(prePhysicsVelocity, supportNormal);
             ContactPoint contact = default;
             float strongestApproach = float.NegativeInfinity;
             bool hasChassisSupport = false;
+            bool hasSideContact = false;
             for (int i = 0; i < collision.contactCount; i++)
             {
                 ContactPoint candidate = collision.GetContact(i);
                 Vector3 normal = candidate.normal;
                 if (normal.y > .4f && candidate.thisCollider is not WheelCollider) hasChassisSupport = true;
-                if (!inputEnabled || Mathf.Abs(normal.y) > .4f) continue;
-                Vector3 horizontal = Vector3.ProjectOnPlane(normal, Vector3.up).normalized;
-                float approach = -Vector3.Dot(incoming, horizontal);
+                float alignment = Mathf.Abs(Vector3.Dot(normal, supportNormal));
+                hasSideContact |= alignment < .6f;
+                if (!inputEnabled || dynamicBody || alignment > .4f) continue;
+                Vector3 wallNormal = Vector3.ProjectOnPlane(normal, supportNormal).normalized;
+                float approach = -Vector3.Dot(incoming, wallNormal);
                 if (approach <= strongestApproach) continue;
                 contact = candidate;
                 strongestApproach = approach;
+            }
+            if (dynamicBody)
+            {
+                if (!inputEnabled) return;
+                if (supportedBeforePhysics && hasSideContact) LimitSideImpact();
+                Vector3 velocityChange = Vector3.ProjectOnPlane(prePhysicsVelocity - vehicleRigidBody.linearVelocity,
+                    supportNormal);
+                if (velocityChange.sqrMagnitude >= 25f && handlingModelRuntime is DeliberateDriftHandlingModelRuntime drift)
+                    drift.CancelDrift();
+                return;
             }
             // Sleeping rigidbodies keep their support until a contact exits.
             if (hasChassisSupport) chassisSupports.Add(other);
@@ -253,9 +275,10 @@ namespace Vehicle
 
             if (!inputEnabled) return;
             WallImpactKind impact = ArcadeGlancingCollision.Resolve(prePhysicsVelocity, vehicleRigidBody.linearVelocity,
-                contact.normal, out Vector3 restored);
-            if (impact == WallImpactKind.None) return;
+                contact.normal, supportNormal, out Vector3 restored);
             if (restored != vehicleRigidBody.linearVelocity) vehicleRigidBody.linearVelocity = restored;
+            if (supportedBeforePhysics && hasSideContact) LimitSideImpact();
+            if (impact == WallImpactKind.None) return;
             if (impact != WallImpactKind.Grind)
             {
                 if (handlingModelRuntime is DeliberateDriftHandlingModelRuntime drift) drift.CancelDrift();
@@ -263,11 +286,23 @@ namespace Vehicle
             }
 
             vehicleRigidBody.angularVelocity = ArcadeGlancingCollision.LimitGrindYaw(
-                prePhysicsAngularVelocity, vehicleRigidBody.angularVelocity);
-            Vector3 alongWall = Vector3.ProjectOnPlane(incoming, Vector3.ProjectOnPlane(contact.normal, Vector3.up));
+                prePhysicsAngularVelocity, vehicleRigidBody.angularVelocity, supportNormal);
+            Vector3 alongWall = Vector3.ProjectOnPlane(incoming, Vector3.ProjectOnPlane(contact.normal, supportNormal));
             if (alongWall.sqrMagnitude < 4f || Time.fixedTime < nextWallSparkTime || WallGrindObserved == null) return;
             nextWallSparkTime = Time.fixedTime + .14f;
             WallGrindObserved(contact.point + contact.normal * .06f, alongWall.normalized);
+        }
+
+        private void LimitSideImpact()
+        {
+            // Keep normal momentum exchanges and intentional jumps, but suppress new lift
+            // and pitch/roll impulses from a bump while the wheels support the car.
+            Vector3 velocity = ArcadeGlancingCollision.LimitImpactLift(
+                prePhysicsVelocity, vehicleRigidBody.linearVelocity, roadNormal);
+            Vector3 angular = ArcadeGlancingCollision.LimitImpactTilt(
+                prePhysicsAngularVelocity, vehicleRigidBody.angularVelocity, roadNormal);
+            if (velocity != vehicleRigidBody.linearVelocity) vehicleRigidBody.linearVelocity = velocity;
+            if (angular != vehicleRigidBody.angularVelocity) vehicleRigidBody.angularVelocity = angular;
         }
 
         internal void FixedStepBalancedArcadeYawHandling(float steerAngle, float motorInput, float brakeFraction)
@@ -276,6 +311,7 @@ namespace Vehicle
             IsDrifting = false;
             ApplyBaselineCombatGrip();
             ApplyBalancedArcadeYawAssist();
+            if (supportedBeforePhysics) ApplyCorneringAssist();
             ApplyDownforce();
             UpdateWheelMeshes();
         }
@@ -288,14 +324,16 @@ namespace Vehicle
             ApplyDeliberateDriftGrip(drift.RearGripMultiplier);
             if (drift.ShouldApplyAssistance)
             {
-                vehicleRigidBody.AddTorque(transform.up *
+                vehicleRigidBody.AddTorque(roadNormal *
                     (drift.YawAccelerationDegreesPerSecondSquared * Mathf.Deg2Rad * LandingGrip),
                     ForceMode.Acceleration);
                 // Bend the slide toward its target without using alignment as another brake.
-                Vector3 travel = Vector3.ProjectOnPlane(vehicleRigidBody.linearVelocity, transform.up);
-                Vector3 correction = transform.right * (drift.LateralAccelerationMetersPerSecondSquared * LandingGrip);
+                Vector3 travel = Vector3.ProjectOnPlane(vehicleRigidBody.linearVelocity, roadNormal);
+                Vector3 correction = Vector3.ProjectOnPlane(transform.right, roadNormal).normalized *
+                    (drift.LateralAccelerationMetersPerSecondSquared * LandingGrip);
                 vehicleRigidBody.AddForce(Vector3.ProjectOnPlane(correction, travel), ForceMode.Acceleration);
             }
+            else if (supportedBeforePhysics) ApplyCorneringAssist();
             ApplyDownforce();
             UpdateWheelMeshes();
         }
@@ -305,25 +343,26 @@ namespace Vehicle
             int groundedWheels = (wheelFL.isGrounded ? 1 : 0) + (wheelFR.isGrounded ? 1 : 0) +
                                  (wheelRL.isGrounded ? 1 : 0) + (wheelRR.isGrounded ? 1 : 0);
             float signedLongitudinalSpeed = Vector3.Dot(vehicleRigidBody.linearVelocity, transform.forward);
-            float currentYawRate = Vector3.Dot(vehicleRigidBody.angularVelocity, transform.up) * Mathf.Rad2Deg;
+            float currentYawRate = CurrentYawRateDegreesPerSecond;
             BalancedArcadeYawDecision assist = BalancedArcadeYawModel.EvaluateYawAssist(SteerInput,
-                signedLongitudinalSpeed, maxSpeed, currentYawRate, groundedWheels, IsDrifting, combatSteering);
+                signedLongitudinalSpeed, SteeringReferenceSpeedMetersPerSecond, currentYawRate,
+                groundedWheels, IsDrifting, combatSteering);
             if (!assist.ShouldApply) return;
 
-            vehicleRigidBody.AddTorque(transform.up *
+            vehicleRigidBody.AddTorque(roadNormal *
                 (assist.YawAccelerationDegreesPerSecondSquared * Mathf.Deg2Rad * LandingGrip),
                 ForceMode.Acceleration);
         }
 
         private void ApplyCorneringAssist()
         {
-            float speed = SignedLongitudinalSpeed / Mathf.Max(.01f, maxSpeed);
+            float speed = SignedLongitudinalSpeed / Mathf.Max(.01f, SteeringReferenceSpeedMetersPerSecond);
             float midSpeed = Mathf.InverseLerp(.24f, .44f, speed) *
                 (1f - Mathf.InverseLerp(.64f, .9f, speed));
             if (midSpeed <= 0f || Mathf.Abs(SteerInput) <= BalancedArcadeYawModel.SteeringDeadZone) return;
 
             // Turn the travel direction instead of adding wheel angle and scrubbing the front tires.
-            Vector3 cornerDirection = Vector3.Cross(transform.up, vehicleRigidBody.linearVelocity).normalized;
+            Vector3 cornerDirection = Vector3.Cross(roadNormal, vehicleRigidBody.linearVelocity).normalized;
             float acceleration = Mathf.Clamp(SteerInput, -1f, 1f) * 4f * midSpeed * combatSteering *
                 combatGrip * AverageRoadGripMultiplier * LandingGrip;
             vehicleRigidBody.AddForce(cornerDirection * acceleration, ForceMode.Acceleration);
@@ -375,7 +414,7 @@ namespace Vehicle
         private void RecordHandlingSample()
         {
             Vector3 localVelocity = transform.InverseTransformDirection(vehicleRigidBody.linearVelocity);
-            float yawRate = Vector3.Dot(vehicleRigidBody.angularVelocity, transform.up) * Mathf.Rad2Deg;
+            float yawRate = CurrentYawRateDegreesPerSecond;
             CurrentHandlingSample = HandlingMetrics.CreateMotionSample(localVelocity.z, localVelocity.x, yawRate, IsDrifting);
             directionChangeTimer.Step(Time.fixedDeltaTime, ThrottleInput, localVelocity.z, out _);
         }
@@ -431,17 +470,25 @@ namespace Vehicle
 
         private void SampleRoadGrip()
         {
-            surfaceFrontLeft = WheelRoadGrip(wheelFL);
-            surfaceFrontRight = WheelRoadGrip(wheelFR);
-            surfaceRearLeft = WheelRoadGrip(wheelRL);
-            surfaceRearRight = WheelRoadGrip(wheelRR);
+            Vector3 normal = Vector3.zero;
+            surfaceFrontLeft = WheelRoadGrip(wheelFL, ref normal);
+            surfaceFrontRight = WheelRoadGrip(wheelFR, ref normal);
+            surfaceRearLeft = WheelRoadGrip(wheelRL, ref normal);
+            surfaceRearRight = WheelRoadGrip(wheelRR, ref normal);
+            if (normal.sqrMagnitude > .01f)
+            {
+                // Ignore individual wheel jitter and blend changes at ramp and bank transitions.
+                float blend = airborneSeconds >= BriefAirborneSeconds ? 1f :
+                    1f - Mathf.Exp(-12f * Time.fixedDeltaTime);
+                roadNormal = Vector3.Slerp(roadNormal, normal.normalized, blend).normalized;
+            }
         }
 
-        private static float WheelRoadGrip(WheelCollider wheel)
+        private static float WheelRoadGrip(WheelCollider wheel, ref Vector3 normal)
         {
-            if (!wheel.GetGroundHit(out WheelHit hit) || hit.collider == null ||
-                !hit.collider.TryGetComponent(out RoadGripSurface marker)) return 1f;
-            return marker.Multiplier;
+            if (!wheel.GetGroundHit(out WheelHit hit) || hit.collider == null) return 1f;
+            if (hit.normal.y > .4f) normal += hit.normal;
+            return hit.collider.TryGetComponent(out RoadGripSurface marker) ? marker.Multiplier : 1f;
         }
 
         private static void ApplyForwardRoadGrip(WheelCollider wheel, float baseline, float multiplier)
@@ -482,8 +529,10 @@ namespace Vehicle
         private void ApplyWheelDrive(float steerAngle, float motorInput, float brakeFraction)
         {
             wheelFL.steerAngle = wheelFR.steerAngle = steerAngle;
-            wheelRL.motorTorque = wheelRR.motorTorque = motorInput * maxMotorTorque * combatMotor;
-            float torque = Mathf.Clamp01(brakeFraction) * maxBrakeTorque;
+            AppliedBrakeFraction = Mathf.Clamp01(brakeFraction);
+            wheelRL.motorTorque = wheelRR.motorTorque = motorInput * (1f - AppliedBrakeFraction) *
+                maxMotorTorque * combatMotor;
+            float torque = AppliedBrakeFraction * maxBrakeTorque;
             ApplyBrake(torque);
             if (torque > 0f && Mathf.Abs(steerAngle) > 2f)
             {
@@ -492,6 +541,16 @@ namespace Vehicle
                 LimitCornerBrake(wheelFR, surfaceFrontRight, speedBlend);
                 LimitCornerBrake(wheelRL, surfaceRearLeft, speedBlend);
                 LimitCornerBrake(wheelRR, surfaceRearRight, speedBlend);
+            }
+            if (AppliedBrakeFraction > 0f && GroundedWheelCount >= 2)
+            {
+                Vector3 travel = Vector3.ProjectOnPlane(vehicleRigidBody.linearVelocity, roadNormal);
+                float speed = travel.magnitude;
+                // Add stopping force while letting the wheels keep their cornering grip.
+                float assist = 5.5f * AppliedBrakeFraction * AverageRoadGripMultiplier * combatGrip *
+                    Mathf.InverseLerp(1.5f, 9f, speed);
+                vehicleRigidBody.AddForce(-travel.normalized * Mathf.Min(assist, speed / Time.fixedDeltaTime),
+                    ForceMode.Acceleration);
             }
 
             // A small traction-dependent launch assist helps a stopped car climb back onto a ramp.
@@ -524,6 +583,12 @@ namespace Vehicle
             wheelRL.brakeTorque = brakeTorque;
             wheelRR.brakeTorque = brakeTorque;
         }
+
+        public bool TryGetRearTireContact(out WheelHit hit)
+        {
+            hit = default;
+            return IsConfigured && (wheelRL.GetGroundHit(out hit) || wheelRR.GetGroundHit(out hit));
+        }
         #endregion
 
         #region Drifting
@@ -543,7 +608,7 @@ namespace Vehicle
         private void ApplyDownforce()
         {
             float support = Mathf.InverseLerp(1f, 4f, GroundedWheelCount);
-            vehicleRigidBody.AddForce(-transform.up *
+            vehicleRigidBody.AddForce(-roadNormal *
                 (downforce * SpeedMetersPerSecond * support * LandingGrip));
         }
 
@@ -556,7 +621,7 @@ namespace Vehicle
                 return;
             }
 
-            landingSeconds = airborneSeconds >= .06f
+            landingSeconds = airborneSeconds >= BriefAirborneSeconds
                 ? LandingRecoverySeconds
                 : Mathf.Max(0f, landingSeconds - Time.fixedDeltaTime);
             airborneSeconds = 0f;
@@ -564,21 +629,17 @@ namespace Vehicle
 
         private void StabilizeTouchdown()
         {
-            Vector3 normal = Vector3.zero;
-            if (wheelFL.GetGroundHit(out WheelHit fl)) normal += fl.normal;
-            if (wheelFR.GetGroundHit(out WheelHit fr)) normal += fr.normal;
-            if (wheelRL.GetGroundHit(out WheelHit rl)) normal += rl.normal;
-            if (wheelRR.GetGroundHit(out WheelHit rr)) normal += rr.normal;
-            if (normal.y < .5f) return;
-            normal.Normalize();
-            Vector3 tilt = Vector3.Cross(transform.up, normal) * 16f -
-                Vector3.ProjectOnPlane(vehicleRigidBody.angularVelocity, normal) * 5f;
+            Vector3 tilt = Vector3.Cross(transform.up, roadNormal) * 16f -
+                Vector3.ProjectOnPlane(vehicleRigidBody.angularVelocity, roadNormal) * 5f;
             vehicleRigidBody.AddTorque(Vector3.ClampMagnitude(tilt, 10f) *
                 (landingSeconds / LandingRecoverySeconds), ForceMode.Acceleration);
         }
 
         private void ApplyAirControl()
         {
+            // Briefly losing contact on a crest is not an intentional jump.
+            float authority = Mathf.InverseLerp(.04f, .14f, airborneSeconds);
+            if (authority <= 0f) return;
             Vector3 worldUp = Vector3.up;
             Vector3 heading = Vector3.ProjectOnPlane(transform.forward, worldUp);
             if (heading.sqrMagnitude < .01f)
@@ -595,7 +656,8 @@ namespace Vehicle
                 Vector3.ProjectOnPlane(spin, worldUp) * 5f;
             float yawRate = Mathf.Clamp(SteerInput, -1f, 1f) * 1.05f * combatSteering;
             float yaw = Mathf.Clamp((yawRate - Vector3.Dot(spin, worldUp)) * 4.5f, -4f, 4f);
-            vehicleRigidBody.AddTorque(Vector3.ClampMagnitude(tilt, 12f) + worldUp * yaw, ForceMode.Acceleration);
+            vehicleRigidBody.AddTorque((Vector3.ClampMagnitude(tilt, 12f) + worldUp * yaw) * authority,
+                ForceMode.Acceleration);
         }
 
         private bool TryRockChassis(int groundedWheels)
@@ -656,6 +718,8 @@ namespace Vehicle
             chassisSupports.Clear();
             prePhysicsVelocity = Vector3.zero;
             prePhysicsAngularVelocity = Vector3.zero;
+            roadNormal = Vector3.up;
+            supportedBeforePhysics = false;
             nextWallSparkTime = 0f;
             airborneSeconds = landingSeconds = 0f;
             vehicleRigidBody.linearVelocity = Vector3.zero;
@@ -664,6 +728,7 @@ namespace Vehicle
             vehicleRigidBody.rotation = pose.rotation;
             transform.SetPositionAndRotation(pose.position, pose.rotation);
             ThrottleInput = SteerInput = BrakeInput = 0f;
+            AppliedBrakeFraction = 0f;
             IsDrifting = false;
             EngineRpm = ArcadeEngineTachometer.IdleRpm;
             directionChangeTimer.Cancel();

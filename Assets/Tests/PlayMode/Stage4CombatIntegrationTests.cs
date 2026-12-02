@@ -227,29 +227,114 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ProjectileStopsAtGeometryExcludesShooterAndExpiresInOpenSpace()
+        public IEnumerator FireworkFollowsDownhillRoadAtConstantSpeed()
         {
             yield return StartRace();
             yield return Collect(a, 0, WeaponKind.Bolt);
-            Place(a, new Vector3(-15f, .8f, 15f), 0);
-            yield return Press(padA, GamepadButton.West);
-            yield return new WaitForSeconds(.2f);
-            Assert.That(combat.LiveWeapons.Count, Is.Zero, "The outer barrier absorbs the bolt.");
-            yield return new WaitForSeconds(.2f); // Respect the authoritative .35-second fire cooldown.
-            yield return Collect(a, 2, WeaponKind.Bolt);
-            Place(a, new Vector3(0f, 8f, 0f), 0);
+            GameObject ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ramp.transform.SetParent(root.transform, false);
+            ramp.layer = PrototypeCircuitBuilder.DrivableLayer;
+            ramp.transform.SetPositionAndRotation(new Vector3(80f, 0f, 0f), Quaternion.Euler(22f, 0f, 0f));
+            ramp.transform.localScale = new Vector3(8f, .2f, 54f);
+            Physics.SyncTransforms();
+            Vector3 launch = new Vector3(80f, 15f, -12f);
+            Assert.That(Physics.Raycast(launch, Vector3.down, out RaycastHit road, 30f, circuit.DrivableMask), Is.True);
+            a.Vehicle.Teleport(new Pose(road.point + Vector3.up * .62f, Quaternion.Euler(-32f, 0f, 0f)));
             a.Vehicle.GetComponent<Rigidbody>().useGravity = false;
+            Physics.SyncTransforms();
             yield return Press(padA, GamepadButton.West);
-            LiveCombatWeapon bolt = FindWeapon(WeaponKind.Bolt);
-            Assert.That(bolt, Is.Not.Null);
-            Place(a, bolt.transform.position + Vector3.forward * 2f, 0);
+            LiveCombatWeapon firework = FindWeapon(WeaponKind.Bolt);
+            Assert.That(firework, Is.Not.Null);
+
+            Vector3 start = firework.Position;
+            float startAge = firework.Age;
+            yield return new WaitForSeconds(.2f);
+            Assert.That(FindWeapon(WeaponKind.Bolt), Is.SameAs(firework));
+            Vector3 end = firework.Position;
+            Assert.That(end.y, Is.LessThan(start.y), "The rocket should descend with the road.");
+            Assert.That(Physics.Raycast(end + Vector3.up, Vector3.down, out RaycastHit endRoad, 3f, circuit.DrivableMask), Is.True);
+            Assert.That(Physics.Raycast(start + Vector3.up, Vector3.down, out RaycastHit startRoad, 3f, circuit.DrivableMask), Is.True);
+            Assert.That(end.y - endRoad.point.y, Is.EqualTo(start.y - startRoad.point.y).Within(.06f));
+            Assert.That(Vector3.Distance(start, end),
+                Is.EqualTo((firework.Age - startAge) * CombatTuning.BoltSpeed).Within(.1f));
+        }
+
+        [UnityTest]
+        public IEnumerator FireworkPresentationMovesOnFramesBetweenPhysicsSteps()
+        {
+            yield return StartRace();
+            yield return Collect(a, 0, WeaponKind.Bolt);
+            Place(a, new Vector3(100f, 8f, 0f), 0);
+            a.Vehicle.GetComponent<Rigidbody>().useGravity = false;
+
+            float originalFixedStep = Time.fixedDeltaTime;
+            float originalCaptureStep = Time.captureDeltaTime;
+            try
+            {
+                Time.fixedDeltaTime = .08f;
+                Time.captureDeltaTime = .01f;
+                yield return Press(padA, GamepadButton.West);
+                LiveCombatWeapon firework = FindWeapon(WeaponKind.Bolt);
+                Assert.That(firework, Is.Not.Null);
+
+                bool renderedBetweenTicks = false;
+                for (int i = 0; i < 32 && !renderedBetweenTicks; i++)
+                {
+                    double tick = Time.fixedTimeAsDouble;
+                    Vector3 previous = firework.transform.position;
+                    yield return null;
+                    if (tick != Time.fixedTimeAsDouble || firework.Age == 0f) continue;
+                    float travel = firework.transform.position.z - previous.z;
+                    if (travel < .01f) continue;
+                    Assert.That(travel, Is.EqualTo(CombatTuning.BoltSpeed * Time.captureDeltaTime).Within(.04f));
+                    Assert.That(firework.transform.position.z, Is.LessThanOrEqualTo(firework.Position.z));
+                    renderedBetweenTicks = true;
+                }
+                Assert.That(renderedBetweenTicks, Is.True);
+            }
+            finally
+            {
+                Time.captureDeltaTime = originalCaptureStep;
+                Time.fixedDeltaTime = originalFixedStep;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FireworkBurstsOnSceneryAndAnUnobstructedShotExpires()
+        {
+            yield return StartRace();
+            yield return Collect(a, 0, WeaponKind.Bolt);
+            var resolutions = new System.Collections.Generic.List<WeaponResolvedPresentationPayload>();
+            combat.WeaponPresentationResolved += resolutions.Add;
+            GameObject barrier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            barrier.transform.SetParent(root.transform, false);
+            barrier.transform.position = new Vector3(80f, 8f, 6f);
+            barrier.transform.localScale = new Vector3(4f, 3f, .3f);
+            a.Vehicle.GetComponent<Rigidbody>().useGravity = false;
+            Place(a, new Vector3(80f, 8f, 0f), 0);
+            yield return Press(padA, GamepadButton.West);
+            yield return new WaitForSeconds(.3f);
+            Assert.That(combat.LiveWeapons, Is.Empty);
+            Assert.That(resolutions.Count, Is.EqualTo(1));
+            Assert.That(resolutions[0].Point.z, Is.EqualTo(5.85f).Within(.02f));
+            Assert.That(resolutions[0].Collider, Is.SameAs(barrier.GetComponent<Collider>()));
+            Assert.That(resolutions[0].AcceptedHit, Is.False);
+
+            yield return Collect(a, 2, WeaponKind.Bolt);
+            Place(a, new Vector3(100f, 8f, 0f), 0);
+            yield return Press(padA, GamepadButton.West);
+            LiveCombatWeapon firework = FindWeapon(WeaponKind.Bolt);
+            Assert.That(firework, Is.Not.Null);
+            Place(a, firework.transform.position + Vector3.forward * 2f, 0);
             yield return new WaitForSeconds(.2f);
             Assert.That(a.Vehicle.HasCombatModifier, Is.False);
-            Assert.That(combat.LiveWeapons.Count, Is.EqualTo(1), "Crossing the shooter's chassis cannot consume the bolt.");
-            yield return new WaitForSeconds(2.5f);
-            Assert.That(combat.LiveWeapons.Count, Is.EqualTo(1));
-            yield return new WaitForSeconds(.4f);
-            Assert.That(combat.LiveWeapons.Count, Is.Zero, "An unobstructed shot has a bounded lifetime.");
+            Assert.That(FindWeapon(WeaponKind.Bolt), Is.SameAs(firework));
+            Assert.That(resolutions.Count, Is.EqualTo(1));
+            yield return new WaitForSeconds(CombatTuning.BoltLifetime - firework.Age + .08f);
+            Assert.That(combat.LiveWeapons.Count, Is.Zero);
+            Assert.That(resolutions.Count, Is.EqualTo(2));
+            Assert.That(resolutions[1].Collider, Is.Null);
+            Assert.That(resolutions[1].Point.z, Is.EqualTo(1.25f + CombatTuning.BoltSpeed * CombatTuning.BoltLifetime).Within(.05f));
         }
 
         [UnityTest]

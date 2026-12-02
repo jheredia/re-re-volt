@@ -17,9 +17,13 @@ namespace Presentation
         public static readonly Color Rust = new Color32(166, 56, 35, 255);
         public static readonly Color Green = new Color32(24, 62, 51, 255);
         private static readonly Color Dark = new Color32(14, 24, 18, 255);
+        private static readonly Vector2 ScreenUp = new(0, -1);
+        private static readonly Vector2 ScreenDown = new(0, 1);
 
         private readonly List<(string Id, Rect Bounds, Action<InputDevice> Activate)> targets = new();
         private readonly Dictionary<string, string> pageFocus = new();
+        private readonly Dictionary<(string Id, Vector2 Direction), string> focusLinks = new();
+        private readonly Dictionary<string, string> pickerAnchors = new();
         private readonly Dictionary<string, Texture2D> textures = new();
         private readonly Dictionary<string, TextAsset> courseLines = new();
         private readonly ClubMenuPreview previewStage;
@@ -77,6 +81,7 @@ namespace Presentation
         public void Collect(Action draw)
         {
             targets.Clear();
+            focusLinks.Clear();
             firstTarget = null;
             visible = true;
             draw();
@@ -134,6 +139,7 @@ namespace Presentation
             label.wordWrap = wrap;
             label.clipping = TextClipping.Clip;
             label.normal.textColor = color;
+            label.hover.textColor = color;
             GUI.Label(rect, text ?? string.Empty, label);
         }
 
@@ -221,18 +227,29 @@ namespace Presentation
         {
             if (!visible || targets.Count == 0 || direction == Vector2.zero) return;
             pointerActive = false;
+            if (Focus is { } focus && focusLinks.TryGetValue((focus, direction), out string neighbor))
+            {
+                SetFocus(page, neighbor);
+                return;
+            }
             int origin = targets.FindIndex(target => target.Id == Focus);
             if (origin < 0) { pageFocus[page] = targets[0].Id; return; }
-            Vector2 from = targets[origin].Bounds.center;
+            Rect source = targets[origin].Bounds;
             int best = -1;
             float bestScore = float.PositiveInfinity;
             for (int i = 0; i < targets.Count; i++)
             {
-                Vector2 offset = targets[i].Bounds.center - from;
+                Rect candidate = targets[i].Bounds;
+                Vector2 offset = candidate.center - source.center;
                 float forward = Vector2.Dot(direction, offset);
                 if (forward < 1) continue;
-                float sideways = Mathf.Abs(direction.x * offset.y - direction.y * offset.x);
-                float score = forward + 3 * sideways;
+                float centerOffset = Mathf.Abs(direction.x * offset.y - direction.y * offset.x);
+                float gap = direction.x == 0
+                    ? Mathf.Max(0, Mathf.Max(source.xMin - candidate.xMax, candidate.xMin - source.xMax))
+                    : direction.y == 0
+                        ? Mathf.Max(0, Mathf.Max(source.yMin - candidate.yMax, candidate.yMin - source.yMax))
+                        : centerOffset;
+                float score = forward + 3 * gap + .05f * centerOffset;
                 if (score >= bestScore) continue;
                 best = i;
                 bestScore = score;
@@ -240,21 +257,29 @@ namespace Presentation
             if (best >= 0) pageFocus[page] = targets[best].Id;
         }
 
+        private string PickerAnchor(string prefix)
+        {
+            if (Focus is { } focus && focus.StartsWith(prefix, StringComparison.Ordinal))
+                pickerAnchors[page] = focus;
+            return pickerAnchors.TryGetValue(page, out string anchor) ? anchor : null;
+        }
+
         public void DrawTracks(string key, string context, IReadOnlyList<TrackDefinition> tracks, string selectedId,
             string message, bool readOnly, bool canCommit, Action<string> commit, Action back)
         {
             ScreenPage(key, "CHOOSE TRACK", context);
-            int selected = 0;
-            for (int i = 0; i < tracks.Count; i++) if (tracks[i].Id == selectedId) selected = i;
-            int preview = selected;
+            const int tracksPerPage = 3;
+            string anchor = PickerAnchor("track-");
+            int selected = 0, preview = -1;
             for (int i = 0; i < tracks.Count; i++)
             {
-                if (Focus != "track-" + tracks[i].Id) continue;
-                preview = i;
-                break;
+                if (tracks[i].Id == selectedId) selected = i;
+                if (anchor == "track-" + tracks[i].Id) preview = i;
             }
-            int first = Mathf.Clamp(preview - 1, 0, Mathf.Max(0, tracks.Count - 3));
-            for (int i = first; i < Mathf.Min(first + 3, tracks.Count); i++)
+            if (preview < 0) preview = selected;
+            int first = preview / tracksPerPage * tracksPerPage;
+            int end = Mathf.Min(first + tracksPerPage, tracks.Count);
+            for (int i = first; i < end; i++)
             {
                 if (Hovered(new Rect(20 + (i - first) * 257, 323, 245, 69))) preview = i;
             }
@@ -288,20 +313,34 @@ namespace Presentation
                 if (Painting)
                 {
                     float elapsed = RotationTime();
-                    Tile(new Rect(535, 102, 237, 159), previewStage.Course(trackId, courseLine, elapsed * 65f, elapsed),
+                    Texture animated = previewStage.Course(trackId, courseLine, pointToPoint, elapsed * 65f, elapsed);
+                    Tile(new Rect(535, 102, 237, 159), animated ?? Texture("route-" + trackId),
                         Color.clear, ScaleMode.ScaleToFit);
                 }
-                Checkers(543, 271, Cream);
-                Text(new Rect(574, 261, 101, 28), "Start / finish", 13, Cream);
+                if (pointToPoint)
+                {
+                    Fill(new Rect(543, 269, 12, 4), Cream);
+                    Text(new Rect(560, 261, 42, 28), "Start", 13, Cream);
+                    Checkers(607, 269, Cream);
+                    Text(new Rect(637, 261, 51, 28), "Finish", 13, Cream);
+                }
+                else
+                {
+                    Checkers(543, 271, Cream);
+                    Text(new Rect(574, 261, 101, 28), "Start / finish", 13, Cream);
+                }
                 Button("motion", new Rect(690, 261, 76, 28), paused ? "Play" : "Pause", () => paused = !paused);
             }
             else Text(new Rect(541, 125, 226, 95), track.PreviewMetadata, 15, Cream, wrap: true);
             if (readOnly) Text(new Rect(541, 291, 230, 15), "Track set by host", 12, Cream, true);
-            for (int i = first; i < Mathf.Min(first + 3, tracks.Count); i++)
+            for (int i = first; i < end; i++)
             {
                 TrackDefinition entry = tracks[i];
+                string id = "track-" + entry.Id;
+                focusLinks[(id, Vector2.left)] = "track-" + tracks[Mathf.Max(0, i - 1)].Id;
+                focusLinks[(id, Vector2.right)] = "track-" + tracks[Mathf.Min(tracks.Count - 1, i + 1)].Id;
                 var rect = new Rect(20 + (i - first) * 257, 323, 245, 69);
-                bool focus = Target("track-" + entry.Id, rect, _ =>
+                bool focus = Target(id, rect, _ =>
                 {
                     if (!readOnly && canCommit && entry.IsAvailable) commit(entry.Id);
                 });
@@ -313,12 +352,23 @@ namespace Presentation
                 Text(new Rect(rect.x + 76, rect.y + 37, 161, 22), !entry.IsAvailable ? "Unavailable" :
                     entry.Id == selectedId ? "Selected" : TrackHint(entry.Id), 12, Ink);
             }
-            if (tracks.Count > 3)
+            if (first > 0)
             {
-                if (first > 0) Button("prev", new Rect(22, 391, 113, 21), "‹ More tracks", () =>
-                    SetFocus(key, "track-" + tracks[first - 1].Id));
-                if (first + 3 < tracks.Count) Button("next", new Rect(640, 391, 138, 21), "More tracks ›", () =>
-                    SetFocus(key, "track-" + tracks[first + 3].Id));
+                string firstTrack = "track-" + tracks[first].Id;
+                string previousTrack = "track-" + tracks[first - 1].Id;
+                Button("prev", new Rect(22, 391, 151, 21), "‹ Previous tracks", () => SetFocus(key, previousTrack));
+                focusLinks[(firstTrack, ScreenDown)] = "prev";
+                focusLinks[("prev", Vector2.left)] = previousTrack;
+                focusLinks[("prev", Vector2.right)] = focusLinks[("prev", ScreenUp)] = firstTrack;
+            }
+            if (end < tracks.Count)
+            {
+                string lastTrack = "track-" + tracks[end - 1].Id;
+                string nextTrack = "track-" + tracks[end].Id;
+                Button("next", new Rect(640, 391, 138, 21), "More tracks ›", () => SetFocus(key, nextTrack));
+                focusLinks[(lastTrack, ScreenDown)] = "next";
+                focusLinks[("next", Vector2.right)] = nextTrack;
+                focusLinks[("next", Vector2.left)] = focusLinks[("next", ScreenUp)] = lastTrack;
             }
             Footer(readOnly ? "View track" : "Choose Track", back: false);
             Button("back", new Rect(556, 416, 128, 28), "B / Esc  Back", back);
@@ -326,12 +376,16 @@ namespace Presentation
 
         public void DrawCars(string key, string context, VehicleFamilyId selected, string handling, string status,
             Action<VehicleFamilyId> choose, Action modelC, Action modelD, string primary, Action start, bool canStart, Action back,
-            Action cycleOpponents = null, int opponentCount = 0)
+            Action cycleOpponents = null, int opponentCount = 0, Action cycleLaps = null, int lapCount = 0)
         {
             ScreenPage(key, "CHOOSE CAR", context);
+            string anchor = PickerAnchor("car-");
             VehicleFamilyId preview = selected;
             for (int i = 0; i < VehicleFamilyCatalog.Count; i++)
-                if (Focus == "car-" + i || Hovered(new Rect(46 + i * 116, 309, 107, 92))) preview = (VehicleFamilyId)i;
+                if (anchor == "car-" + i) preview = (VehicleFamilyId)i;
+            VehicleFamilyId carouselPosition = preview;
+            for (int i = 0; i < VehicleFamilyCatalog.Count; i++)
+                if (Hovered(new Rect(46 + i * 116, 311, 109, 89))) preview = (VehicleFamilyId)i;
             Rect turntable = new Rect(20, 62, 518, 239);
             Tile(turntable, Texture("Art/Stage8/CuttingMatRoad", false), Green);
             Fill(turntable, new Color(0, 0, 0, .20f));
@@ -343,7 +397,10 @@ namespace Presentation
             {
                 var id = (VehicleFamilyId)i;
                 var box = new Rect(46 + i * 116, 311, 109, 89);
-                bool focus = Target("car-" + i, box, _ => choose(id));
+                string target = "car-" + i;
+                focusLinks[(target, Vector2.left)] = "car-" + (int)VehicleFamilyCatalog.Wrap(id, -1);
+                focusLinks[(target, Vector2.right)] = "car-" + (int)VehicleFamilyCatalog.Wrap(id, 1);
+                bool focus = Target(target, box, _ => choose(id));
                 if (focus) Border(new Rect(box.x - 3, box.y - 3, box.width + 6, box.height + 6), Orange, 2);
                 Texture2D packaging = Texture("box-" + FamilyAsset(id));
                 if (packaging != null) Tile(box, packaging, Color.clear, ScaleMode.ScaleToFit);
@@ -359,11 +416,10 @@ namespace Presentation
                 }
             }
             Button("prev", new Rect(20, 340, 24, 37), "<", () =>
-                SetFocus(key, "car-" + (int)VehicleFamilyCatalog.Wrap(preview, -1)));
+                SetFocus(key, "car-" + (int)VehicleFamilyCatalog.Wrap(carouselPosition, -1)));
             Button("next", new Rect(512, 340, 25, 37), ">", () =>
-                SetFocus(key, "car-" + (int)VehicleFamilyCatalog.Wrap(preview, 1)));
+                SetFocus(key, "car-" + (int)VehicleFamilyCatalog.Wrap(carouselPosition, 1)));
             Card(new Rect(550, 62, 230, 341), Cream);
-            Tape(new Rect(570, 55, 87, 16));
             Text(new Rect(566, 74, 200, 46), VehicleFamilyCatalog.GetPublicLabel(preview), 36, Ink, true);
             Text(new Rect(567, 121, 207, 24), "CAR FAMILY  /  APPEARANCE ONLY", 11, Rust, true);
             Fill(new Rect(565, 150, 200, 2), Ink);
@@ -378,7 +434,13 @@ namespace Presentation
             }
             else Text(new Rect(565, 215, 200, 56), handling, 15, Ink, true, wrap: true);
             if (cycleOpponents != null)
-                Button("ai", new Rect(565, 287, 200, 29), $"AI opponents  ·  {opponentCount}", cycleOpponents);
+            {
+                string label = cycleLaps == null ? "AI opponents" : "AI rivals";
+                Button("ai", new Rect(565, 287, cycleLaps == null ? 200 : 121, 29),
+                    $"{label} · {opponentCount}", cycleOpponents);
+            }
+            if (cycleLaps != null)
+                Button("laps", new Rect(693, 287, 72, 29), $"Laps · {lapCount}", cycleLaps, fontSize: 13);
             if (!string.IsNullOrEmpty(status))
                 Text(new Rect(565, 318, 200, 34), status, 12, Rust, true, wrap: true);
             Button("primary", new Rect(565, 355, 200, 34), primary, start, canStart);

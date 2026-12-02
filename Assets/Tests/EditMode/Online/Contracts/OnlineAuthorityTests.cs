@@ -141,6 +141,51 @@ namespace ReReVolt.Tests.Online
             Assert.That(lobby.Snapshot().Racers[2].Ready, Is.True);
         }
 
+        [Test] public void OnlyHostCanSetCircuitLapsAndTrackChangeRestoresDefault()
+        {
+            lobby = new OnlineLobbyAuthority("host", 12, new[] { "a", "b" }, "a",
+                supportsLapOverride: track => track == "a");
+            lobby.AdmitPeer("friend");
+            ReadyAll();
+            var command = new LobbyCommand { Action = LobbyAction.SetLaps, LapOverride = 5 };
+            Assert.That(Apply("friend", command), Is.EqualTo(OnlineError.NotHost));
+            Assert.That(Apply("host", command), Is.EqualTo(OnlineError.None));
+            var configured = lobby.Snapshot();
+            Assert.That(configured.LapOverride, Is.EqualTo(5));
+            Assert.That(Array.TrueForAll(configured.Racers, racer => !racer.Ready), Is.True);
+            Start();
+            Assert.That(lobby.Snapshot().LapOverride, Is.EqualTo(5));
+            lobby.CompleteRace();
+            Apply("host", new LobbyCommand { Action = LobbyAction.Rematch });
+            Apply("host", new LobbyCommand { Action = LobbyAction.SelectTrack, TrackId = "b" });
+            Assert.That(lobby.Snapshot().LapOverride, Is.Zero);
+            Assert.That(Apply("host", command), Is.EqualTo(OnlineError.InvalidCommand));
+        }
+
+        [Test] public void LobbyChatIsBoundedAndKeepsReadyRacersReady()
+        {
+            lobby.AdmitPeer("friend");
+            ReadyAll();
+            ulong revision = lobby.Revision;
+            var command = new LobbyCommand { Action = LobbyAction.SendChat, Message = "\n" };
+            Assert.That(Apply("friend", command), Is.EqualTo(OnlineError.InvalidCommand));
+            command.Message = "ready";
+            Assert.That(Apply("intruder", command), Is.EqualTo(OnlineError.UnknownPeer));
+            for (int i = 0; i <= OnlineLobbyAuthority.MaximumChatLines; i++)
+            {
+                command.Message = $" Message {i} ";
+                Assert.That(Apply("friend", command), Is.EqualTo(OnlineError.None));
+            }
+            LobbySnapshot snapshot = lobby.Snapshot();
+            Assert.That(snapshot.Revision, Is.EqualTo(revision));
+            Assert.That(Array.TrueForAll(snapshot.Racers, racer => racer.Ready), Is.True);
+            Assert.That(snapshot.Chat.Length, Is.EqualTo(OnlineLobbyAuthority.MaximumChatLines));
+            Assert.That(snapshot.Chat[0].Peer, Is.EqualTo("friend"));
+            Assert.That(snapshot.Chat[0].Message, Is.EqualTo("Message 1"));
+            snapshot.Chat[0].Message = "changed";
+            Assert.That(lobby.Snapshot().Chat[0].Message, Is.EqualTo("Message 1"));
+        }
+
         [Test] public void RematchRetainsIdsAndTrackButRequiresRenewedReadiness()
         {
             lobby.AdmitPeer("friend");

@@ -120,7 +120,7 @@ namespace Tests.PlayMode
             Assert.That(presentation.PortraitAtlasAvailable, Is.False);
             Assert.That(presentation.LobbyPortraitCount, Is.Zero);
             Assert.That(presentation.HudPortraitCount, Is.Zero);
-            Assert.That(presentation.GetComponentsInChildren<RawImage>(true), Is.Empty);
+            Assert.That(FindPortraits(), Is.Empty);
             Assert.That(FindText("PlayersAndControls"), Does.Contain("P1  KEYBOARD  MODEL D  READY  TOURING   MICA"));
             Assert.That(FindHudText(0), Does.Contain("MICA"));
         }
@@ -193,7 +193,7 @@ namespace Tests.PlayMode
                 Assert.That(lobbyPortrait.uvRect, Is.EqualTo(persona.PortraitUv));
                 Assert.That(hudPortrait.uvRect, Is.EqualTo(persona.PortraitUv));
                 Assert.That(lobbyPortrait.rectTransform.sizeDelta, Is.EqualTo(new Vector2(32f, 32f)));
-                Vector2 expectedPortraitSize = playerCount == LocalPlayerRules.MaximumPlayers
+                Vector2 expectedPortraitSize = playerCount >= 3
                     ? new Vector2(64f, 64f)
                     : new Vector2(88f, 88f);
                 Assert.That(hudPortrait.rectTransform.sizeDelta, Is.EqualTo(expectedPortraitSize));
@@ -207,7 +207,7 @@ namespace Tests.PlayMode
                 Assert.That(viewport.anchorMin, Is.EqualTo(new Vector2(expected.X, expected.Y)));
                 Assert.That(viewport.anchorMax,
                     Is.EqualTo(new Vector2(expected.X + expected.Width, expected.Y + expected.Height)));
-                Vector2 expectedBadgeSize = playerCount == LocalPlayerRules.MaximumPlayers
+                Vector2 expectedBadgeSize = playerCount >= 3
                     ? new Vector2(420f, 88f)
                     : new Vector2(540f, 108f);
                 Assert.That(badge.sizeDelta, Is.EqualTo(expectedBadgeSize));
@@ -217,7 +217,7 @@ namespace Tests.PlayMode
                     Is.LessThan(expected.Height * 1080f), "HUD badge must stay inside its viewport height.");
             }
 
-            foreach (RawImage portrait in presentation.GetComponentsInChildren<RawImage>(true))
+            foreach (RawImage portrait in FindPortraits())
                 Assert.That(portrait.texture, Is.SameAs(foundersAtlas),
                     "Every default-slot portrait must share the founders atlas texture.");
         }
@@ -225,7 +225,7 @@ namespace Tests.PlayMode
         private void AssertExactUiOwnership(params int[] occupiedSlots)
         {
             Transform[] allTransforms = presentation.GetComponentsInChildren<Transform>(true);
-            RawImage[] allPortraits = presentation.GetComponentsInChildren<RawImage>(true);
+            RawImage[] allPortraits = FindPortraits();
             int hudRootCount = 0;
             int lobbyPortraitCount = 0;
             int hudPortraitCount = 0;
@@ -277,6 +277,9 @@ namespace Tests.PlayMode
             return null;
         }
 
+        private RawImage[] FindPortraits() => System.Array.FindAll(presentation.GetComponentsInChildren<RawImage>(true),
+            image => image.name.StartsWith("LobbyPortrait_") || image.name.StartsWith("HudPortrait_"));
+
         private RectTransform FindRect(string objectName)
         {
             foreach (RectTransform rect in presentation.GetComponentsInChildren<RectTransform>(true))
@@ -296,7 +299,7 @@ namespace Tests.PlayMode
         private string FindHudText(int playerIndex)
         {
             RectTransform viewport = FindRect($"Player_{playerIndex + 1}_HUD");
-            TextMeshProUGUI label = viewport.GetComponentInChildren<TextMeshProUGUI>(true);
+            TextMeshProUGUI label = viewport.Find("WorkshopLabel/RaceData").GetComponent<TextMeshProUGUI>();
             Assert.That(label, Is.Not.Null);
             return label.text;
         }

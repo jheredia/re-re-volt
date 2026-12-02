@@ -78,6 +78,7 @@ namespace Presentation
             public bool PreserveSourceMaterial;
             public GameObject OutlineObject;
             public Renderer OutlineRenderer;
+            public LODGroup OutlineLodGroup;
             public float OutlineWidth;
         }
 
@@ -180,7 +181,7 @@ namespace Presentation
                 return false;
 
             RestoreClean(registration);
-            DestroyOwnedObject(registration.OutlineObject);
+            RemoveOutline(registration);
             registrations.Remove(renderer);
             return true;
         }
@@ -202,7 +203,7 @@ namespace Presentation
             {
                 Renderer key = staleRenderers[i];
                 if (!registrations.TryGetValue(key, out Registration registration)) continue;
-                DestroyOwnedObject(registration.OutlineObject);
+                RemoveOutline(registration);
                 if (registrations.Remove(key)) removed++;
             }
             staleRenderers.Clear();
@@ -436,7 +437,49 @@ namespace Presentation
             outline.SetActive(mode == VisualStyleMode.FullInk);
             registration.OutlineObject = outline;
             registration.OutlineRenderer = outlineRenderer;
+            LODGroup group = registration.Renderer.GetComponentInParent<LODGroup>();
+            if (UpdateOutlineLods(group, registration.Renderer, outlineRenderer, add: true))
+                registration.OutlineLodGroup = group;
             SetOutlineMaterials(registration);
+        }
+
+        private static bool UpdateOutlineLods(LODGroup group, Renderer source, Renderer outline, bool add)
+        {
+            if (group == null || (add && outline == null)) return false;
+
+            bool changed = false;
+            LOD[] lods = group.GetLODs();
+            for (int i = 0; i < lods.Length; i++)
+            {
+                Renderer[] renderers = lods[i].renderers;
+                int index = Array.IndexOf(renderers, add ? source : outline);
+                if (index < 0) continue;
+
+                var revised = new Renderer[renderers.Length + (add ? 1 : -1)];
+                if (add)
+                {
+                    Array.Copy(renderers, revised, renderers.Length);
+                    revised[^1] = outline;
+                }
+                else
+                {
+                    Array.Copy(renderers, revised, index);
+                    Array.Copy(renderers, index + 1, revised, index, revised.Length - index);
+                }
+
+                lods[i].renderers = revised;
+                changed = true;
+            }
+
+            if (changed) group.SetLODs(lods);
+            return changed;
+        }
+
+        private static void RemoveOutline(Registration registration)
+        {
+            UpdateOutlineLods(registration.OutlineLodGroup, registration.Renderer, registration.OutlineRenderer,
+                add: false);
+            DestroyOwnedObject(registration.OutlineObject);
         }
 
         private static void ValidateOutlineSupport(Renderer renderer, bool outlineEligible)
@@ -478,7 +521,7 @@ namespace Presentation
             foreach (Registration registration in registrations.Values)
             {
                 RestoreClean(registration);
-                DestroyOwnedObject(registration.OutlineObject);
+                RemoveOutline(registration);
             }
             registrations.Clear();
 

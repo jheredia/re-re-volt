@@ -90,7 +90,7 @@ namespace Tests.EditMode
         }
 
         [Test]
-        public void DirectionAwareDriveSwitchesPromptlyBelowThresholdAndHonorsNeutralAndSpeedCap()
+        public void DirectionAwareDriveSwitchesPromptlyBelowThresholdAndKeepsTorqueAtTheSpeedCap()
         {
             DirectionAwareDriveDecision switching = DirectionAwareWheelColliderModel.EvaluateDrive(
                 1f, 0f, -.5f, .5f, 25f);
@@ -105,7 +105,27 @@ namespace Tests.EditMode
 
             DirectionAwareDriveDecision capped = DirectionAwareWheelColliderModel.EvaluateDrive(
                 1f, 0f, 25f, 25f, 25f);
-            Assert.That(capped.MotorInput, Is.Zero);
+            DirectionAwareDriveDecision overspeed = DirectionAwareWheelColliderModel.EvaluateDrive(
+                1f, 0f, 30f, 30f, 25f);
+            Assert.That(capped.MotorInput, Is.EqualTo(1f));
+            Assert.That(overspeed.MotorInput, Is.EqualTo(1f));
+        }
+
+        [TestCase(0f)]
+        [TestCase(25f)]
+        [TestCase(-25f)]
+        public void TravelSpeedCapRetainsDirectionAndNormalVelocity(float slope)
+        {
+            Vector3 normal = Quaternion.Euler(slope, 0f, 0f) * Vector3.up;
+            Vector3 travel = Quaternion.Euler(slope, 0f, 0f) * new Vector3(8f, 0f, 40f);
+            Vector3 velocity = travel + normal * 5f;
+            Vector3 limited = DirectionAwareWheelColliderModel.LimitTravelSpeed(velocity, normal, 120f / 3.6f);
+            Assert.That(Vector3.ProjectOnPlane(limited, normal).magnitude,
+                Is.EqualTo(120f / 3.6f).Within(.001f));
+            Assert.That(Vector3.Angle(Vector3.ProjectOnPlane(limited, normal), travel), Is.LessThan(.02f));
+            Assert.That(Vector3.Dot(limited, normal), Is.EqualTo(5f).Within(.001f));
+            Assert.That(DirectionAwareWheelColliderModel.LimitTravelSpeed(travel * .5f, normal, 120f / 3.6f),
+                Is.EqualTo(travel * .5f));
         }
 
         [Test]

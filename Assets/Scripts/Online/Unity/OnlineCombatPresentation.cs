@@ -15,6 +15,7 @@ namespace ReReVolt.Online.Unity
             internal GameObject Object;
             internal Transform OilMarker;
             internal Vector3 From, To;
+            internal Vector3 Direction;
             internal double ReceivedAt;
             internal float BlendSeconds;
         }
@@ -111,13 +112,13 @@ namespace ReReVolt.Online.Unity
             {
                 seen.Add(weapon.Id);
                 Vector3 position = new Vector3(weapon.Position.X, weapon.Position.Y, weapon.Position.Z);
+                Vector3 direction = new(weapon.Direction.X, weapon.Direction.Y, weapon.Direction.Z);
+                Quaternion rotation = weapon.Kind == WeaponKind.Bolt
+                    ? Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction);
                 if (!weaponViews.TryGetValue(weapon.Id, out WeaponView view))
                 {
                     var visual = new GameObject("Online " + weapon.Kind + " " + weapon.Id);
                     visual.transform.SetParent(root.transform, false);
-                    Vector3 direction = new(weapon.Direction.X, weapon.Direction.Y, weapon.Direction.Z);
-                    Quaternion rotation = weapon.Kind == WeaponKind.Bolt
-                        ? Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction);
                     visual.transform.SetPositionAndRotation(position, rotation);
                     Transform oilMarker = art.BuildLive(visual.transform, weapon.Kind, CombatTuning.OilRadius);
                     view = new WeaponView { Object = visual, OilMarker = oilMarker, From = position, To = position };
@@ -128,8 +129,10 @@ namespace ReReVolt.Online.Unity
                 Advance(view, now);
                 view.From = view.Object.transform.position;
                 view.To = position;
+                view.Direction = direction;
+                view.BlendSeconds = view.ReceivedAt > 0d
+                    ? Mathf.Clamp((float)(now - view.ReceivedAt), .05f, .1f) : .05f;
                 view.ReceivedAt = now;
-                view.BlendSeconds = .05f;
             }
             // The host's snapshot is a complete bounded set, so absent IDs expire without a separate RPC.
             stale.Clear();
@@ -193,7 +196,16 @@ namespace ReReVolt.Online.Unity
         private void LateUpdate()
         {
             double now = Time.realtimeSinceStartupAsDouble;
-            foreach (WeaponView view in weaponViews.Values) Advance(view, now);
+            foreach (WeaponView view in weaponViews.Values)
+            {
+                Advance(view, now);
+                if (view.Object != null && view.OilMarker == null)
+                {
+                    Transform model = view.Object.transform;
+                    model.rotation = CombatWeaponArt.SmoothFireworkRotation(model.rotation, view.Direction,
+                        Time.unscaledDeltaTime);
+                }
+            }
             for (int i = 0; i < wallSparks.Length; i++)
                 if (wallSparks[i] != null && wallSparks[i].activeSelf && now >= sparkExpiry[i])
                     wallSparks[i].SetActive(false);

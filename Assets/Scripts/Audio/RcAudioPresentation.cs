@@ -470,8 +470,7 @@ namespace AudioPresentation
 
         private void OnWeaponResolved(WeaponResolvedPresentationPayload payload)
         {
-            if (race.RaceRunning && (payload.AcceptedHit ||
-                (payload.Kind == WeaponKind.Bolt && payload.Collider != null)))
+            if (race.RaceRunning && (payload.AcceptedHit || payload.Kind == WeaponKind.Bolt))
                 TryPlayPlayerCue(payload.Kind == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.OilHit,
                     payload.TargetPlayerIndex >= 0 ? payload.TargetPlayerIndex : payload.SourcePlayerIndex);
         }
@@ -532,18 +531,14 @@ namespace AudioPresentation
             }
             if (now < nextSurfaceAt[slot]) return;
             nextSurfaceAt[slot] = now + .32f + slot * .015f;
-            if (!TryFindSurface(vehicle, out AudioCueId tireCue))
-            {
-                skidding[slot] = false;
-                SurfaceClassificationMissCount++;
-                return;
-            }
-            bool drift = vehicle.IsDrifting;
+            bool drift = vehicle.HasTireScrub;
             float speed = Mathf.Clamp01(vehicle.CurrentSpeed / referenceTopSpeedKph);
             if (drift != skidding[slot])
                 TryPlayPlayerCue(drift ? AudioCueId.SkidStart : AudioCueId.SkidEnd, slot);
             skidding[slot] = drift;
-            TryPlayPlayerCue(tireCue, slot, .4f + speed * .6f);
+            if (TryFindSurface(vehicle, out AudioCueId tireCue))
+                TryPlayPlayerCue(tireCue, slot, .4f + speed * .6f);
+            else SurfaceClassificationMissCount++;
             if (drift) TryPlayPlayerCue(AudioCueId.SkidScrub, slot, .4f + speed * .6f);
         }
 

@@ -24,6 +24,18 @@
             "overridesBuiltIn": true
         },
         {
+            "id": "rio-claro-descent",
+            "displayName": "RÍO CLARO DESCENT",
+            "description": "MAULE FOREST, ROCK LEDGE AND RÍO CLARO BRIDGE",
+            "previewMetadata": "1.71 KM / 150 M DROP / FOREST DESCENT",
+            "scenePath": "Assets/Scenes/CustomTracks/rio-claro-descent/Track_rio-claro-descent.unity",
+            "contentRevision": "rio-claro-v8",
+            "lapCount": 1,
+            "raceFormat": 1,
+            "orderedCheckpointCount": 10,
+            "overridesBuiltIn": false
+        },
+        {
             "id": "sunset-patio-sweep",
             "displayName": "SUNSET PATIO SWEEP",
             "description": "CAFÉ PROMENADE, TIMBER CREST AND PLANTER CUT",

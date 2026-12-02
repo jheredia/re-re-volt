@@ -24,11 +24,11 @@ four-player race before accepting a new baseline.
 | Desired change | Code location | What to adjust |
 | --- | --- | --- |
 | Acceleration strength | `Assets/Scripts/Vehicle/VehicleController.cs` | `maxMotorTorque` (`800`). Raise for stronger acceleration; lower for gentler starts. |
-| Top speed | `Assets/Scripts/Vehicle/VehicleController.cs` | `maxSpeed` (`25` metres/second). The HUD does not currently display speed. |
+| Top speed | `Assets/Resources/ClubVehiclePhysics.prefab` / `VehicleController.maxSpeed` | `33.333332` metres/second (120 km/h). The fixed-step travel limiter caps speed along the road, not motor torque or jump velocity. |
 | Brake strength | `Assets/Scripts/Vehicle/VehicleController.cs` | `maxBrakeTorque` (`2000`). |
 | Steering angle/rate | `Assets/Scripts/Vehicle/VehicleController.cs` | `maxSteerAngle` (`35`) and `steerSpeed` (`5`). |
 | Drift grip | `Assets/Scripts/Vehicle/VehicleController.cs` | `normalRearGrip` (`1.5`), `driftRearGrip` (`0.4`), and `driftThreshold` (`0.8`). Lower drift grip means a looser slide. |
-| Stability | `Assets/Scripts/Vehicle/VehicleController.cs` | `downforce` (`50`) and `centerOfMassOffset` (`0, -0.2, 0`). |
+| Stability | `Assets/Scripts/Vehicle/VehicleController.cs`, `ArcadeGlancingCollision.cs` | `downforce` (`50`), `centerOfMassOffset` (`0, -0.2, 0`), smoothed road-normal assists, and grounded side-impact lift and tilt limits. |
 | Vehicle mass/suspension | `Assets/Scripts/Vehicle/PrototypeVehicleFactory.cs` | Rigidbody mass/collision mode and `CreateWheel` radius, spring, damper, suspension distance. |
 | Controller bindings | `Assets/Scripts/Core/InputHandler.cs` | Trigger/stick/button reads in `Update`. Preserve per-`InputUser` pairing; never replace these with `Gamepad.current`. |
 | Keyboard bindings | `Assets/Scripts/Core/InputHandler.cs` | Enter joins/confirms, Escape pauses/backs/leaves, WASD or arrows drive, Shift brakes/drifts, Space fires, and R recovers. Preserve exactly one keyboard-owned `InputUser`; never add a global fallback. |
@@ -39,6 +39,12 @@ four-player race before accepting a new baseline.
 | Split-screen layout | `Assets/Scripts/RaceRules/LocalPlayerRules.cs` | `GetViewport`; keep the exact layout tests updated. |
 | Automatic fall recovery | `Assets/Scripts/Vehicle/VehicleRecovery.cs` | Fall threshold (`15` below grid), retry cooldown (`0.5`), clearance extents, ground clearance, and search offsets in `TryFindClearPose`. |
 | Grid spacing/facing | `Assets/Scripts/Presentation/PrototypeCircuitBuilder.cs` | `GridPositions` and `GetGridPose`. Keep four safe, separated poses. |
+
+C and D share the physics prefab today. Future vehicle-family handling profiles
+can supply per-car speed caps, motor torque, steering and grip while continuing
+to use the same drive and collision implementation for players and AI. The
+steering response reference remains 25 m/s (or the lower authored cap) so changing
+the top speed alone does not shift existing steering-assist thresholds.
 
 ## Stage 3 — Circuit and presentation
 

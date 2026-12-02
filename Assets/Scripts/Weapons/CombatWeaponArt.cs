@@ -61,6 +61,12 @@ namespace Weapons
             return can;
         }
 
+        public static Quaternion SmoothFireworkRotation(Quaternion rotation, Vector3 direction, float delta)
+        {
+            float blend = 1f - Mathf.Exp(-24f * delta);
+            return Quaternion.SlerpUnclamped(rotation, Quaternion.LookRotation(direction), blend);
+        }
+
         public static void ShowOilArming(Transform can, float age, float armingDelay)
         {
             float progress = armingDelay > 0f ? Mathf.Clamp01(age / armingDelay) : 1f;

@@ -95,6 +95,29 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OutlineUsesTheSameLodAsItsSource()
+        {
+            Renderer near = CreateRenderer("Near", sourceA);
+            Renderer far = CreateRenderer("Far", sourceA);
+            LODGroup group = root.AddComponent<LODGroup>();
+            group.SetLODs(new[] { new LOD(.25f, new[] { near }), new LOD(.05f, new[] { far }) });
+
+            controller.SetMode(VisualStyleMode.FullInk);
+            controller.RegisterRenderer(near, true);
+            Renderer outline = near.transform.Find("Near_InkOutline").GetComponent<Renderer>();
+            Assert.That(group.GetLODs()[0].renderers, Is.EqualTo(new[] { near, outline }));
+            Assert.That(group.GetLODs()[1].renderers, Is.EqualTo(new[] { far }));
+
+            controller.SetMode(VisualStyleMode.InkLite);
+            Assert.That(outline.gameObject.activeSelf, Is.False);
+            Assert.That(controller.UnregisterRenderer(near), Is.True);
+            Assert.That(group.GetLODs()[0].renderers, Is.EqualTo(new[] { near }));
+            Assert.That(group.GetLODs()[1].renderers, Is.EqualTo(new[] { far }));
+            yield return null;
+            Assert.That(near.transform.Find("Near_InkOutline"), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator SourceUpdateAppliesCurrentModeAndControllerCleanupRestoresLatestSource()
         {
             Renderer renderer = CreateRenderer("Mutable", sourceA);

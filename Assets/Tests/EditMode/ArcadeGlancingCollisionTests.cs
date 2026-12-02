@@ -74,5 +74,38 @@ namespace Tests.EditMode
                 after, Vector3.left, out Vector3 result), Is.False);
             Assert.That(result, Is.EqualTo(after));
         }
+
+        [Test]
+        public void DownhillGrindRestoresSpeedAlongTheRoadNotHorizontally()
+        {
+            Quaternion slope = Quaternion.Euler(25f, 0f, 0f);
+            Vector3 normal = slope * Vector3.up;
+            Vector3 before = slope * new Vector3(2f, 0f, 10f);
+            WallImpactKind result = ArcadeGlancingCollision.Resolve(before, Vector3.zero, Vector3.left,
+                normal, out Vector3 restored);
+            Assert.That(result, Is.EqualTo(WallImpactKind.Grind));
+            Assert.That(Vector3.Dot(restored, normal), Is.Zero.Within(.001f));
+            Assert.That(Vector3.Dot(restored, slope * Vector3.forward), Is.GreaterThan(7f));
+        }
+
+        [Test]
+        public void GroundedSideImpactLimitsAddedLiftAndTiltWithoutChangingTravelOrYaw()
+        {
+            Vector3 normal = Quaternion.Euler(25f, 0f, 0f) * Vector3.up;
+            Vector3 travel = Vector3.ProjectOnPlane(new Vector3(0f, 0f, 15f), normal);
+            Vector3 rising = travel + normal * 2f;
+            Vector3 bounced = travel + normal * 9f;
+            Vector3 limited = ArcadeGlancingCollision.LimitImpactLift(rising, bounced, normal);
+            Assert.That(Vector3.Dot(limited, normal), Is.EqualTo(2.6f).Within(.001f));
+            Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(limited, normal), travel), Is.LessThan(.001f));
+            Assert.That(ArcadeGlancingCollision.LimitImpactLift(rising, travel - normal * 3f, normal),
+                Is.EqualTo(travel - normal * 3f));
+
+            Vector3 yaw = normal * 3f;
+            Vector3 angular = yaw + Vector3.right * 8f;
+            limited = ArcadeGlancingCollision.LimitImpactTilt(Vector3.zero, angular, normal);
+            Assert.That(Vector3.Dot(limited, normal), Is.EqualTo(3f).Within(.001f));
+            Assert.That(Vector3.ProjectOnPlane(limited, normal).magnitude, Is.EqualTo(1.5f).Within(.001f));
+        }
     }
 }

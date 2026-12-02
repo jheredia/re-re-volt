@@ -11,6 +11,7 @@ namespace Presentation
     [DisallowMultipleComponent]
     public sealed class LocalRaceSpectator : MonoBehaviour
     {
+        internal const float FinishHoldSeconds = 1.15f;
         private RaceManager race;
         private VehicleManager humans;
         private AIManager bots;
@@ -39,6 +40,9 @@ namespace Presentation
                 Time.timeScale <= 0f || humans == null) return;
             foreach (LocalPlayer owner in humans.Players)
             {
+                if (race.RaceFormat == TrackRaceFormat.PointToPoint && owner.Racer.IsFinished &&
+                    watchedTargets[owner.PlayerIndex] == null && !IsHoldingFinish(race, owner.Racer))
+                    RefreshFinishedViews();
                 if (!owner.Racer.IsFinished || !owner.IsConnected || !owner.User.valid) continue;
                 foreach (InputDevice device in owner.User.pairedDevices)
                 {
@@ -59,7 +63,8 @@ namespace Presentation
                 humans == null || playerIndex < 0 || playerIndex >= selectedTargets.Length) return false;
             foreach (LocalPlayer owner in humans.Players)
             {
-                if (owner.PlayerIndex != playerIndex || !owner.Racer.IsFinished) continue;
+                if (owner.PlayerIndex != playerIndex || !owner.Racer.IsFinished ||
+                    IsHoldingFinish(race, owner.Racer)) continue;
                 RacerState current = watchedTargets[playerIndex];
                 RacerState next = FindNextUnfinished(owner.Racer, current?.CurrentPosition ?? -1);
                 if (next == null || next == current) return false;
@@ -100,7 +105,7 @@ namespace Presentation
         {
             foreach (LocalPlayer owner in humans.Players)
             {
-                if (!owner.Racer.IsFinished || owner.ChaseCamera == null) continue;
+                if (!owner.Racer.IsFinished || owner.ChaseCamera == null || IsHoldingFinish(race, owner.Racer)) continue;
                 int slot = owner.PlayerIndex;
                 RacerState chosen = selectedTargets[slot];
                 Transform target = FindVehicle(chosen);
@@ -112,14 +117,18 @@ namespace Presentation
                 }
                 if (target == null) continue;
                 watchedTargets[slot] = chosen;
-                owner.PresentationResponse?.SetSuspended(true);
                 if (owner.ChaseCamera.FollowTarget != target)
                 {
+                    owner.PresentationResponse?.SetSuspended(true);
                     owner.ChaseCamera.Initialize(target);
                     owner.Camera.GetComponent<NearCameraPresentationOcclusion>()?.Initialize(target);
                 }
             }
         }
+
+        internal static bool IsHoldingFinish(RaceManager race, RacerState racer) =>
+            racer.IsFinished && race.RaceFormat == TrackRaceFormat.PointToPoint &&
+            race.ElapsedTime - racer.FinishTime < FinishHoldSeconds;
 
         private RacerState FindNextUnfinished(RacerState owner, int afterPosition)
         {

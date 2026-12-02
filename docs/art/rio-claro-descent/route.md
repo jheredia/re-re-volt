@@ -1,10 +1,12 @@
 # Río Claro Descent
 
-After Hours RC Club · Revised route for approval · 30 November 2026
+After Hours RC Club · Unity course · 1 December 2026
 
-[Annotated overhead](overhead.png) · [Elevation, ledge jump, and bridge sections](elevation.png)
+[Approved overhead](overhead.png) · [Original elevation study](elevation.png) · [Editable Unity scene](../../../Assets/Scenes/CustomTracks/rio-claro-descent/Track_rio-claro-descent.unity)
 
-**1.71 km timed, 150 m net drop, 155 m cumulative descent, and 1:56–2:25 estimated in Model D.** The uphill gains 5 m over 60 m. The finish is on the far bank of the Río Claro, with 50 m of runout. Dimensions are Unity metres. Track stations measure plan distance along the primary paved line, and the finish is elevation zero.
+The diagrams capture the approved route layout. The tables below give the updated jump dimensions and bridge arrangement.
+
+**1.71 km timed, 150 m net drop, 155 m cumulative descent, and an original Model D estimate of 1:56–2:25.** The uphill gains 5 m over 60 m. The finish is on the far bank of the Río Claro, with 50 m of runout. Dimensions are Unity metres. Track stations measure plan distance along the primary paved line, and the finish is elevation zero.
 
 ## Site study
 
@@ -14,38 +16,39 @@ The reference pin is beside Camping Los Castaños off K-275 in Maule. Satellite 
 
 | Station | Width and driving line |
 | --- | --- |
-| **0–60 m · Town launch** | Start with four cars on an **8.6 m two-lane road**. Accelerate past low roofs and fences. **P1, 18–40 m**, is the passing zone before the first split. |
-| **60–159 m · Split A** | Two **5 m paved arms** wrap a planted island. A **3.2 m dirt line** runs through the middle, with two dirt kickers behind low brush. |
-| **159–650 m · Forest sweepers** | About **490 m** from the town merge to the hairpins, including the width tapers. The road stays **4.2 m** through the main forest section. Target **16–20 m/s** where the sweepers open up. Longer downhill arcs establish speed before the first braking zone. Low inside banks and pale gravel shoulders keep the road readable. The steepest planned average grade between profile stations is about **13%**. |
-| **650–828 m · Banked hairpins** | Widen to **about 8 m, two lanes**. Enter the right and left hairpins at **8–11 m/s**, with straight braking at **B1, 616–650 m**, and **B2, 720–744 m**. Blend **5–8° banking** into the outside lanes and keep the inside flatter. **P2, 798–824 m**, opens at the exit before the ledge fork. |
-| **828–993 m · Standalone rock ledge** | An **8.3 m paved road** sweeps below a parallel **3.2 m raised ledge**. Stay on pavement to carry momentum and pass at **P3, 876–938 m**, or take the optional ledge jump. Both lines rejoin well before the next gate. |
+| **0–60 m · Town launch** | Start with four cars on a **9.5 m two-lane launch** with a yellow dashed centre line. The width tapers before the first island. **P1, 18–40 m**, is the passing zone before the first split. |
+| **60–159 m · Split A** | Two **5 m paved arms** wrap a planted island. A **roughly 3.6 m dirt line** runs through the middle, with two dirt kickers behind low brush. |
+| **159–650 m · Forest sweepers** | About **490 m** from the town merge to the hairpins, including the width tapers. The main forest section has **3.6 m of pavement**, thin gravel shoulders and roughly **5.6 m between the barriers**. The rails open beside the recovery pockets and at the hairpin entry. Target **16–20 m/s** where the sweepers open up. Longer downhill arcs establish speed before the first braking zone. Low inside banks and pale gravel shoulders keep the road readable. The steepest planned average grade between profile stations is about **13%**. |
+| **650–828 m · Banked hairpins** | Widen to **about 9–9.3 m, two lanes**. Double yellow centre lines make the change visible at turn-in. Enter the right and left hairpins at **8–11 m/s**, with straight braking at **B1, 616–650 m**, and **B2, 720–744 m**. Blend **5–8° banking** into the outside lanes and keep the inside flatter. **P2, 798–824 m**, opens at the exit before the ledge fork. |
+| **828–993 m · Standalone rock ledge** | An **8.3 m paved road** sweeps below a parallel **roughly 4.3 m raised ledge**. Stay on pavement to carry momentum and pass at **P3, 876–938 m**, or take the optional ledge jump. Both lines rejoin well before the next gate. |
 | **993–1,115 m · Shelf bend** | Pine-dark rock and a low outside edge frame a wide paved sweep. Settle the car here after the ledge merge before choosing an island line. |
-| **1,115–1,233 m · Split B** | Two **about 5 m paved arms** wrap a rock island. The **3.2 m dirt center** has two smaller jumps, a mild off-camber transition, and a readable paved merge. |
-| **1,233–1,460 m · Dip, climb, bridge approach** | Descend to **+22.2 m** at 1,288 m, **climb 5 m over 60 m** with a rounded crest at 1,348 m, then descend toward the bridge. Keep the crest broad, with the turn and braking zone farther downhill. The approach settles to **4.2 m single lane**. **B3, 1,433–1,459 m**, is the straight brake window before choosing deck or arch. |
-| **1,460–1,524 m · Bridge** | Open to the **8.6 m two-lane deck**. Dodge the staggered roadwork blocks or take either raised **2.9 m** arch path to bypass all three. |
-| **1,524–1,706 m · Far bank** | A wide exit sweeper feeds a **120 m riverside straight** at **8.6 m**. Carry **17–20 m/s** toward the visible finish. **P4, 1,618–1,693 m**, is the widest sustained passing zone. |
-| **1,706–1,756 m · Runout** | Continue on a clear, nearly level **8.6 m two-lane road** for 50 m, then a gravel catch verge. |
+| **1,115–1,233 m · Split B** | Two **about 5 m paved arms** wrap a rock island. The **roughly 3.6 m dirt center** has two jumps, a mild off-camber transition, and a readable paved merge. |
+| **1,233–1,460 m · Dip, climb, bridge approach** | Descend to **+22.2 m** at 1,288 m, **climb 5 m over 60 m** with a rounded crest at 1,348 m, then descend toward the bridge. Keep the crest broad, with the turn and braking zone farther downhill. The approach settles to a **3.55 m single lane** with roughly **5.8 m between the rails** outside the recovery pocket. The rails and paint flare continuously into the bridge. **B3, 1,433–1,459 m**, is the straight brake window before choosing deck or arch. |
+| **1,460–1,524 m · Bridge** | Open to an **approximately 11.8 m two-lane deck**. Dodge the staggered roadwork blocks or take one of the two **roughly 3.6 m raised side lanes**. |
+| **1,524–1,706 m · Far bank** | The two-lane exit widens into a **120 m riverside straight** with approximately **9.4 m of pavement** and a dashed yellow centre line. Carry **17–20 m/s** toward the visible finish. **P4, 1,618–1,693 m**, is the widest sustained passing zone. |
+| **1,706–1,756 m · Runout** | Continue on a clear, nearly level **9.4 m two-lane road** for 50 m, then a gravel catch verge. |
 
-The projected 116–145 s comes from 14–17 s for the town and first island, 26–32 s for the forest, 15–19 s for the hairpins, 19–24 s for the ledge sector and shelf, 9–11 s for Split B, 16–21 s for the dip and approach, 6–8 s on the bridge, and 11–13 s on the far bank. Model D needs forward speed, grounded wheels, throttle, steering and a fresh brake press to start a drift. Release the brake in the connector before resetting the second drift. [Model D handling](../../../Assets/Scripts/Vehicle/HandlingModel.cs)
+The original 116–145 s projection used 14–17 s for the town and first island, 26–32 s for the forest, 15–19 s for the hairpins, 19–24 s for the ledge sector and shelf, 9–11 s for Split B, 16–21 s for the dip and approach, 6–8 s on the bridge, and 11–13 s on the far bank. Model D needs forward speed, grounded wheels, throttle, steering and a fresh brake press to start a drift. Release the brake in the connector before resetting the second drift. [Model D handling](../../../Assets/Scripts/Vehicle/HandlingModel.cs)
 
 ## Dirt lines and the restored ledge
 
-Both island dirt entries tuck behind low brush or stone in the shared apron. A break in the verge and a small club arrow cue each line. Give every jump a readable lip and receiver once a driver commits. The paved arms of Split A measure **99–101 m**, versus **88.5 m** on dirt. Split B’s arms measure **118–119 m**, versus **109.6 m** on dirt. Let skilled drivers gain a few tenths while keeping the paved routes predictable and competitive.
+Both island dirt entries tuck behind low brush or stone in the shared apron. A break in the verge and low reflector posts cue the line after turn-in. Give every jump a readable lip and receiver once a driver commits. The paved arms of Split A measure **99–101 m**, versus **88.5 m** on dirt. Split B’s arms measure **118–119 m**, versus **109.6 m** on dirt. Let skilled drivers gain a few tenths while keeping the paved routes predictable and competitive.
 
 | Jump | Clear gap | Target at lip | Starting geometry |
 | --- | ---: | ---: | --- |
-| **J1 · Town dirt** | 2.8 m | 10–13 m/s | +4° tangent, receiver about 0.28 m below the lip. |
-| **J2 · Town dirt** | 2.2 m | 10–13 m/s | +3.5° tangent after a slight dirt weave, receiver about 0.22 m below. |
-| **J3 · Standalone ledge** | 4.5 m | 12–16 m/s | Shape a 4 m takeoff in Unity with a +5° lip tangent. Give it an 11 m landing starting about 0.55 m lower and continuing downhill at about 6%. |
-| **J4 and J5 · Rock-island dirt** | 3.0 m each | 10–13 m/s | +4° tangent with the receiver about 0.28 m lower. Put the off-camber change between the recovery from J4 and the setup for J5. |
+| **J1 · Town dirt** | 6.8 m | 16–21 m/s | 8.2 m takeoff and an 11.3 m landing profile. |
+| **J2 · Town dirt** | 7.6 m | 17–22 m/s | 8.2 m takeoff and an 11.3 m landing profile. |
+| **J3 · Standalone ledge** | 10.8 m | 20–24 m/s | 11.2 m takeoff and a 19.4 m widened landing profile. |
+| **J4 · Rock-island dirt** | 8.1 m | 18–23 m/s | 8.2 m takeoff and an 11.3 m landing profile. |
+| **J5 · Rock-island dirt** | 8.5 m | 18–23 m/s | 8.2 m takeoff and an 11.3 m landing profile. |
 
-The ledge is now a separate line beside the wide shelf road. The branch is **155 m** in plan versus **166 m** on the main road through that sector. It travels along a raised rock shelf, crosses a drainage notch, then returns on a shallow merge. Keep the 11 m landing visible from takeoff and leave the passing zone on the pavement. A missed jump should enter a catch pocket away from traffic and recover through R5. Use R1 and R6 for missed jumps at the town and rock islands respectively.
+The ledge is a separate line beside the wide shelf road. A flush approach rises into a protected rock shelf, crosses a drainage notch, then rejoins on a shallow merge. The marked receiver stays straight before the exit bend. A missed jump lands in a shallow drainage swale beside the paved arm. Drivers can steer back out of it or use manual recovery at the last gate. Jump speeds are setup targets for Model D.
 
 ## Bridge
 
-A single-lane approach feeds an **8.6 m two-lane deck** and two distinct outboard ramp mouths. Each arch rises about **2.2 m** above the deck in a smooth crest over the **64 m span**. Keep the three choices visible before committing, with pale edges on the ramps, low outside rails, and a clear merge after the last obstacle.
+A **3.55 m single-lane approach** flares into an **approximately 11.8 m two-lane deck**. Its yellow edge lines follow the flare and a dashed centre resumes on the bridge deck. Two pale side lanes rise **1.85 m** above the deck and blend back into it at the exit. The open rails keep the approaches and raised treads visible from the main deck. The **64 m span** is framed by steel arches rising about **11 m** above the deck.
 
-Place three staggered timber roadwork blocks about **1,481 m, 1,492 m, and 1,503 m**, alternating left, right, left. Begin around **1.9 m wide, 2.2 m long, and 0.5 m tall**, offset 2.25 m from deck center. All three fall within the separated span of the arches. Aim for **8–12 m/s** on deck or arch. The main AI line will thread through the deck slalom.
+The deck sits on masonry abutments and cutwater piers, with longitudinal girders and transverse diaphragms. Weathered outboard running surfaces ride on braced steel frames. Galvanised rails follow the approaches, deck and raised lines. Three timber roadwork blocks stagger across the deck at approximately **1,481 m, 1,492 m, and 1,503 m**. The first interrupts the center line and the last two close the direct routes along the rails. The baked AI line threads between the blocks.
 
 ## Gates and recovery
 
@@ -67,24 +70,36 @@ Place directional gates on shared pavement clear of forks, landings, merges, and
 
 ## Scenery and sourcing
 
-**Full Ink is the default.** Begin among the warm rooflines and timber fencing of a small town. Contrast pale gravel shoulders with a dark canopy in the fast forest. Place solid rocks and bank toes to define turns without hiding the next apex. Set low brush back from both island interiors, the rock ledge receiving shelf, and the climb crest. Keep the deck’s obstacles and arches legible at split-screen scale.
+**Full Ink is the default.** Terracotta roofs and timber-and-wire fencing frame the village. Tall roble and hualo crowns extend from the village into the sweepers, hairpins, shelves, climb, and far bank. Cypress, shrubs, and grasses fill the outer slopes. Tree trunks sit beyond the protected road corridor. Dappled pavement, pale gravel, and yellow edge paint keep the road readable. Amber bands cue the hairpins and bridge approach. The bridge clearing opens a view of the river and the Maule sunset.
 
-| Original asset page | Creator | Verified licence | Intended placement and planned adaptation |
+| Original asset page | Creator | Licence | Placement and changes |
 | --- | --- | --- | --- |
-| [Low-poly Forest Kit](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-forest-kit/) | Toolbench | CC0 1.0 | Recolour forest and island trees, shrubs, rocks, and logs to the Full Ink palette. Vary round and autumn canopies and retain LODs. |
-| [Nature Kit](https://kenney.nl/assets/nature-kit) | Kenney | CC0 1.0 | Village and roadside fence and gate parts. Adapt the source posts and rails into timber-and-wire modules. |
-| [City Kit (Roads)](https://kenney.nl/assets/city-kit-roads) | Kenney | CC0 1.0 | Reuse sign backs and posts. Apply club artwork and original Spanish roadside signs. |
+| [Low-poly Forest Kit](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-forest-kit/) | Toolbench | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Broadleaf and cypress variants, shrubs, mossy ground rocks, logs, stone clusters, and grass for the forests, islands, and riverbank. Adapted silhouettes, ground pivots, scale, palette, and simplified LOD meshes for Full Ink. |
+| [Dark Rock](https://polyhaven.com/a/dark_rock) | Amal Kumar · Poly Haven | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Diffuse map for the rock ledge and exposed sidewalls. Downsampled to 512 × 512, softened, and recoloured to olive-grey. |
+| [Qwantani Sunset (Pure Sky)](https://polyhaven.com/a/qwantani_sunset_puresky) | Greg Zaal and Jarod Guest · Poly Haven | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Forest-edge panorama. Graded for Full Ink, rolled to put sunset light along the far-bank view, and exported at 4K with a 2K WebGL import limit. |
 
-Use Blender to adapt the fence modules, fractured rock silhouettes, bridge rails and timber obstacles, and author the **Camino al Radal**, **Puente Río Claro**, and **Meta** boards. Shape the road, jumps, arch ramps and collision surfaces in Unity. Share meshes and palette materials, group distant canopy or use LODs, and limit outlines, colliders and shadow casters to useful race landmarks and barriers. Record imported files, licence, creator, source, and changes. If a CC BY 4.0 asset is selected later, retain its attribution notices and include the source and licence links and modification notice in the project and shipped credits. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+The original Blender roadside pieces include the **Camino al Radal**, **Puente Río Claro**, and **Meta** boards, shortcut arrows, timber-and-wire fencing, timber bridge rails, roadwork blocks, and fractured andesite. The editable sources are [RioClaroForest.blend](../../../Art/Source/RioClaroForest.blend) and [RioClaroRoadside.blend](../../../Art/Source/RioClaroRoadside.blend). The Unity-ready models and texture are under [Assets/Art/Models/RioClaro](../../../Assets/Art/Models/RioClaro). Repeated props share meshes and palette materials, use lighter distant LODs, and limit shadows and colliders to roadside objects that need them.
 
-## Unity handoff after route approval
+## Driving and editing in Unity
 
-1. Author an editable standalone scene and deliver the playable geometry blockout before scenery. Keep main pavement, dirt islands, the standalone ledge, arch ramps, river banks, and grade transitions editable. Geometry can proceed with the existing local-drive path while the editor’s point-to-point feature lands.
-2. After geometry settles, author gates and recovery poses and bake the main AI line over the primary paved arms and bridge slalom. Retain the dirt lines, ledge, arches and mergers as named geometry for future AI support.
-3. Dress the approved geometry and keep Full Ink as default. Ask before running Unity tests or player builds.
+Open the registered scene and choose **Tools > ReReVolt > Tracks > Play Registered Open Track Locally** to enter through the local-race front end. Under `TrackAuthoringRoot`, the main pavement is grouped into named sectors with independently selectable sections up to 25 m long. The bridge deck and verges are segmented at the same scale. Keep the visible surface and its thick wheel collider aligned when adjusting any segment. Guardrails use overlapping upright colliders behind the banks, and rocks, signs and accessible tree trunks have solid colliders.
+
+In `Alternate roads · future AI`, each shortcut floor and its surrounding earth share the same graded mesh, including the five drainage swales. Refine the dirt or rock material within the same surface when adjusting a merge. Keep each branch's named split and merge sockets for future AI work. The **Río Claro · continuous terrain and crossing** group contains the bridge deck, rails, structure, road backing and hillside scenery. Editable width and shoulder pieces remain in the corresponding main-road sectors and the continuous bridge floor. The yellow lane markings have their own scene group.
+
+Nine course gates and one terminal finish trigger use the shared pavement. The baked main AI line stays on the paved arms and threads the bridge obstacles. The nine weapon rows contain 29 independent pickups.
+
+## Local verification
+
+For v8, the outer paved arms at the village and rock islands were restored along their original curves. Each arm has five editable pavement sections, continuous shoulder support and yellow edge paint. The terrain was trimmed around these arms to expose the asphalt. Movable scenery was checked for overlap and the Village approach has two amber braking cues ahead of its tighter turn. The Editor found paved support at 2,150 sampled points through the forks and merges. The whole-course review covered another 28,940 road and bridge points, all 43 anchors, all 10 gates, the seven alternate branches, and 1,520 points on the baked AI line. The two Village jump boards follow the shaped dirt takeoffs, and the dirt supplies the wheel collider. The Play Mode passes entered both paved forks at 77 km/h, braked for the tighter Village turn and drove through both merges without striking an obstacle. All four island jumps landed at an 83 km/h entry speed.
+
+For v7, the Editor sampled 28,940 positions across the road, shoulders and bridge floor. The active forest corridor measured about 5.6 m between rails at the representative sweepers, compared with 11.1 m in v6. The bridge throat measured about 5.8 m between rails outside the recovery pocket, compared with 12.1 m before the flare was tightened. In Play Mode, Model D entered the sampled upper and lower forest sections and the bridge approach at 95 km/h and stayed above 89 km/h through those passes.
+
+The v6 Editor review sampled 17,733 points across the road-to-shoulder joins and the three bridge lines. All five jump notches had solid ground and were below their receivers. In Play Mode, Model D crossed the deck at 108 km/h and both raised lanes at 112 km/h entry speed. It landed all four island jumps at 83 km/h, landed the rock ledge at 79 and 104 km/h, and settled in the ledge drainage swale after a simulated miss without triggering recovery. At 97 km/h it traversed both far-bank shoulder joins. A direct 112 km/h impact stayed inside the far-bank guardrail. Two local players collected separate weapons from the same pickup row.
+
+In the v6 race, three production Model D bots shared the road and finished in 92.79–93.91 s without recovery. Mean speed per bot was 66.3–66.8 km/h. Peak speed was 110.0–110.7 km/h. Unity logged one transient `JobTempAlloc` warning during a scene reload. Its source remains unidentified. Split-screen frame rate and WebGL player performance remain unmeasured.
 
 <details>
-<summary>Centerline and elevation for blockout</summary>
+<summary>Centerline and elevation reference</summary>
 
 Coordinates use Unity X to the right on the plan, −Z down the plan, and Y for elevation. The main line starts at `(0, 40)`. Each row gives two cubic control points and an endpoint, in plan metres.
 
@@ -123,15 +138,15 @@ Coordinates use Unity X to the right on the plan, −Z down the plan, and Y for 
 | Town dirt center | (101, 38) | (108, 42) | (121, 42) |
 | Town dirt exit | (134, 42) | (138, 40) | (148, 40) |
 | Standalone ledge entry | (611, 194.796) | (623, 207) | (645, 207) |
-| Standalone ledge jump segment | (657, 207) | (670, 207) | (682, 207) |
-| Standalone ledge exit | (706, 207) | (719, 218) | (742, 218) |
+| Standalone ledge jump segment | (662, 207) | (681, 207) | (699, 207) |
+| Standalone ledge exit | (718, 207) | (727, 218) | (742, 218) |
 | Rock second paved arm entry | (724, 293.08) | (718, 282.04) | (696, 284.04) |
 | Rock second paved arm exit | (673, 286.14) | (656.6, 309.74) | (641, 327.74) |
 | Rock dirt entry | (726, 292.96) | (710, 295.74) | (698, 299.74) |
 | Rock dirt center | (681, 305.407) | (672, 304.74) | (661, 311.74) |
 | Rock dirt exit | (651, 318.1) | (647.76, 319.94) | (641, 327.74) |
 
-Both town branches start at `(60, 40)`, the standalone ledge starts at `(590, 193.536)`, and both rock branches start at `(742, 292)`. Dirt surfaces begin about 8 branch metres from the fork. The town gaps are at 32–34.8 m and 55–57.2 m along that branch. The rock-island dirt gaps are at 36–39 m and 67–70 m. The standalone jump starts at X=663 and lands from X=667.5. The bridge runs from `(501, 453)` to `(501, 517)`. Move each arch centerline out 6.25 m from the corresponding portal center over 17 m, then taper it back in over the last 17 m.
+Both town branches start at `(60, 40)`, the standalone ledge starts at `(590, 193.536)`, and both rock branches start at `(742, 292)`. Measured along each branch, the town gaps are at **27.5–34.3 m** and **55.8–63.4 m**, the rock-island gaps at **35.5–43.6 m** and **68.4–76.9 m**, and the ledge gap at **74.6–85.4 m**. The bridge runs from `(501, 453)` to `(501, 517)`, with raised-lane centerlines up to 8.15 m from the bridge centerline.
 
 The main profile uses rounded control stations with smoothed grade changes. Use the short climb’s endpoints and 5 m rise as constraints while easing the dip and crest tangents.
 

@@ -25,6 +25,8 @@ namespace ReReVolt.Online.Unity
         private OnlineCombatPresentation combatPresentation;
         private OnlineAudioPresentation onlineAudio;
         private OnlineRaceMessageRouting routing;
+        private DrivingWorldSnapshot tireSnapshot;
+        private double tireSnapshotReceivedAt;
         private bool initialized;
         private bool stopping;
         private GameObject suspendedOfflineCircuit;
@@ -83,6 +85,8 @@ namespace ReReVolt.Online.Unity
                     onlineAudio.Bind(routing);
                 }
                 SuspendOfflinePresentation();
+                bootstrap.VfxPresentation?.SetOnlineTireFeedback(true);
+                routing.HostSnapshotPublished += CaptureTireSnapshot;
                 hostWorld.Race.RaceStateChanged += OnHostRaceStateChanged;
                 RoundStarted?.Invoke();
                 return true;
@@ -137,6 +141,8 @@ namespace ReReVolt.Online.Unity
                     onlineAudio.Bind(routing);
                 }
                 SuspendOfflinePresentation();
+                bootstrap.VfxPresentation?.SetOnlineTireFeedback(true);
+                routing.SnapshotAccepted += CaptureTireSnapshot;
                 RoundStarted?.Invoke();
             }
             catch (Exception exception)
@@ -203,6 +209,40 @@ namespace ReReVolt.Online.Unity
                 CleanupRound(publishHostAbort: protocol.IsHost, protocol.TerminalMessage);
         }
 
+        private void CaptureTireSnapshot(DrivingWorldSnapshot snapshot)
+        {
+            tireSnapshot = snapshot;
+            tireSnapshotReceivedAt = Time.realtimeSinceStartupAsDouble;
+        }
+
+        private void LateUpdate()
+        {
+            LocalRaceVfxPresentation vfx = bootstrap?.VfxPresentation;
+            if (vfx == null || tireSnapshot == null) return;
+            bool moving = tireSnapshot.Phase == DrivingPhase.Racing &&
+                Time.realtimeSinceStartupAsDouble - tireSnapshotReceivedAt <= .35;
+            for (int slot = 0; slot < tireSnapshot.Racers.Length; slot++)
+            {
+                DrivingRacerState state = tireSnapshot.Racers[slot];
+                if (moving && state.TireScrubDepth > 0)
+                {
+                    if (hostWorld != null && hostWorld.TryGetVehicle(state.RacerId, out var vehicle) &&
+                        vehicle.TryGetRearTireContact(out WheelHit hit))
+                    {
+                        vfx.UpdateOnlineTireFeedback(slot, true, hit.point, hit.normal);
+                        continue;
+                    }
+                    if (clientPresentation != null && clientPresentation.TryGetProxy(state.RacerId, out Transform proxy))
+                    {
+                        Vector3 point = proxy.position - .6f * proxy.forward - (.001f * state.TireScrubDepth) * proxy.up;
+                        vfx.UpdateOnlineTireFeedback(slot, true, point, proxy.up);
+                        continue;
+                    }
+                }
+                vfx.UpdateOnlineTireFeedback(slot, false, default, default);
+            }
+        }
+
         private void OnHostRaceStateChanged(Core.RaceManager.RaceState state)
         {
             // The input sender gates controls on the published lobby phase. The host
@@ -264,8 +304,15 @@ namespace ReReVolt.Online.Unity
                 Destroy(onlineAudio);
                 onlineAudio = null;
             }
-            routing?.Dispose();
+            if (routing != null)
+            {
+                routing.HostSnapshotPublished -= CaptureTireSnapshot;
+                routing.SnapshotAccepted -= CaptureTireSnapshot;
+                routing.Dispose();
+            }
             routing = null;
+            tireSnapshot = null;
+            bootstrap?.VfxPresentation?.SetOnlineTireFeedback(false);
             if (hostPresentation != null)
             {
                 hostPresentation.Shutdown();

@@ -1,6 +1,12 @@
 using System;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+using System.Text;
+#endif
+using Core;
 using Presentation;
 using ReReVolt.Online.Contracts;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Vehicle;
@@ -10,7 +16,7 @@ namespace ReReVolt.Online.Unity
 {
     public sealed partial class OnlineLobbyEntry
     {
-        private enum ClubPicker { None, Track, Car }
+        private enum ClubPicker { None, Track, Car, Chat }
         private ClubPicker clubPicker;
         private bool clubLeaving;
         private bool clubWasJoined;
@@ -19,6 +25,18 @@ namespace ReReVolt.Online.Unity
         private uint clubCarRacer;
         private int clubPendingFamily = -1;
         private bool clubTypedCode;
+        private bool clubCodeCopied;
+        private bool clubTypedChat;
+        private string clubChatText;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        private readonly byte[] browserJoinCode = new byte[13];
+        private bool browserClipboardOpen;
+        private bool priorKeyboardCapture;
+
+        [DllImport("__Internal")] private static extern void ReReVoltOpenJoinClipboard(string value, int copy);
+        [DllImport("__Internal")] private static extern int ReReVoltReadJoinClipboard([Out] byte[] result, int capacity);
+        [DllImport("__Internal")] private static extern void ReReVoltCloseJoinClipboard();
+#endif
         private bool ClubRoundInProgress => roundCoordinator != null && roundCoordinator.IsRoundActive &&
             protocol?.Snapshot?.Phase != OnlinePhase.Results;
 
@@ -37,6 +55,9 @@ namespace ReReVolt.Online.Unity
             clubLeaving = false;
             clubPendingFamily = -1;
             clubTypedCode = false;
+            clubCodeCopied = false;
+            clubTypedChat = false;
+            clubChatText = string.Empty;
             clubHostRequest = host;
             clubPicker = ClubPicker.None;
             localSlot = 0;
@@ -46,6 +67,17 @@ namespace ReReVolt.Online.Unity
 
         private void UpdateClubMenu()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (browserClipboardOpen)
+            {
+                int result = ReReVoltReadJoinClipboard(browserJoinCode, browserJoinCode.Length);
+                if (result >= 0)
+                {
+                    CloseClubClipboard();
+                    if (enteringCode && result > 0) PasteJoinCode(Encoding.UTF8.GetString(browserJoinCode, 0, result));
+                }
+            }
+#endif
             if (lobby.State == OnlineLobbySession.LobbyState.Joined) clubWasJoined = true;
             if (lobby.State == OnlineLobbySession.LobbyState.Idle && (clubLeaving || clubWasJoined))
             {
@@ -57,6 +89,16 @@ namespace ReReVolt.Online.Unity
                 enteringCode = true;
             if (enteringCode && Keyboard.current?.backspaceKey.wasPressedThisFrame == true && code.Length > 0)
                 code = code.Substring(0, code.Length - 1);
+            if (clubPicker == ClubPicker.Chat && Keyboard.current?.backspaceKey.wasPressedThisFrame == true &&
+                !string.IsNullOrEmpty(clubChatText))
+                clubChatText = clubChatText.Substring(0, clubChatText.Length - 1);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            var keyboard = Keyboard.current;
+            if (enteringCode && keyboard != null && keyboard.vKey.wasPressedThisFrame &&
+                (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed ||
+                 keyboard.leftMetaKey.isPressed || keyboard.rightMetaKey.isPressed))
+                PasteJoinCode(GUIUtility.systemCopyBuffer);
+#endif
             if (protocol?.Snapshot?.Phase != OnlinePhase.Lobby) clubPicker = ClubPicker.None;
             if (clubPendingFamily >= 0 && protocol != null && !protocol.RequestPending)
             {
@@ -71,6 +113,13 @@ namespace ReReVolt.Online.Unity
         void IClubOnlineMenu.Back()
         {
             if (!visible) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (browserClipboardOpen)
+            {
+                CloseClubClipboard();
+                return;
+            }
+#endif
             if (ClubRoundInProgress)
             {
                 leavePrompt = !leavePrompt;
@@ -127,6 +176,11 @@ namespace ReReVolt.Online.Unity
                 DrawOnlineMessage(view, "RACE COMPLETE", protocol.IsHost ? "Rematch returns everyone to the lobby to ready up again." : "Waiting for the host to rematch.",
                     protocol.IsHost ? "Rematch" : null, () => Submit(new LobbyCommand { Action = LobbyAction.Rematch }),
                     "Leave Session", LeaveClub);
+                return;
+            }
+            if (clubPicker == ClubPicker.Chat)
+            {
+                DrawChat(view, snapshot);
                 return;
             }
             if (clubPicker == ClubPicker.Track)
@@ -191,6 +245,7 @@ namespace ReReVolt.Online.Unity
             }, code.Length > 0);
             view.Button("code-delete", new Rect(309, 355, 173, 34), "Delete", () => code = code.Substring(0, code.Length - 1), code.Length > 0);
             view.Button("code-back", new Rect(497, 355, 178, 34), "Back", () => ((IClubOnlineMenu)this).Back());
+            view.Button("code-paste", new Rect(475, 88, 188, 30), "Paste Code", () => OpenClubClipboard(false));
             view.Footer("Confirm");
         }
 
@@ -243,12 +298,31 @@ namespace ReReVolt.Online.Unity
                 !pending && snapshot.Racers.Length < 4 && localHumans < availableDevices);
             view.Button("remove", new Rect(261, 335, 178, 34), "Remove Selected Driver", () =>
                 Submit(new LobbyCommand { Action = LobbyAction.RemoveHuman, RacerId = own.Id }), !pending && own != null && localHumans > 1);
+            view.Button("chat", new Rect(337, 370, 102, 21), "Lobby Chat", () =>
+            {
+                clubPicker = ClubPicker.Chat;
+                view.SetFocus("lobby-chat", "send");
+            });
             bool host = protocol.IsHost;
             view.Card(new Rect(471, 64, 305, 59), host ? Orange : Cream);
-            view.Text(new Rect(484, 72, 279, 41), host ? "JOIN CODE   " + lobby.JoinCode : "CONNECTED TO HOST", 21, Ink, true);
+            if (host)
+            {
+                view.Text(new Rect(484, 72, 162, 41), "CODE  " + lobby.JoinCode, 19, Ink, true);
+                view.Button("copy-code", new Rect(650, 77, 113, 32), clubCodeCopied ? "Copied" : "Copy Code",
+                    () => OpenClubClipboard(true), !string.IsNullOrEmpty(lobby.JoinCode));
+            }
+            else
+            {
+                ulong ping = protocol.Network.NetworkConfig.NetworkTransport.GetCurrentRtt(NetworkManager.ServerClientId);
+                view.Text(new Rect(484, 72, 279, 41), ping == 0 ? "CONNECTED TO HOST" : $"HOST PING · {ping} ms",
+                    21, Ink, true);
+            }
             view.Card(new Rect(471, 136, 305, 257), Cream);
             view.Text(new Rect(485, 140, 279, 31), host ? "RACE SETTINGS" : "RACE SETTINGS · SET BY HOST", 17, Ink, true);
-            string trackName = TrackCatalog.TryGet(snapshot.TrackId, out var definition) ? definition.DisplayName : snapshot.TrackId;
+            bool hasTrack = TrackCatalog.TryGet(snapshot.TrackId, out var definition);
+            string trackName = hasTrack ? definition.DisplayName : snapshot.TrackId;
+            bool hasLaps = hasTrack && definition.RaceFormat == TrackRaceFormat.Circuit;
+            int laps = snapshot.LapOverride > 0 ? snapshot.LapOverride : definition?.LapCount ?? 1;
             view.Button("track", new Rect(485, 175, 277, 33), (host ? "Track · " : "View · ") + trackName, () =>
             {
                 clubPicker = ClubPicker.Track;
@@ -258,17 +332,23 @@ namespace ReReVolt.Online.Unity
             string model = HandlingModelCatalog.GetPublicLabel((HandlingModelId)snapshot.HandlingModel);
             if (host)
             {
-                view.Button("ai", new Rect(485, 214, 128, 31), "AI opponents · " + bots, () => Submit(new LobbyCommand
+                view.Button("ai", new Rect(485, 214, 86, 31), "AI · " + bots, () => Submit(new LobbyCommand
                 {
                     Action = LobbyAction.SetBots, BotCount = (bots + 1) % (Math.Min(3, 4 - snapshot.Racers.Length + bots) + 1)
                 }));
-                view.Button("handling", new Rect(623, 214, 139, 31), model, () => Submit(new LobbyCommand
+                view.Button("handling", new Rect(577, 214, 88, 31), model, () => Submit(new LobbyCommand
                 {
                     Action = LobbyAction.SetHandlingModel,
                     HandlingModel = (int)HandlingModelCatalog.Cycle((HandlingModelId)snapshot.HandlingModel)
                 }));
+                if (hasLaps)
+                    view.Button("laps", new Rect(671, 214, 91, 31), "Laps · " + laps, () => Submit(new LobbyCommand
+                    {
+                        Action = LobbyAction.SetLaps, LapOverride = laps % RaceSession.MaximumSelectableLaps + 1
+                    }), !pending);
             }
-            else view.Text(new Rect(491, 213, 270, 31), $"AI opponents · {bots}     {model}", 15, Ink, true);
+            else view.Text(new Rect(491, 213, 270, 31),
+                $"AI · {bots}    {model}    {(hasLaps ? $"LAPS · {laps}" : "POINT-TO-POINT")}", 14, Ink, true);
             view.Button("car", new Rect(485, 253, 132, 32), "Change My Car", () =>
             {
                 clubCarRacer = own.Id;
@@ -285,6 +365,38 @@ namespace ReReVolt.Online.Unity
             view.Footer();
         }
 
+        private void DrawChat(ClubMenuView view, LobbySnapshot snapshot)
+        {
+            view.ScreenPage("lobby-chat", "LOBBY CHAT", "MULTIPLAYER / ONLINE");
+            if (clubTypedChat && !protocol.RequestPending && OnlineLobbyAuthority.IsValidChatMessage(clubChatText))
+            {
+                view.SetFocus("lobby-chat", "send");
+                clubTypedChat = false;
+            }
+            view.Card(new Rect(66, 62, 668, 338), Cream);
+            if (snapshot.Chat == null || snapshot.Chat.Length == 0)
+                view.Text(new Rect(88, 78, 624, 38), "No messages yet.", 17, Ink);
+            else for (int i = 0; i < snapshot.Chat.Length; i++)
+            {
+                LobbyChatLine line = snapshot.Chat[i];
+                int guest = Array.IndexOf(snapshot.Peers, line.Peer);
+                string author = line.Peer == protocol.LocalPeer ? "You" : line.Peer == snapshot.HostPeer ? "Host" :
+                    guest > 0 ? $"Guest {guest}" : "Former guest";
+                view.Text(new Rect(88, 75 + 40 * i, 624, 38), author + " · " + line.Message, 14, Ink, wrap: true);
+            }
+            Fill(new Rect(88, 319, 624, 35), Paper);
+            view.Text(new Rect(96, 319, 607, 35), string.IsNullOrEmpty(clubChatText) ? "Type a message" : clubChatText,
+                14, Ink, wrap: true);
+            view.Button("send", new Rect(88, 360, 134, 30), "Send", () =>
+            {
+                Submit(new LobbyCommand { Action = LobbyAction.SendChat, Message = clubChatText });
+                clubChatText = string.Empty;
+            }, !protocol.RequestPending && OnlineLobbyAuthority.IsValidChatMessage(clubChatText));
+            view.Text(new Rect(234, 360, 345, 30), NonEmptyError(), 13, Rust, true, wrap: true);
+            view.Button("back", new Rect(580, 360, 132, 30), "Back", () => clubPicker = ClubPicker.None);
+            view.Footer();
+        }
+
         private void AddClubHuman(LobbySnapshot snapshot)
         {
             int slot = 0;
@@ -292,6 +404,53 @@ namespace ReReVolt.Online.Unity
             if (slot == 4) return;
             localSlot = slot;
             TryAddLocalHuman(snapshot);
+        }
+
+        private void PasteJoinCode(string value)
+        {
+            string candidate = value?.Trim().ToUpperInvariant();
+            if (string.IsNullOrEmpty(candidate) || candidate.Length > 12)
+            {
+                failure = "Paste the join code by itself.";
+                return;
+            }
+            foreach (char character in candidate)
+                if (CodeAlphabet.IndexOf(character) < 0)
+                {
+                    failure = "Paste the join code by itself.";
+                    return;
+                }
+            code = candidate;
+            failure = null;
+            clubTypedCode = true;
+        }
+
+        private void OpenClubClipboard(bool copy)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (browserClipboardOpen) return;
+            priorKeyboardCapture = WebGLInput.captureAllKeyboardInput;
+            WebGLInput.captureAllKeyboardInput = false;
+            browserClipboardOpen = true;
+            ReReVoltOpenJoinClipboard(copy ? lobby.JoinCode : code, copy ? 1 : 0);
+#else
+            if (copy)
+            {
+                GUIUtility.systemCopyBuffer = lobby.JoinCode;
+                clubCodeCopied = true;
+            }
+            else PasteJoinCode(GUIUtility.systemCopyBuffer);
+#endif
+        }
+
+        private void CloseClubClipboard()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!browserClipboardOpen) return;
+            browserClipboardOpen = false;
+            ReReVoltCloseJoinClipboard();
+            WebGLInput.captureAllKeyboardInput = priorKeyboardCapture;
+#endif
         }
 
         private string NonEmptyError()
