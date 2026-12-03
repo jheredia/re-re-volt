@@ -149,7 +149,7 @@ namespace Presentation
                 circuit.DrivableMask);
             HandlingBakeOff = gameObject.AddComponent<HandlingBakeOffCoordinator>();
             HandlingBakeOff.Configure(RaceManager, VehicleManager);
-            gameObject.AddComponent<PlaytestDiagnostics>();
+            gameObject.AddComponent<PlaytestDiagnostics>().Configure(this);
             ConfigureGameManager();
             initialized = true;
             if (!string.Equals(DemoPreferences.TrackId, activeTrackId, StringComparison.Ordinal))

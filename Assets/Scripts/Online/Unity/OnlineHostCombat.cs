@@ -30,7 +30,7 @@ namespace ReReVolt.Online.Unity
             internal WeaponKind Kind;
             internal Vector3 Position, Direction;
             internal float Age;
-            internal FireworkFlight Firework;
+            internal TrackProjectileFlight Flight;
         }
 
         private readonly OnlineCombatInventoryAuthority inventory;
@@ -78,20 +78,22 @@ namespace ReReVolt.Online.Unity
             WeaponKind kind = inventory.HeldWeapon(shooterId);
             Vector3 position;
             Vector3 direction;
-            FireworkFlight firework = null;
-            if (kind == WeaponKind.Bolt)
+            TrackProjectileFlight flight = null;
+            if (kind != WeaponKind.Oil)
             {
-                firework = new FireworkFlight(car, forward, drivableMask, CombatTuning.BoltRadius,
-                    CombatTuning.BoltSpeed, CombatTuning.BoltLifetime);
-                position = firework.Position;
-                direction = firework.Direction;
+                flight = kind == WeaponKind.Spinner
+                    ? TrackProjectileFlight.CreateSpinner(car, forward, drivableMask)
+                    : new TrackProjectileFlight(car, forward, drivableMask, CombatTuning.BoltRadius,
+                        CombatTuning.BoltSpeed, CombatTuning.BoltLifetime);
+                position = flight.Position;
+                direction = flight.Direction;
             }
             else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, CombatTuning.OilRadius,
                 out position, out direction))
                 return false;
             if (!inventory.TryFire(shooterId, race.ElapsedTime, out kind)) return false;
             weapons.Add(new LiveWeapon { Id = ++nextWeaponId, ShooterId = shooterId, Kind = kind,
-                Position = position, Direction = direction, Firework = firework });
+                Position = position, Direction = direction, Flight = flight });
             return true;
         }
 
@@ -162,24 +164,24 @@ namespace ReReVolt.Online.Unity
 
         private bool StepWeapon(LiveWeapon weapon, float delta)
         {
-            if (weapon.Firework == null)
+            if (weapon.Flight == null)
             {
                 weapon.Age += delta;
                 return weapon.Age < CombatTuning.OilLifetime && StepOil(weapon);
             }
 
-            bool flying = weapon.Firework.Step(delta, overlaps, hits, out Collider contact, out Vector3 point);
-            weapon.Position = weapon.Firework.Position;
-            weapon.Direction = weapon.Firework.Direction;
-            weapon.Age = weapon.Firework.Age;
-            if (flying) return true;
+            bool flying = weapon.Flight.Step(delta, overlaps, hits, out Collider contact, out Vector3 point);
+            weapon.Position = weapon.Flight.Position;
+            weapon.Direction = weapon.Flight.Direction;
+            weapon.Age = weapon.Flight.Age;
+            if (flying && contact == null) return true;
 
             Racer target = contact != null ? Find(contact.attachedRigidbody) : null;
-            bool accepted = target != null && TryHit(weapon, target);
+            bool accepted = target != null && (weapon.Kind != WeaponKind.Spinner || flying) && TryHit(weapon, target);
             DrivingCombatEventKind kind = contact == null ? DrivingCombatEventKind.FuseExpired :
                 accepted ? DrivingCombatEventKind.Hit : DrivingCombatEventKind.WorldImpact;
             Record(weapon, accepted ? target.Id : 0, point, kind);
-            return false;
+            return flying;
         }
 
         private bool StepOil(LiveWeapon weapon)
@@ -239,6 +241,12 @@ namespace ReReVolt.Online.Unity
                 target.ImpactUntil = SimulationTime + BoltImpactResponse.DisruptionSeconds;
                 target.Body.linearVelocity = BoltImpactResponse.VelocityAfterHit(
                     target.Body.linearVelocity, BoltImpactResponse.MaximumSpeedLoss);
+            }
+            else if (weapon.Kind == WeaponKind.Spinner)
+            {
+                if (!weapon.Flight.TryDisrupt(target.Body)) return false;
+                target.Body.linearVelocity = BoltImpactResponse.VelocityAfterHit(target.Body.linearVelocity,
+                    CombatTuning.SpinnerSpeedLoss);
             }
             else target.OilUntil = SimulationTime + CombatTuning.OilDuration;
             ApplyModifiers(target);

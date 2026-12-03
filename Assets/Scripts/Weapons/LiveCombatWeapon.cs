@@ -11,26 +11,27 @@ namespace Weapons
         private readonly Collider[] overlaps = new Collider[32];
         private readonly int[] overlapTargetSlots = new int[32];
         private WeaponManager owner;
-        private FireworkFlight firework;
+        private TrackProjectileFlight projectile;
         private Vector3 previousPosition;
+        private float previousAge;
         private float oilAge, oilLifetime, oilRadius, armingDelay, shooterGrace;
-        private Transform oilMarker;
+        private Transform motionPart;
 
         public WeaponKind Kind { get; private set; }
         public LocalPlayer Shooter { get; private set; }
         public Vector3 Direction { get; private set; }
-        public Vector3 Position => firework?.Position ?? transform.position;
-        public float Age => firework?.Age ?? oilAge;
-        public bool IsArmed => Kind == WeaponKind.Bolt || Age >= armingDelay;
+        public Vector3 Position => projectile?.Position ?? transform.position;
+        public float Age => projectile?.Age ?? oilAge;
+        public bool IsArmed => Kind != WeaponKind.Oil || Age >= armingDelay;
 
         internal void Initialize(WeaponManager manager, LocalPlayer shooter, WeaponKind kind, Vector3 direction,
-            FireworkFlight flight, float seconds, float hazardRadius, float arming, float grace)
+            TrackProjectileFlight flight, float seconds, float hazardRadius, float arming, float grace)
         {
             owner = manager;
             Shooter = shooter;
             Kind = kind;
             Direction = direction;
-            firework = flight;
+            projectile = flight;
             previousPosition = Position;
             oilLifetime = seconds;
             oilRadius = hazardRadius;
@@ -40,12 +41,15 @@ namespace Weapons
 
         internal bool Step(float delta)
         {
-            if (firework != null)
+            if (projectile != null)
             {
                 previousPosition = Position;
-                bool active = firework.Step(delta, overlaps, hits, out Collider contact, out Vector3 point);
-                Direction = firework.Direction;
-                return active || Impact(contact, point);
+                previousAge = Age;
+                bool active = projectile.Step(delta, overlaps, hits, out Collider contact, out Vector3 point);
+                Direction = projectile.Direction;
+                if (contact != null || !active)
+                    Impact(contact, point, Kind != WeaponKind.Spinner || active);
+                return active;
             }
             oilAge += delta;
             return Age < oilLifetime && StepOil();
@@ -53,35 +57,39 @@ namespace Weapons
 
         private void Update()
         {
-            if (firework == null) return;
+            if (projectile == null) return;
             float t = Mathf.Clamp01((float)((Time.timeAsDouble - Time.fixedTimeAsDouble) / Time.fixedDeltaTime));
-            transform.SetPositionAndRotation(Vector3.LerpUnclamped(previousPosition, Position, t),
-                CombatWeaponArt.SmoothFireworkRotation(transform.rotation, Direction, Time.deltaTime));
+            transform.position = Vector3.LerpUnclamped(previousPosition, Position, t);
+            if (Kind == WeaponKind.Spinner)
+                CombatWeaponArt.ShowSpinnerRotation(motionPart, Mathf.LerpUnclamped(previousAge, Age, t));
+            else
+                transform.rotation = CombatWeaponArt.SmoothFireworkRotation(transform.rotation, Direction, Time.deltaTime);
         }
 
-        internal void SetOilMarker(Transform marker)
+        internal void SetMotionPart(Transform marker)
         {
-            oilMarker = marker;
-            if (oilMarker != null) CombatWeaponArt.ShowOilArming(oilMarker, Age, armingDelay);
+            motionPart = marker;
+            if (Kind == WeaponKind.Oil && motionPart != null) CombatWeaponArt.ShowOilArming(motionPart, Age, armingDelay);
         }
 
         private bool IsShooter(Collider collider) => Shooter.Vehicle != null && collider.transform.IsChildOf(Shooter.Vehicle.transform);
 
-        private bool Impact(Collider collider, Vector3 point)
+        internal bool TryDisrupt(Rigidbody body) => projectile.TryDisrupt(body);
+
+        private void Impact(Collider collider, Vector3 point, bool canDisrupt)
         {
             LocalPlayer target = null;
-            bool accepted = collider != null && owner.TryHit(this, collider, out target);
+            bool accepted = canDisrupt && collider != null && owner.TryHit(this, collider, out target);
             owner.NotifyWeaponResolved(this, target, point, collider, accepted);
-            if (!accepted) owner.ShowBurst(point, Kind);
-            return false;
+            if (!accepted || Kind == WeaponKind.Spinner) owner.ShowBurst(point, Kind);
         }
 
         private bool StepOil()
         {
-            if (oilMarker != null)
+            if (motionPart != null)
             {
-                CombatWeaponArt.ShowOilArming(oilMarker, Age, armingDelay);
-                if (IsArmed) oilMarker = null;
+                CombatWeaponArt.ShowOilArming(motionPart, Age, armingDelay);
+                if (IsArmed) motionPart = null;
             }
             if (!IsArmed) return true;
             // A shallow volume prevents hitting cars that jump over the slick.

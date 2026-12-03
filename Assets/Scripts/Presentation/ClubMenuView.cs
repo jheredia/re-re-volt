@@ -56,13 +56,13 @@ namespace Presentation
             targets.Clear();
         }
 
-        public void Draw(Action draw)
+        public void Draw(Action draw, bool overlay = false)
         {
             if (!Painting) return;
             LastPaintedFrame = Time.frameCount;
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.identity;
-            Fill(new Rect(0, 0, Screen.width, Screen.height), Dark);
+            Fill(new Rect(0, 0, Screen.width, Screen.height), overlay ? new Color(0, 0, 0, .54f) : Dark);
             Matrix4x4 canvas = CanvasMatrix(out origin, out scale);
             UpdatePointer();
             GUI.matrix = canvas;
@@ -101,6 +101,8 @@ namespace Presentation
             Text(new Rect(57, 4, 480, 42), title, 27, Cream, true);
             Text(new Rect(513, 8, 263, 30), context, 14, Cream, true, TextAnchor.MiddleRight);
         }
+
+        internal void OverlayPage(string key) => page = key;
 
         public void Footer(string confirm = "Confirm", bool back = true, string move = "D-pad / Arrows  Move")
         {

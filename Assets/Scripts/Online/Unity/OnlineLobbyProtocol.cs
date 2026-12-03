@@ -16,7 +16,7 @@ namespace ReReVolt.Online.Unity
     public sealed class OnlineLobbyProtocol : IDisposable
     {
         private const string Channel = "rrv.lobby.v1";
-        private const int ProtocolVersion = 6;
+        private const int ProtocolVersion = 7;
         private const int MaximumBytes = 8192;
         [Serializable]
         private sealed class Envelope

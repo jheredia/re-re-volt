@@ -162,6 +162,7 @@ namespace Tests.PlayMode
                                       LocalRaceVfxPresentation.BoltTravelWarmCapacity +
                                       LocalRaceVfxPresentation.BoltImpactWarmCapacity +
                                       LocalRaceVfxPresentation.OilImpactWarmCapacity +
+                                      LocalRaceVfxPresentation.SpinnerImpactCapacity +
                                       LocalRaceVfxPresentation.CueWarmCapacity;
             Assert.That(vfx.RegisteredSourceRendererCount,
                 Is.EqualTo(expectedWarmEntries * LocalRaceVfxPresentation.RenderersPerEntry));

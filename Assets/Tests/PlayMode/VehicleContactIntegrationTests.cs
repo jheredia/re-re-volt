@@ -33,6 +33,36 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SidewaysSuspensionIgnoresTheTrackBarrier()
+        {
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var pose = new Pose(Vector3.up * 100f, Quaternion.Euler(0f, 0f, 90f));
+            var car = PrototypeVehicleFactory.Create(pose);
+            try
+            {
+                var wheel = car.transform.Find("Wheel_FL").GetComponent<WheelCollider>();
+                car.GetComponent<Rigidbody>().constraints = RigidbodyConstraints.FreezeAll;
+                wall.transform.SetPositionAndRotation(wheel.transform.position - wheel.transform.up * .27f,
+                    wheel.transform.rotation);
+                wall.transform.localScale = new Vector3(4f, .1f, 4f);
+                Physics.SyncTransforms();
+                for (int i = 0; i < 3; i++) yield return new WaitForFixedUpdate();
+                Assert.That(wheel.GetGroundHit(out var hit), Is.True);
+                Assert.That(hit.collider, Is.SameAs(wall.GetComponent<Collider>()));
+
+                wall.layer = LayerMask.NameToLayer("TrackBarrier");
+                Physics.SyncTransforms();
+                for (int i = 0; i < 3; i++) yield return new WaitForFixedUpdate();
+                Assert.That(wheel.GetGroundHit(out _), Is.False);
+            }
+            finally
+            {
+                Object.Destroy(car);
+                Object.Destroy(wall);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SuspensionUsesRoadWhenItPassesOverAnotherChassis()
         {
             Vector3 road = Vector3.up * 100f;

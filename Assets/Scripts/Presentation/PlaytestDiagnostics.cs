@@ -1,8 +1,12 @@
 using System;
+using System.Globalization;
+using System.Text;
+using Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using Vehicle;
 
 namespace Presentation
 {
@@ -12,14 +16,23 @@ namespace Presentation
     {
         private const float SampleSeconds = 1f;
         private readonly float[] frameTimes = new float[1024];
+        private readonly StringBuilder inputReadout = new(240);
         private int sampledFrames;
         private float sampleDuration;
         private TextMeshProUGUI timingLabel;
         private TextMeshProUGUI geometryLegend;
+        private TextMeshProUGUI inputLabel;
         private RaceDebugGeometry geometry;
+        private GameBootstrap game;
+        private Func<StringBuilder, int> onlineInputs;
+        private bool debugEnabled;
 
         public bool TimingVisible => timingLabel != null && timingLabel.gameObject.activeInHierarchy;
         public bool GeometryVisible => geometry != null && geometry.enabled;
+        public bool InputVisible => inputLabel != null && inputLabel.gameObject.activeInHierarchy;
+
+        internal void Configure(GameBootstrap bootstrap) => game = bootstrap;
+        public void SetOnlineInputSource(Func<StringBuilder, int> source) => onlineInputs = source;
 
         private void Update()
         {
@@ -29,7 +42,7 @@ namespace Presentation
                 if (keys.f10Key.wasPressedThisFrame || keys.pKey.wasPressedThisFrame)
                     SetTimingVisible(!TimingVisible);
                 if (keys.backquoteKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame)
-                    SetGeometryVisible(!GeometryVisible);
+                    SetGeometryVisible(!debugEnabled);
             }
 
             if (!TimingVisible) return;
@@ -48,6 +61,38 @@ namespace Presentation
             sampleDuration = 0f;
         }
 
+        private void LateUpdate()
+        {
+            if (!debugEnabled || inputLabel == null) return;
+            inputReadout.Clear().Append("DRIVE INPUT");
+            int rows = onlineInputs != null ? onlineInputs(inputReadout) : AppendLocalInputs();
+            RectTransform panel = (RectTransform)inputLabel.transform.parent;
+            panel.gameObject.SetActive(rows != 0);
+            if (rows == 0) return;
+            panel.anchoredPosition = new Vector2(-12, TimingVisible ? -74 : -12);
+            panel.sizeDelta = new Vector2(439, 30 + rows * 26);
+            inputLabel.SetText(inputReadout);
+        }
+
+        private int AppendLocalInputs()
+        {
+            if (game == null || game.RaceManager?.CurrentState is not (RaceManager.RaceState.Racing or RaceManager.RaceState.Countdown))
+                return 0;
+            foreach (LocalPlayer player in game.VehicleManager.Players)
+            {
+                var vehicle = player.Vehicle;
+                AppendInput(inputReadout, player.PlayerIndex, vehicle.ThrottleInput, vehicle.SteerInput, vehicle.BrakeInput);
+            }
+            return game.VehicleManager.Players.Count;
+        }
+
+        public static void AppendInput(StringBuilder readout, int slot, float throttle, float steer, float brake)
+        {
+            readout.AppendFormat(CultureInfo.InvariantCulture,
+                "\nP{0}   THR {1:+0;-0;0}%   STEER {2:+0;-0;0}%   BRK {3:0}%",
+                slot + 1, throttle * 100f, steer * 100f, brake * 100f);
+        }
+
         public void SetTimingVisible(bool visible)
         {
             if (!visible && timingLabel == null) return;
@@ -60,21 +105,23 @@ namespace Presentation
 
         public void SetGeometryVisible(bool visible)
         {
-            if (geometry == null)
+            debugEnabled = visible;
+            if (!visible && timingLabel == null) return;
+            if (visible && geometry == null)
             {
-                if (!visible) return;
                 Shader shader = Resources.Load<Shader>("PlaytestDebugLines");
                 if (shader == null)
-                {
                     Debug.LogWarning("[Playtest] The race debug shader could not be loaded.", this);
-                    return;
+                else
+                {
+                    geometry = gameObject.AddComponent<RaceDebugGeometry>();
+                    geometry.Initialize(shader);
                 }
-                geometry = gameObject.AddComponent<RaceDebugGeometry>();
-                geometry.Initialize(shader);
             }
             EnsureUi();
-            geometry.enabled = visible;
-            geometryLegend.transform.parent.gameObject.SetActive(visible);
+            if (geometry != null) geometry.enabled = visible;
+            geometryLegend.transform.parent.gameObject.SetActive(GeometryVisible);
+            if (!visible) inputLabel.transform.parent.gameObject.SetActive(false);
         }
 
         private void EnsureUi()
@@ -98,6 +145,12 @@ namespace Presentation
                 "<color=#FFD05A>Checkpoint</color>   <color=#F4A1FF>Recovery</color>");
             geometryLegend.transform.parent.gameObject.SetActive(false);
             timingLabel.transform.parent.gameObject.SetActive(false);
+            inputLabel = CreatePanel(root.transform, "Drive Input", Vector2.one,
+                new Vector2(-12, -12), new Vector2(439, 56));
+            inputLabel.fontSize = 20;
+            inputLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            inputLabel.margin = new Vector4(10, 3, 8, 3);
+            inputLabel.transform.parent.gameObject.SetActive(false);
         }
 
         private static TextMeshProUGUI CreatePanel(Transform parent, string name, Vector2 anchor,

@@ -72,6 +72,8 @@ Place directional gates on shared pavement clear of forks, landings, merges, and
 
 **Full Ink is the default.** Terracotta roofs and timber-and-wire fencing frame the village. Tall roble and hualo crowns extend from the village into the sweepers, hairpins, shelves, climb, and far bank. Cypress, shrubs, and grasses fill the outer slopes. Tree trunks sit beyond the protected road corridor. Dappled pavement, pale gravel, and yellow edge paint keep the road readable. Amber bands cue the hairpins and bridge approach. The bridge clearing opens a view of the river and the Maule sunset.
 
+Full Ink cel-shades the scenery and adds contour lines to selected roadside trees, rocks, and bridge steelwork. The tree contours follow the detailed LOD, and distant woodland uses the lower-detail source meshes.
+
 | Original asset page | Creator | Licence | Placement and changes |
 | --- | --- | --- | --- |
 | [Low-poly Forest Kit](https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-forest-kit/) | Toolbench | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Broadleaf and cypress variants, shrubs, mossy ground rocks, logs, stone clusters, and grass for the forests, islands, and riverbank. Adapted silhouettes, ground pivots, scale, palette, and simplified LOD meshes for Full Ink. |
@@ -86,9 +88,15 @@ Open the registered scene and choose **Tools > ReReVolt > Tracks > Play Register
 
 In `Alternate roads · future AI`, each shortcut floor and its surrounding earth share the same graded mesh, including the five drainage swales. Refine the dirt or rock material within the same surface when adjusting a merge. Keep each branch's named split and merge sockets for future AI work. The **Río Claro · continuous terrain and crossing** group contains the bridge deck, rails, structure, road backing and hillside scenery. Editable width and shoulder pieces remain in the corresponding main-road sectors and the continuous bridge floor. The yellow lane markings have their own scene group.
 
+The village, rock-island, and ledge entries transition from pavement into the graded shortcut floor before the first jump. The stone banks and coping below the near bridge apron live with the crossing. In **Course perimeter · upright collision and bank support**, each upright face covers its matching rail section. The wall has vertical collision faces and a buried lower edge. The shoulder beds support the verge inside the rails. Keep the rail, wall and shoulder bed aligned when editing a segment, and keep the endpoints joined at forks, the bridge and the runout.
+
+Use the `TrackBarrier` layer for the upright faces. The chassis still collides with these faces, while suspension queries ignore them. The controller preserves normal upright scrapes and uses a separating response when the car leans or slides sideways against a barrier.
+
 Nine course gates and one terminal finish trigger use the shared pavement. The baked main AI line stays on the paved arms and threads the bridge obstacles. The nine weapon rows contain 29 independent pickups.
 
 ## Local verification
+
+For v9, the Editor found continuous upright collision in 21,584 perimeter probes. Model D stayed inside on 46 Play Mode boundary approaches at 83–103 km/h, including 41 direct wall contacts. All 12 shortcut-entry passes at 63–76 km/h stayed grounded. Model D still landed every intended jump, and crossed the main bridge deck at 108 km/h entry speed and both raised lanes at 112 km/h. The Full Ink checks verified that bridge contours appear in Full Ink and that tree contours follow their source LOD.
 
 For v8, the outer paved arms at the village and rock islands were restored along their original curves. Each arm has five editable pavement sections, continuous shoulder support and yellow edge paint. The terrain was trimmed around these arms to expose the asphalt. Movable scenery was checked for overlap and the Village approach has two amber braking cues ahead of its tighter turn. The Editor found paved support at 2,150 sampled points through the forks and merges. The whole-course review covered another 28,940 road and bridge points, all 43 anchors, all 10 gates, the seven alternate branches, and 1,520 points on the baked AI line. The two Village jump boards follow the shaped dirt takeoffs, and the dirt supplies the wheel collider. The Play Mode passes entered both paved forks at 77 km/h, braked for the tighter Village turn and drove through both merges without striking an obstacle. All four island jumps landed at an 83 km/h entry speed.
 

@@ -124,7 +124,7 @@ namespace ReReVolt.Online.Unity
                 DrivingWeaponState weapon = snapshot.Weapons[i];
                 if (!first && weapon.Id > lastWeaponId && TryLocalIndex(weapon.ShooterId, out int slot) &&
                     snapshot.Phase == DrivingPhase.Racing)
-                    audio.TryPlayPlayerCue(weapon.Kind == WeaponKind.Bolt ? AudioCueId.BoltLaunch : AudioCueId.OilDrop, slot);
+                    audio.TryPlayPlayerCue(RcAudioCueData.WeaponLaunch(weapon.Kind), slot);
                 lastWeaponId = Math.Max(lastWeaponId, weapon.Id);
             }
             for (int i = 0; i < snapshot.CombatEvents.Length; i++)
@@ -134,11 +134,11 @@ namespace ReReVolt.Online.Unity
                 {
                     if (effect.Kind == DrivingCombatEventKind.Hit &&
                         (TryLocalIndex(effect.TargetId, out int listener) || TryLocalIndex(effect.ShooterId, out listener)))
-                        audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.OilHit, listener);
+                        audio.TryPlayPlayerCue(RcAudioCueData.WeaponContact(effect.Weapon), listener);
                     else if ((effect.Kind == DrivingCombatEventKind.WorldImpact ||
                               effect.Kind == DrivingCombatEventKind.FuseExpired) &&
                         TryLocalIndex(effect.ShooterId, out int shooter))
-                        audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.Impact, shooter);
+                        audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Oil ? AudioCueId.Impact : RcAudioCueData.WeaponContact(effect.Weapon), shooter);
                 }
                 lastEventId = Math.Max(lastEventId, effect.Id);
             }

@@ -1,5 +1,6 @@
 using System;
 using Presentation;
+using Weapons;
 
 namespace AudioPresentation
 {
@@ -67,13 +68,29 @@ namespace AudioPresentation
             D(AudioRecipe.Weapon, .21f, 335, 126, .17f, .75f, .04f, .04f, .1f, 2, 23), // OilDrop
             D(AudioRecipe.Weapon, .27f, 280, 92, .16f, .8f, .05f, .05f, .12f, 2, 24), // OilHit
             D(AudioRecipe.HarmonicTone, .32f, 340, 1020, .18f, .95f, .02f, .03f, .3f, 3, 25), // Recovery
-            D(AudioRecipe.Noise, .32f, 135, 135, .08f, .18f, .08f, .1f, 8f, 0, 26) // ClubAmbience
+            D(AudioRecipe.Noise, .32f, 135, 135, .08f, .18f, .08f, .1f, 8f, 0, 26), // ClubAmbience
+            D(AudioRecipe.Weapon, .16f, 820, 1450, .22f, .85f, .045f, .035f, .08f, 2, 27), // SpinnerLaunch
+            D(AudioRecipe.Weapon, .11f, 1480, 660, .28f, .8f, .1f, .05f, .045f, 2, 28) // SpinnerBounce
         };
 
         private static AudioCueDefinition D(AudioRecipe recipe, float duration, float start, float end,
             float amplitude, float gain, float pitch, float gainVariation, float cooldown, int priority, uint seed) =>
             new(recipe, duration, start, end, amplitude, gain, pitch, gainVariation, cooldown, priority,
                 0x51F15EEDu + seed * 7919u);
+
+        public static AudioCueId WeaponLaunch(WeaponKind kind) => kind switch
+        {
+            WeaponKind.Bolt => AudioCueId.BoltLaunch,
+            WeaponKind.Spinner => AudioCueId.SpinnerLaunch,
+            _ => AudioCueId.OilDrop
+        };
+
+        public static AudioCueId WeaponContact(WeaponKind kind) => kind switch
+        {
+            WeaponKind.Bolt => AudioCueId.BoltHit,
+            WeaponKind.Spinner => AudioCueId.SpinnerBounce,
+            _ => AudioCueId.OilHit
+        };
 
         public static AudioCueDefinition Get(AudioCueId cue)
         {

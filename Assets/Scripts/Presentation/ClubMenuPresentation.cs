@@ -26,6 +26,7 @@ namespace Presentation
         private ClubMenuPreview previewStage;
         private ScreenPage page;
         private bool solo;
+        private bool showedPause;
         private int carSeat;
         private string notice;
         private string pickerNotice;
@@ -72,9 +73,16 @@ namespace Presentation
         {
             if (game == null || game.TrackEditor.IsOpen) return;
             bool online = Online?.IsOpen == true;
+            bool paused = !online && Local.IsManuallyPaused;
             if (!online && Local.HoldingResults) return;
-            if (!online && Race.CurrentState is not (RaceManager.RaceState.Idle or RaceManager.RaceState.Finished)) return;
             view ??= new ClubMenuView(previewStage);
+            if (showedPause != paused)
+            {
+                showedPause = paused;
+                if (paused) view.SetFocus("race-pause", "resume");
+                view.Hide();
+            }
+            if (!online && !paused && Race.CurrentState is not (RaceManager.RaceState.Idle or RaceManager.RaceState.Finished)) return;
             if (view.LastPaintedFrame < Time.frameCount - 1)
             {
                 if (ShowsScreen) view.Collect(DrawCurrentScreen);
@@ -89,7 +97,7 @@ namespace Presentation
 
         private bool ReadDevice(InputDevice device, bool online)
         {
-            bool up, down, left, right, confirm, back, join, leaveSeat;
+            bool up, down, left, right, confirm, back, join, leaveSeat, quit;
             if (device is Keyboard keys)
             {
                 up = keys.upArrowKey.wasPressedThisFrame;
@@ -100,6 +108,7 @@ namespace Presentation
                 back = keys.escapeKey.wasPressedThisFrame;
                 join = confirm;
                 leaveSeat = keys.deleteKey.wasPressedThisFrame;
+                quit = keys.qKey.wasPressedThisFrame;
             }
             else if (device is Gamepad pad)
             {
@@ -111,6 +120,7 @@ namespace Presentation
                 back = pad.buttonEast.wasPressedThisFrame;
                 join = pad.startButton.wasPressedThisFrame;
                 leaveSeat = pad.selectButton.wasPressedThisFrame;
+                quit = pad.buttonNorth.wasPressedThisFrame;
             }
             else return false;
             if (online)
@@ -121,6 +131,19 @@ namespace Presentation
             else
             {
                 LocalPlayer player = FindDevice(device);
+                if (Local.IsManuallyPaused)
+                {
+                    if (player?.IsConnected != true || HasDisconnectedSeat()) return false;
+                    if (quit && player == HostSeat) { OpenQuitConfirmation(); view.Hide(); return true; }
+                    if (back)
+                    {
+                        // Escape already routes through the paired InputHandler's pause command.
+                        if (device is Gamepad) Local.ToggleManualPause();
+                        view.Hide();
+                        return true;
+                    }
+                    return Navigate(device, up, down, left, right, confirm);
+                }
                 if (back && device is Keyboard && Race.CurrentState == RaceManager.RaceState.Idle && HasDisconnectedSeat())
                 {
                     Back();
@@ -130,7 +153,7 @@ namespace Presentation
                 if (Race.CurrentState == RaceManager.RaceState.Finished)
                 {
                     if (player == null || !player.IsConnected || HasDisconnectedSeat()) return false;
-                    if (back) { Local.ResetToLobby(); view.Hide(); return true; }
+                    if (back) { ExitLocalRace(); return true; }
                 }
                 else if (page == ScreenPage.LocalLobby)
                 {
@@ -166,6 +189,11 @@ namespace Presentation
                     return false;
                 if (back) { Back(); view.Hide(); return true; }
             }
+            return Navigate(device, up, down, left, right, confirm);
+        }
+
+        private bool Navigate(InputDevice device, bool up, bool down, bool left, bool right, bool confirm)
+        {
             if (confirm) return view.Confirm(device);
             if (up || down || left || right)
             {
@@ -189,20 +217,79 @@ namespace Presentation
         }
 
         private bool ShowsScreen => game != null && !game.TrackEditor.IsOpen && (Online?.IsOpen == true
-            ? Online.ShowsScreen : !Local.HoldingResults &&
-                Race.CurrentState is RaceManager.RaceState.Idle or RaceManager.RaceState.Finished);
+            ? Online.ShowsScreen : Local.IsManuallyPaused || (!Local.HoldingResults &&
+                Race.CurrentState is RaceManager.RaceState.Idle or RaceManager.RaceState.Finished));
 
         private void OnGUI()
         {
-            if (ShowsScreen) (view ??= new ClubMenuView(previewStage)).Draw(DrawCurrentScreen);
+            if (ShowsScreen) (view ??= new ClubMenuView(previewStage)).Draw(DrawCurrentScreen,
+                overlay: Online?.IsOpen != true && Local.IsManuallyPaused);
             else view?.Hide();
         }
 
         private void DrawCurrentScreen()
         {
             if (Online?.IsOpen == true) Online.Draw(view);
+            else if (Local.IsManuallyPaused) DrawPause();
             else if (Race.CurrentState == RaceManager.RaceState.Finished) DrawResults();
             else DrawLocal();
+        }
+
+        private void DrawPause()
+        {
+            bool confirming = Local.ConfirmingQuit;
+            view.OverlayPage(confirming ? "race-quit" : "race-pause");
+            var card = new Rect(225, confirming ? 123 : 65, 350, confirming ? 217 : 328);
+            view.Card(card, Cream);
+            Fill(new Rect(card.x, card.y, card.width, 49), Green);
+            Checkers(card.x + 16, card.y + 19, Cream);
+            view.Text(new Rect(card.x + 52, card.y, 282, 49), confirming ? "EXIT RACE?" : "RACE PAUSED",
+                25, Cream, true);
+            string exitLabel = solo ? "Exit to Main Menu" : "Exit to Local Lobby";
+            bool hostConnected = HostSeat?.IsConnected == true;
+            if (confirming)
+            {
+                view.Text(new Rect(246, 181, 310, 48), "This ends the current race.", 16, Ink);
+                view.Button("stay", new Rect(246, 261, 144, 38), "Stay Paused", Local.ToggleManualPause);
+                view.Button("exit", new Rect(400, 261, 154, 38), exitLabel, device =>
+                {
+                    if (OwnsSeat(HostSeat, device)) ExitLocalRace();
+                }, hostConnected);
+            }
+            else
+            {
+                view.Button("resume", new Rect(246, 125, 308, 38), "Resume Race", Local.ToggleManualPause);
+                view.Button("camera", new Rect(246, 177, 308, 34), "Camera Motion  ·  " + Local.CameraMotionSetting, () =>
+                    Local.SetPresentationResponseSettings(Next(Local.CameraMotionSetting), Local.VehicleMotionSetting));
+                view.Button("vehicle", new Rect(246, 220, 308, 34), "Vehicle Motion  ·  " + Local.VehicleMotionSetting, () =>
+                    Local.SetPresentationResponseSettings(Local.CameraMotionSetting, Next(Local.VehicleMotionSetting)));
+                view.Button("vfx", new Rect(246, 263, 308, 34), "VFX Density  ·  " + Local.VfxDensitySetting, () =>
+                    Local.SetVfxDensitySetting((VfxDensityLevel)(((int)Local.VfxDensitySetting + 1) % 3)));
+                view.Button("exit", new Rect(246, 322, 308, 36), exitLabel, device =>
+                {
+                    if (OwnsSeat(HostSeat, device)) OpenQuitConfirmation();
+                }, hostConnected);
+            }
+            view.Text(new Rect(card.x + 12, card.yMax - 27, card.width - 24, 22),
+                "A / Enter  Confirm      B / Esc  Back", 13, Ink, alignment: TextAnchor.MiddleCenter);
+        }
+
+        private void OpenQuitConfirmation()
+        {
+            Local.BeginQuitConfirmation();
+            view.SetFocus("race-quit", "exit");
+        }
+
+        private void ExitLocalRace()
+        {
+            Local.ResetToLobby();
+            if (solo)
+            {
+                LeaveLocal();
+                view.SetFocus("main", "solo");
+            }
+            else ChangePage(ScreenPage.LocalLobby);
+            view.Hide();
         }
 
         private void DrawLocal()
@@ -395,7 +482,7 @@ namespace Presentation
             view.Text(new Rect(175, 91, 450, 219), Local.ModalBodyText, 18, Ink, wrap: true,
                 alignment: TextAnchor.UpperLeft);
             view.Button("rematch", new Rect(175, 329, 208, 39), "Rematch", Local.StartRematch, connected);
-            view.Button("back", new Rect(404, 329, 220, 39), solo ? "Back to Setup" : "Back to Lobby", Local.ResetToLobby, connected);
+            view.Button("back", new Rect(404, 329, 220, 39), solo ? "Back to Main Menu" : "Back to Lobby", ExitLocalRace, connected);
             view.Footer();
         }
 

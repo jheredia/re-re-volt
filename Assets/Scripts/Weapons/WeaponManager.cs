@@ -312,27 +312,28 @@ namespace Weapons
             WeaponKind kind = state.Inventory.Held;
             Vector3 position;
             Vector3 direction;
-            FireworkFlight firework = null;
-            if (kind == WeaponKind.Bolt)
+            TrackProjectileFlight flight = null;
+            if (kind != WeaponKind.Oil)
             {
-                firework = new FireworkFlight(car, forward, drivableMask, projectileRadius,
-                    projectileSpeed, projectileLifetime);
-                position = firework.Position;
-                direction = firework.Direction;
+                flight = kind == WeaponKind.Spinner
+                    ? TrackProjectileFlight.CreateSpinner(car, forward, drivableMask)
+                    : new TrackProjectileFlight(car, forward, drivableMask, projectileRadius,
+                        projectileSpeed, projectileLifetime);
+                position = flight.Position;
+                direction = flight.Direction;
             }
             else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, oilRadius,
                 out position, out direction))
                 return;
             if (!state.Inventory.TryFire(SimulationTime, fireCooldown, out kind)) return;
-            GameObject weaponObject = new GameObject(kind == WeaponKind.Bolt ? "Live Firework" : "Live Oil");
+            GameObject weaponObject = new GameObject(kind == WeaponKind.Spinner ? "Live Spinner" : kind == WeaponKind.Bolt ? "Live Firework" : "Live Oil");
             weaponObject.transform.SetParent(combatRoot.transform, false);
-            weaponObject.transform.SetPositionAndRotation(position, kind == WeaponKind.Bolt ?
-                Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction));
+            weaponObject.transform.SetPositionAndRotation(position, CombatWeaponArt.LiveRotation(kind, direction));
             LiveCombatWeapon weapon = weaponObject.AddComponent<LiveCombatWeapon>();
-            weapon.Initialize(this, player, kind, direction, firework, oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
+            weapon.Initialize(this, player, kind, direction, flight, oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
             liveWeapons.Add(weapon);
-            weapon.SetOilMarker(Art.BuildLive(weapon.transform, kind, oilRadius));
-            if (kind == WeaponKind.Bolt)
+            weapon.SetMotionPart(Art.BuildLive(weapon.transform, kind, oilRadius));
+            if (flight != null)
                 weaponObject.AddComponent<NearCameraPresentationOccludable>()
                     .Configure(NearCameraOcclusionKind.CombatOrPickup, player.Vehicle.transform);
             PublishSlot(state);
@@ -391,20 +392,28 @@ namespace Weapons
             target = playerState?.Player;
             if (state?.Vehicle == null || !state.Vehicle.isActiveAndEnabled || state.Racer.IsFinished ||
                 SimulationTime < state.SafeUntil || (playerState != null && !CanParticipate(playerState))) return false;
-            if (source.Kind == WeaponKind.Bolt)
+            Rigidbody body = collider.attachedRigidbody;
+            if (source.Kind == WeaponKind.Spinner)
             {
-                state.ImpactUntil = SimulationTime + impactDuration;
-                Rigidbody body = collider.attachedRigidbody;
-                body.linearVelocity = BoltImpactResponse.VelocityAfterHit(
-                    body.linearVelocity, impactVelocityChange);
+                if (!source.TryDisrupt(body)) return false;
+                body.linearVelocity = BoltImpactResponse.VelocityAfterHit(body.linearVelocity, CombatTuning.SpinnerSpeedLoss);
             }
-            else state.OilUntil = SimulationTime + oilDuration;
-            ApplyCombatModifiers(state);
-            ReleaseDisruptionFeedback(state);
-            state.Feedback = new GameObject("Combat disruption feedback");
-            state.Feedback.transform.SetParent(state.Vehicle.transform, false);
-            Art.BuildDisruption(state.Feedback.transform, source.Kind);
-            ShowBurst(state.Vehicle.transform.position + Vector3.up * .7f, source.Kind);
+            else
+            {
+                if (source.Kind == WeaponKind.Bolt)
+                {
+                    state.ImpactUntil = SimulationTime + impactDuration;
+                    body.linearVelocity = BoltImpactResponse.VelocityAfterHit(body.linearVelocity, impactVelocityChange);
+                }
+                else state.OilUntil = SimulationTime + oilDuration;
+                ApplyCombatModifiers(state);
+                ReleaseDisruptionFeedback(state);
+                state.Feedback = new GameObject("Combat disruption feedback");
+                state.Feedback.transform.SetParent(state.Vehicle.transform, false);
+                Art.BuildDisruption(state.Feedback.transform, source.Kind);
+                ShowBurst(state.Vehicle.transform.position + Vector3.up * .7f, source.Kind);
+            }
+
             if (target != null)
             {
                 presentation?.ShowCombatCallout(target.PlayerIndex,
@@ -440,7 +449,7 @@ namespace Weapons
         {
             if (externalTransientVfxOwner) return;
             if (bursts.Count >= maximumFeedbackEffects) return;
-            GameObject visual = new GameObject(kind == WeaponKind.Bolt ? "Firework impact pulse" : "Oil impact pulse");
+            GameObject visual = new GameObject(CombatLabels.Name(kind) + " impact pulse");
             visual.transform.SetParent(combatRoot.transform, false);
             visual.transform.localScale = Vector3.one * .3f;
             visual.transform.position = position;

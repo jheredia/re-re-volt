@@ -24,28 +24,29 @@ namespace Presentation
             Color ink, Color cream, Color accent, Color inactive)
         {
             float width = compact ? 214 : 312;
-            float height = compact ? 79 : 119;
+            float height = compact ? 92 : 133;
             Transform panel = RaceHudView.Panel("Race Telemetry", viewport, anchor, -inset, inset,
                 width, height, ink, cream);
             speedValue = RaceHudView.Text("Speed Value", panel, TopLeft, 14, -5,
-                compact ? 107 : 151, compact ? 51 : 73, compact ? 48 : 70, cream,
+                compact ? 107 : 151, compact ? 64 : 87, compact ? 48 : 70, cream,
                 TextAlignmentOptions.MidlineRight);
+            speedValue.overflowMode = TextOverflowModes.Overflow;
             float unitX = compact ? 131 : 175;
             RaceHudView.Text("Speed Unit", panel, TopLeft, unitX, compact ? -11 : -21,
                 width - unitX - 10, compact ? 39 : 49, compact ? 25 : 31, cream).text = "km/h";
 
             lit = accent;
             unlit = inactive;
-            float stripWidth = compact ? width - 28 : 159;
+            float stripWidth = compact ? width - 28 : 148;
             float pitch = stripWidth / SegmentCount;
             for (int i = 0; i < SegmentCount; i++)
             {
                 RectTransform segment = RaceHudView.Fill("RPM Segment", panel, TopLeft, 14 + pitch * i,
-                    compact ? -63 : -89, pitch - 3, compact ? 7 : 13, unlit);
+                    compact ? -74 : -101, pitch - 3, compact ? 7 : 13, unlit);
                 rpmSegments[i] = segment.GetComponent<Image>();
             }
             if (!compact)
-                engineValue = RaceHudView.Text("Engine Value", panel, TopLeft, 180, -79, width - 192, 34, 24,
+                engineValue = RaceHudView.Text("Engine Value", panel, TopLeft, 169, -91, width - 179, 34, 22,
                     cream, TextAlignmentOptions.MidlineRight);
             SetTelemetry(0, ArcadeEngineTachometer.IdleRpm);
         }

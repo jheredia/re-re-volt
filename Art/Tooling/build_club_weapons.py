@@ -1,10 +1,11 @@
-"""Build the editable Firework and Oil mesh library and its Unity FBX export.
+"""Build the editable Firework, Oil, and Fidget Spinner mesh library and its Unity FBX export.
 
 Run with Blender --background --factory-startup --python Art/Tooling/build_club_weapons.py.
 Parts use Unity's local axes in the design coordinates below, with +Z forward.
 """
 
 import math
+import sys
 from pathlib import Path
 
 from mathutils import Vector
@@ -23,6 +24,7 @@ for name, rgb in {
     "Satin nickel": (.68, .78, .86),
     "Violet plastic": (.62, .15, .92),
     "Blackberry oil": (.084, .028, .13),
+    "Teal spinner plastic": (.045, .64, .55),
 }.items():
     material = bpy.data.materials.new(name)
     material.diffuse_color = (*rgb, 1.0)
@@ -143,7 +145,7 @@ def assemble(name, components):
     return obj
 
 
-amber, foil, red, wood, nickel, violet, ink = palette
+amber, foil, red, wood, nickel, violet, ink, teal = palette
 # Paper-wrapped club firework. The long, off-center wooden guide gives it a clear silhouette.
 lathe("RocketWrapper", [(-.39, .185, .185), (-.375, .213, .213), (.30, .213, .213),
                         (.321, .197, .197)], foil, rocket=True)
@@ -245,6 +247,54 @@ profile("OilSplash", [(-.5, -.15), (-.22, -.37), (.31, -.3), (.5, -.05),
                        (.38, .24), (.19, .1), (.02, .4), (-.14, .16),
                        (-.32, .35), (-.28, .05)], .43, violet, .05)
 
+# Molded three-lobe spinner, with press-fit steel weights and grippy thumb caps.
+spinner_edge = []
+for i in range(144):
+    angle = math.tau * i / 144
+    radius = .337 + .122 * math.cos(3 * angle) - .008 * math.cos(6 * angle)
+    spinner_edge.append((radius * math.cos(angle), radius * math.sin(angle)))
+profile("SpinnerBody", spinner_edge, .147, teal, .023)
+
+weights, seals, marks = [], [], []
+for i in range(3):
+    angle = i * math.tau / 3
+    x, z = .307 * math.cos(angle), .307 * math.sin(angle)
+    for side in (-1, 1):
+        weight = lathe("Steel rim", [(.055, .115, .115), (.071, .119, .119),
+                                    (.087, .111, .111), (.091, .097, .097)], nickel, sides=28)
+        seal = lathe("Recessed bearing seal", [(.055, .083, .083), (.093, .083, .083),
+                                              (.095, .068, .068)], ink, sides=24)
+        for obj in (weight, seal):
+            for v in obj.data.vertices:
+                v.co.x += x
+                v.co.y -= z
+                v.co.z *= side
+            if side == -1:
+                obj.data.flip_normals()
+        weights.append(weight)
+        seals.append(seal)
+        mark = profile("Pad-printed dash", [(.113, -.024), (.173, -.024), (.189, -.008),
+                                            (.129, -.008)], .003, foil)
+        for v in mark.data.vertices:
+            vx, vz = v.co.x, -v.co.y
+            v.co.x = vx * math.cos(angle) - vz * math.sin(angle)
+            v.co.y = -(vx * math.sin(angle) + vz * math.cos(angle))
+            v.co.z = side * .076 + v.co.z
+        marks.append(mark)
+
+seals.append(lathe("Thumb grip rims", [(-.106, .09, .09), (-.097, .112, .112),
+                                       (.097, .112, .112), (.106, .09, .09)], ink))
+marks.append(lathe("Concave thumb caps", [(-.121, .071, .071), (-.115, .087, .087),
+                                          (-.104, .091, .091), (.104, .091, .091),
+                                          (.115, .087, .087), (.121, .071, .071)], foil, sides=24))
+# The shallow stamping is modeled so the icon and Full Ink prop share the same details.
+seals.append(lettering("Club monogram", "RC", .082, lambda x, y, z: (x, y, .122 + z), ink))
+assemble("SpinnerWeights", weights)
+assemble("SpinnerSeals", seals)
+assemble("SpinnerCaps", marks)
+profile("RicochetChip", [(-.38, -.36), (-.16, -.37), (.28, .52), (.08, .22),
+                        (.15, .48), (-.03, .36)], .13, teal, .012)
+
 # A single sealed parts box marks every pickup site.
 crate = [(-.37, -.5), (.37, -.5), (.5, -.37), (.5, .37),
          (.37, .5), (-.37, .5), (-.5, .37), (-.5, -.37)]
@@ -277,6 +327,8 @@ for i, obj in enumerate(scene.objects):
         obj.location = (1.4, 0, .37)
     elif obj.name.startswith("Pickup"):
         obj.location = (0, 0, .42)
+    elif obj.name.startswith("Spinner"):
+        obj.location = (2.6, 0, .18)
     else:
         obj.location = (-3.1 + 1.12 * (i % 6), -2.6 - 1.22 * (i // 6), .10)
 for screen in bpy.data.screens:
@@ -307,10 +359,14 @@ camera = bpy.data.objects.new("Pickup icon", camera_data)
 scene.collection.objects.link(camera)
 scene.camera = camera
 
+requested_icons = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for name, prefix, center, position, size, roll in (
     ("FireworkIcon", "Rocket", (-1.4, .30, .22), (-.45, 0, 3), 2.24, -52),
     ("OilCanIcon", "OilCan", (1.45, 0, .50), (0, 3, 1.04), 1.28, 0),
+    ("SpinnerIcon", "Spinner", (2.6, 0, .18), (0, -.68, 3), 1.08, -15),
 ):
+    if requested_icons and name not in requested_icons:
+        continue
     for obj in scene.objects:
         if obj.type == "MESH":
             obj.hide_render = not obj.name.startswith(prefix)

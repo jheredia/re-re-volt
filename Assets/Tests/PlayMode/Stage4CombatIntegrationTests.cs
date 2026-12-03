@@ -25,10 +25,12 @@ namespace Tests.PlayMode
         private PrototypeCircuitBuilder.Result circuit;
         private Gamepad padA, padB;
         private LocalPlayer a, b;
+        private WeaponKind? pickupOverride;
 
         public override void Setup()
         {
             base.Setup();
+            pickupOverride = null;
             Time.timeScale = 1f;
             root = new GameObject("Stage4CombatTest");
             race = root.AddComponent<RaceManager>();
@@ -41,7 +43,7 @@ namespace Tests.PlayMode
             ai = root.AddComponent<AIManager>();
             Assert.That(ai.Configure(race, roster, circuit.Grid, circuit.Checkpoints, circuit.DrivableMask), Is.True);
             combat = root.AddComponent<WeaponManager>();
-            combat.Configure(race, roster, hud, circuit.DrivableMask, aiRoster: ai, drawPickup: index => index % 2 == 0 ? WeaponKind.Bolt : WeaponKind.Oil);
+            combat.Configure(race, roster, hud, circuit.DrivableMask, aiRoster: ai, drawPickup: index => pickupOverride ?? (index % 2 == 0 ? WeaponKind.Bolt : WeaponKind.Oil));
             padA = InputSystem.AddDevice<Gamepad>();
             padB = InputSystem.AddDevice<Gamepad>();
             Assert.That(roster.TryJoinGamepad(padA, out a), Is.True);
@@ -57,6 +59,32 @@ namespace Tests.PlayMode
             Object.DestroyImmediate(root);
             circuit?.Dispose();
             base.TearDown();
+        }
+
+        [UnityTest]
+        public IEnumerator SpinnerPickupRevealsItsIconAndRicochetsOffARival()
+        {
+            pickupOverride = WeaponKind.Spinner;
+            yield return StartRace();
+            yield return Collect(a, 0, WeaponKind.Spinner);
+            AssertHud("SPINNER", "EMPTY");
+            Assert.That(System.Array.Exists(hud.GetComponentsInChildren<UnityEngine.UI.RawImage>(),
+                image => image.name == "SpinnerIcon" && image.texture != null), Is.True);
+
+            Place(a, new Vector3(-15f, .8f, 3f), 0);
+            Place(b, new Vector3(-15f, .8f, 9f), 0);
+            bool hitRival = false;
+            combat.WeaponHit += (target, kind) => hitRival |= target == b && kind == WeaponKind.Spinner;
+            yield return Press(padA, GamepadButton.West);
+            float deadline = Time.realtimeSinceStartup + 1f;
+            while (!hitRival && Time.realtimeSinceStartup < deadline) yield return new WaitForFixedUpdate();
+
+            Assert.That(hitRival, Is.True);
+            Assert.That(combat.LiveWeapons.Count, Is.EqualTo(1));
+            LiveCombatWeapon spinner = combat.LiveWeapons[0];
+            Assert.That(spinner.Direction.z, Is.LessThan(-.5f));
+            Assert.That(spinner.transform.Find("Fidget spinner rotor").childCount, Is.EqualTo(4));
+            Assert.That(b.Vehicle.HasCombatModifier, Is.False);
         }
 
         [UnityTest]

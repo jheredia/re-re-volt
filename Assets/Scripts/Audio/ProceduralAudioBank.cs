@@ -30,6 +30,8 @@ namespace AudioPresentation
         OilHit,
         Recovery,
         ClubAmbience,
+        SpinnerLaunch,
+        SpinnerBounce,
         Count
     }
 
@@ -186,6 +188,11 @@ namespace AudioPresentation
                                            .2f * Mathf.Sin(time * 2f * Mathf.PI * 1360f) * Mathf.Exp(-time * 65f),
                     AudioCueId.OilHit => (.44f * Mathf.Sin(phase + 1.9f * filteredNoise) +
                                           .75f * filteredNoise) * (.68f + .32f * Mathf.Cos(time * 133f)),
+                    AudioCueId.SpinnerLaunch => .50f * click + (.32f * Mathf.Sin(phase) +
+                        .60f * (noise - filteredNoise)) * Mathf.Exp(-time * 12f) *
+                        (.58f + .42f * Mathf.Cos(time * 205f)),
+                    AudioCueId.SpinnerBounce => .70f * click + (.32f * Mathf.Sin(phase) +
+                        .17f * Mathf.Sin(phase * 2.69f)) * Mathf.Exp(-time * 39f),
                     _ => 0f
                 };
                 samples[i] = signal * cue.Amplitude * Mathf.Min(1f, time / .003f) *

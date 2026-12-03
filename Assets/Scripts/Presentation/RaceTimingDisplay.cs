@@ -36,11 +36,12 @@ namespace Presentation
             clocks.anchorMin = clocks.anchorMax = clocks.pivot = TopLeft;
             clocks.sizeDelta = new Vector2(width, 101);
             TextMeshProUGUI title = RaceHudView.Text("Timing Title", clocks, TopLeft, 14, 0,
-                width - 76, 27, compact ? 22 : 25, ClubMenuView.Ink);
-            TextMeshProUGUI race = RaceHudView.Text("Race Time", clocks, TopLeft, 14, -24,
-                width - 28, compact ? 46 : 58, compact ? 43 : 56, ClubMenuView.Ink);
-            TextMeshProUGUI lap = RaceHudView.Text("Lap Time", clocks, TopLeft, 15, -81,
-                width - 30, 29, 26, ClubMenuView.Ink);
+                width - 76, 33, compact ? 22 : 25, ClubMenuView.Ink);
+            TextMeshProUGUI race = RaceHudView.Text("Race Time", clocks, TopLeft, 14, -27,
+                width - 28, compact ? 56 : 70, compact ? 43 : 56, ClubMenuView.Ink);
+            TextMeshProUGUI lap = RaceHudView.Text("Lap Time", clocks, TopLeft, 15, -96,
+                width - 30, 35, 26, ClubMenuView.Ink);
+            title.overflowMode = race.overflowMode = lap.overflowMode = TextOverflowModes.Overflow;
             for (int i = 0; i < 6; i++)
                 RaceHudView.Fill("Checker", clocks, TopLeft, width - 61 + i * 8, -4 - (i % 2) * 8,
                     8, 8, ClubMenuView.Ink);
@@ -72,7 +73,7 @@ namespace Presentation
                 race.text = raceTime;
                 lastRace = raceCentiseconds;
             }
-            return top + (lap.gameObject.activeSelf ? 117 : compact ? 74 : 89);
+            return top + (lap.gameObject.activeSelf ? 135 : compact ? 88 : 102);
         }
 
         public static string FormatTime(float seconds) => FormatCentiseconds(Centiseconds(seconds));

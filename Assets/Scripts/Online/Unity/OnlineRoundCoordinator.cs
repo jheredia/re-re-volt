@@ -343,6 +343,7 @@ namespace ReReVolt.Online.Unity
         private void SuspendOfflinePresentation()
         {
             if (bootstrap == null) return;
+            bootstrap.GetComponent<PlaytestDiagnostics>()?.SetOnlineInputSource(localInput.AppendDebugInputs);
             suspendedOfflineCircuit = bootstrap.CircuitRoot;
             if (suspendedOfflineCircuit != null)
             {
@@ -359,6 +360,7 @@ namespace ReReVolt.Online.Unity
 
         private void RestoreOfflinePresentation()
         {
+            if (bootstrap != null) bootstrap.GetComponent<PlaytestDiagnostics>()?.SetOnlineInputSource(null);
             if (suspendedOfflineCircuit != null) suspendedOfflineCircuit.SetActive(offlineCircuitWasActive);
             if (suspendedOfflineCanvas != null) suspendedOfflineCanvas.enabled = offlineCanvasWasEnabled;
             suspendedOfflineCircuit = null;

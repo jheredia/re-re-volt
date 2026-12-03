@@ -17,7 +17,7 @@ namespace Presentation
         private static readonly Color EmptyInk = new Color32(164, 177, 157, 255);
         private readonly RectTransform board, driver, statusPanel, item, calloutPanel;
         private readonly TextMeshProUGUI progress, driverText, status, countdown, weaponName, callout;
-        private readonly RawImage fireworkIcon, oilIcon;
+        private readonly RawImage fireworkIcon, oilIcon, spinnerIcon;
         private readonly RaceTimingDisplay timing;
         private readonly RaceTelemetryDisplay telemetry;
         private readonly DriverPersonaDefinition persona;
@@ -84,7 +84,7 @@ namespace Presentation
                 compact ? 25 : 27, ClubMenuView.Cream);
             Show(statusPanel, false);
 
-            float itemWidth = compact ? 194 : 230;
+            float itemWidth = compact ? 226 : 262;
             float itemHeight = compact ? 55 : 72;
             item = Panel("WeaponIdentity", viewportRoot, Vector2.zero, inset, inset, itemWidth, itemHeight,
                 ClubMenuView.Ink, ClubMenuView.Cream);
@@ -94,8 +94,13 @@ namespace Presentation
                 Resources.Load<Texture2D>("WeaponArt/FireworkIcon"));
             oilIcon = Icon("OilIcon", item, Vector2.zero, 9, iconY, iconSize, iconSize,
                 Resources.Load<Texture2D>("WeaponArt/OilCanIcon"));
+            spinnerIcon = Icon("SpinnerIcon", item, Vector2.zero, 9, iconY, iconSize, iconSize,
+                Resources.Load<Texture2D>("WeaponArt/SpinnerIcon"));
             weaponName = Text("WeaponName", item, TopLeft, iconSize + 15, 0, itemWidth - iconSize - 25,
                 itemHeight, compact ? 28 : 32, ClubMenuView.Cream);
+            weaponName.enableAutoSizing = true;
+            weaponName.fontSizeMin = 22;
+            weaponName.fontSizeMax = compact ? 28 : 32;
             calloutPanel = Panel("Combat Feedback", viewportRoot, Vector2.zero, inset,
                 inset + itemHeight + 10, compact ? 260 : 306, 40, ClubMenuView.Ink, ClubMenuView.Cream);
             callout = Text("Combat Callout", calloutPanel, TopLeft, 10, 0, calloutPanel.sizeDelta.x - 20,
@@ -168,6 +173,7 @@ namespace Presentation
             {
                 fireworkIcon.gameObject.SetActive(kind == WeaponKind.Bolt && fireworkIcon.texture != null);
                 oilIcon.gameObject.SetActive(kind == WeaponKind.Oil && oilIcon.texture != null);
+                spinnerIcon.gameObject.SetActive(kind == WeaponKind.Spinner && spinnerIcon.texture != null);
                 weaponName.text = kind == WeaponKind.None ? "EMPTY" : CombatLabels.Name(kind);
                 weaponName.color = kind == WeaponKind.None ? EmptyInk : ClubMenuView.Cream;
                 lastWeapon = kind;

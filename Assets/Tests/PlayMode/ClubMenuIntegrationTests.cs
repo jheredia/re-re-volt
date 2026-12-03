@@ -2,12 +2,14 @@ using System.Collections;
 using Core;
 using NUnit.Framework;
 using Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Vehicle;
+using Weapons;
 
 namespace Tests.PlayMode
 {
@@ -79,6 +81,100 @@ namespace Tests.PlayMode
             yield return KeyPress(Key.Enter);
             Assert.That(bootstrap.RaceManager.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
             Assert.That(bootstrap.AIManager.ActiveBotCount, Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator SoloPauseKeepsTheDrivingHudAndExitReturnsToMain()
+        {
+            yield return StartSoloRace();
+            Transform hud = bootstrap.Presentation.PresentationCanvas.transform.Find("SplitHUD/Player_1_HUD");
+            bootstrap.Presentation.SetWeaponSlot(0, CombatLabels.Firework);
+            Canvas.ForceUpdateCanvases();
+            var weapon = hud.Find("WeaponIdentity/WeaponName").GetComponent<TextMeshProUGUI>();
+            weapon.ForceMeshUpdate();
+            Assert.That(weapon.text, Is.EqualTo(CombatLabels.Firework));
+            Assert.That(weapon.isTextOverflowing, Is.False);
+
+            var diagnostics = root.GetComponent<PlaytestDiagnostics>();
+            Assert.That(diagnostics.InputVisible, Is.False);
+            yield return KeyPress(Key.H);
+            Assert.That(diagnostics.InputVisible, Is.True);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.D, Key.LeftShift));
+            yield return null;
+            yield return null;
+            string inputs = root.transform.Find("Playtest Diagnostics HUD/Drive Input/Readout")
+                .GetComponent<TextMeshProUGUI>().text;
+            Assert.That(inputs, Does.Contain("THR +100%").And.Contain("STEER +100%").And.Contain("BRK 100%"));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            yield return KeyPress(Key.H);
+            Assert.That(diagnostics.InputVisible, Is.False);
+
+            LocalPlayer player = bootstrap.VehicleManager.Players[0];
+            player.Vehicle.GetComponent<Rigidbody>().linearVelocity = player.Vehicle.transform.forward * 10f;
+            yield return new WaitForSecondsRealtime(.15f);
+            var speed = hud.Find("Race Telemetry/Speed Value").GetComponent<TextMeshProUGUI>();
+            speed.ForceMeshUpdate();
+            Assert.That(int.Parse(speed.text), Is.GreaterThan(0));
+            Assert.That(speed.textInfo.characterCount, Is.GreaterThan(0));
+
+            yield return KeyPress(Key.Escape);
+            yield return AwaitMenu("race-pause");
+            Assert.That(bootstrap.Presentation.IsPaused, Is.True);
+            Assert.That(hud.Find("WorkshopLabel").gameObject.activeSelf, Is.False);
+            yield return KeyPress(Key.Enter);
+            Assert.That(bootstrap.Presentation.IsPaused, Is.False);
+            Assert.That(bootstrap.RaceManager.RaceRunning, Is.True);
+            yield return KeyPress(Key.Escape);
+            yield return AwaitMenu("race-pause");
+            yield return KeyPress(Key.Q);
+            yield return AwaitMenu("race-quit");
+            yield return KeyPress(Key.Escape);
+            yield return AwaitMenu("race-pause");
+            Assert.That(bootstrap.Presentation.IsPaused, Is.True);
+
+            yield return KeyPress(Key.Q);
+            yield return AwaitMenu("race-quit");
+            yield return KeyPress(Key.Enter);
+            yield return AssertStayedAtMain();
+        }
+
+        [UnityTest]
+        public IEnumerator SoloResultsBackReturnsToMainWithoutStartingARematch()
+        {
+            yield return StartSoloRace();
+            RacerState racer = bootstrap.VehicleManager.Players[0].Racer;
+            RaceManager race = bootstrap.RaceManager;
+            for (int lap = 0; lap < race.TotalLaps; lap++)
+                for (int checkpoint = 0; checkpoint < race.CheckpointCount; checkpoint++)
+                    Assert.That(race.ReportCheckpoint(racer.RacerId, checkpoint), Is.True);
+            yield return AwaitMenu("local-results");
+            yield return KeyPress(Key.Escape);
+            yield return AssertStayedAtMain();
+        }
+
+        private IEnumerator StartSoloRace()
+        {
+            yield return AwaitMenu("main");
+            yield return KeyPress(Key.Enter);
+            yield return AwaitMenu("local-tracks");
+            yield return TrackLoaded();
+            yield return KeyPress(Key.Enter);
+            yield return AwaitMenu("local-cars");
+            yield return KeyPress(Key.Enter);
+            yield return KeyPress(Key.Enter);
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (!bootstrap.RaceManager.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(bootstrap.RaceManager.RaceRunning, Is.True);
+        }
+
+        private IEnumerator AssertStayedAtMain()
+        {
+            yield return AwaitMenu("main");
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.That(bootstrap.RaceManager.CurrentState, Is.EqualTo(RaceManager.RaceState.Idle));
+            Assert.That(bootstrap.VehicleManager.Players, Is.Empty);
+            Assert.That(Time.timeScale, Is.EqualTo(1));
         }
 
         [UnityTest]

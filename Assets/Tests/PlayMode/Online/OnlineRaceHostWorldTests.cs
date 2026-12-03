@@ -7,6 +7,7 @@ using ReReVolt.Online.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Vehicle;
+using Weapons;
 
 namespace ReReVolt.Tests.Online
 {
@@ -250,6 +251,46 @@ namespace ReReVolt.Tests.Online
             Assert.That(world.CombatInventory.HeldWeapon(human), Is.EqualTo(Weapons.WeaponKind.Oil));
             world.Shutdown();
             Assert.That(world.Combat, Is.Null);
+        }
+
+        [UnityTest] public IEnumerator HostSpinnerReplicatesCarAndSceneryRicochets()
+        {
+            var authority = Lobby(TrackCatalog.Default.Id, 0, friend: true);
+            LobbySnapshot lobby = authority.Snapshot();
+            uint shooterId = lobby.Racers[0].Id, targetId = lobby.Racers[1].Id;
+            world.Initialize(authority, drawPickup: _ => WeaponKind.Spinner);
+            float deadline = Time.realtimeSinceStartup + 6f;
+            while (world.Race.CurrentState == RaceManager.RaceState.Countdown &&
+                   Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(world.Race.CurrentState, Is.EqualTo(RaceManager.RaceState.Racing));
+            Assert.That(world.TryGetVehicle(shooterId, out VehicleController shooter), Is.True);
+            Assert.That(world.TryGetVehicle(targetId, out VehicleController target), Is.True);
+
+            shooter.Teleport(new Pose(new Vector3(100f, 10f, 0f), Quaternion.identity));
+            target.Teleport(new Pose(new Vector3(100f, 10f, 6f), Quaternion.identity));
+            GameObject barrier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            barrier.transform.SetParent(holder.transform, false);
+            barrier.transform.position = new Vector3(100f, 10f, -3f);
+            barrier.transform.localScale = new Vector3(8f, 4f, .2f);
+            Physics.SyncTransforms();
+
+            var receiver = new OnlineDrivingSnapshotReceiver(lobby, world.Race.TotalLaps, world.Race.CheckpointCount);
+            Assert.That(world.CombatInventory.TryCollect(shooterId, 0, world.Race.ElapsedTime, out _), Is.True);
+            Assert.That(receiver.Accept(world.CaptureSnapshot()), Is.EqualTo(SnapshotError.None));
+            Assert.That(world.Combat.TryFire(shooterId), Is.True);
+            for (int tick = 0; tick < 40 && world.Combat.CaptureEvents().Length < 2; tick++)
+                world.Combat.Step(.02f);
+
+            DrivingWorldSnapshot snapshot = world.CaptureSnapshot();
+            Assert.That(receiver.Accept(snapshot), Is.EqualTo(SnapshotError.None));
+            Assert.That(snapshot.Weapons.Length, Is.EqualTo(1));
+            Assert.That(snapshot.Weapons[0].Kind, Is.EqualTo(WeaponKind.Spinner));
+            Assert.That(snapshot.Weapons[0].Direction.Z, Is.GreaterThan(.5f));
+            Assert.That(snapshot.CombatEvents.Length, Is.EqualTo(2));
+            Assert.That(snapshot.CombatEvents[0].Kind, Is.EqualTo(DrivingCombatEventKind.Hit));
+            Assert.That(snapshot.CombatEvents[0].TargetId, Is.EqualTo(targetId));
+            Assert.That(snapshot.CombatEvents[1].Kind, Is.EqualTo(DrivingCombatEventKind.WorldImpact));
+            Assert.That(world.Combat.HitCount, Is.EqualTo(1));
         }
 
         [UnityTest] public IEnumerator HostBoltHitsAnotherRacerButNeverTheShooter()

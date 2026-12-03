@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
+using Presentation;
 using ReReVolt.Online.Contracts;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -16,6 +18,7 @@ namespace ReReVolt.Online.Unity
         private sealed class Binding
         {
             public uint RacerId;
+            public int Slot;
             public InputUser User;
             public Keyboard Keyboard;
             public Gamepad Gamepad;
@@ -98,7 +101,7 @@ namespace ReReVolt.Online.Unity
                         owned.Count == 1 && pads.Count > 0 ? pads[0] : null;
                     InputDevice primary = assignedKeyboard != null ? (InputDevice)assignedKeyboard : assignedPad;
                     InputUser user = InputUser.PerformPairingWithDevice(primary);
-                    var binding = new Binding { RacerId = owned[i].Id, User = user,
+                    var binding = new Binding { RacerId = owned[i].Id, Slot = owned[i].Slot, User = user,
                         Keyboard = assignedKeyboard, Gamepad = assignedPad };
                     bindings.Add(binding);
                     if (assignedKeyboard != null && assignedPad != null)
@@ -191,6 +194,18 @@ namespace ReReVolt.Online.Unity
 
         internal static short QuantizeSigned(float value) => (short)Mathf.RoundToInt(Mathf.Clamp(value, -1f, 1f) * 1000f);
         internal static short QuantizeUnsigned(float value) => (short)Mathf.RoundToInt(Mathf.Clamp01(value) * 1000f);
+
+        internal int AppendDebugInputs(StringBuilder readout)
+        {
+            if (frame == null || protocol?.Snapshot?.Phase != OnlinePhase.Racing) return 0;
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                RacerInputCommand input = controlsSuspended ? default : frame.Racers[i];
+                PlaytestDiagnostics.AppendInput(readout, bindings[i].Slot,
+                    input.Throttle / 1000f, input.Steer / 1000f, input.Brake / 1000f);
+            }
+            return bindings.Count;
+        }
 
         public void Shutdown()
         {

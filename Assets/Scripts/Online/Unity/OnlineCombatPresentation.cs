@@ -13,7 +13,9 @@ namespace ReReVolt.Online.Unity
         private sealed class WeaponView
         {
             internal GameObject Object;
-            internal Transform OilMarker;
+            internal Transform MotionPart;
+            internal WeaponKind Kind;
+            internal float Age, FromAge, ToAge;
             internal Vector3 From, To;
             internal Vector3 Direction;
             internal double ReceivedAt;
@@ -113,22 +115,23 @@ namespace ReReVolt.Online.Unity
                 seen.Add(weapon.Id);
                 Vector3 position = new Vector3(weapon.Position.X, weapon.Position.Y, weapon.Position.Z);
                 Vector3 direction = new(weapon.Direction.X, weapon.Direction.Y, weapon.Direction.Z);
-                Quaternion rotation = weapon.Kind == WeaponKind.Bolt
-                    ? Quaternion.LookRotation(direction) : CombatWeaponPlacement.OilRotation(direction);
                 if (!weaponViews.TryGetValue(weapon.Id, out WeaponView view))
                 {
                     var visual = new GameObject("Online " + weapon.Kind + " " + weapon.Id);
                     visual.transform.SetParent(root.transform, false);
-                    visual.transform.SetPositionAndRotation(position, rotation);
-                    Transform oilMarker = art.BuildLive(visual.transform, weapon.Kind, CombatTuning.OilRadius);
-                    view = new WeaponView { Object = visual, OilMarker = oilMarker, From = position, To = position };
+                    visual.transform.SetPositionAndRotation(position, CombatWeaponArt.LiveRotation(weapon.Kind, direction));
+                    Transform motionPart = art.BuildLive(visual.transform, weapon.Kind, CombatTuning.OilRadius);
+                    view = new WeaponView { Object = visual, Kind = weapon.Kind, MotionPart = motionPart,
+                        From = position, To = position, Age = weapon.Age };
                     weaponViews.Add(weapon.Id, view);
                 }
-                if (view.OilMarker != null)
-                    CombatWeaponArt.ShowOilArming(view.OilMarker, weapon.Age, CombatTuning.OilArmingDelay);
+                if (view.Kind == WeaponKind.Oil)
+                    CombatWeaponArt.ShowOilArming(view.MotionPart, weapon.Age, CombatTuning.OilArmingDelay);
                 Advance(view, now);
                 view.From = view.Object.transform.position;
                 view.To = position;
+                view.FromAge = view.Age;
+                view.ToAge = weapon.Age;
                 view.Direction = direction;
                 view.BlendSeconds = view.ReceivedAt > 0d
                     ? Mathf.Clamp((float)(now - view.ReceivedAt), .05f, .1f) : .05f;
@@ -199,7 +202,9 @@ namespace ReReVolt.Online.Unity
             foreach (WeaponView view in weaponViews.Values)
             {
                 Advance(view, now);
-                if (view.Object != null && view.OilMarker == null)
+                if (view.Kind == WeaponKind.Spinner)
+                    CombatWeaponArt.ShowSpinnerRotation(view.MotionPart, view.Age);
+                else if (view.Object != null && view.Kind == WeaponKind.Bolt)
                 {
                     Transform model = view.Object.transform;
                     model.rotation = CombatWeaponArt.SmoothFireworkRotation(model.rotation, view.Direction,
@@ -226,6 +231,7 @@ namespace ReReVolt.Online.Unity
             if (view.Object == null || view.BlendSeconds <= 0) return;
             float t = Mathf.Clamp01((float)((now - view.ReceivedAt) / view.BlendSeconds));
             view.Object.transform.position = Vector3.LerpUnclamped(view.From, view.To, t);
+            view.Age = Mathf.LerpUnclamped(view.FromAge, view.ToAge, t);
         }
 
         private void RemoveWeapon(uint id)

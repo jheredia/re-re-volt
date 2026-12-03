@@ -106,8 +106,9 @@ namespace ReReVolt.Tests.Online
             while (world.CombatInventory.HeldWeapon(clientId) == WeaponKind.None &&
                    Time.realtimeSinceStartup < deadline) yield return new WaitForFixedUpdate();
             WeaponKind item = world.CombatInventory.HeldWeapon(clientId);
-            Assert.That(item, Is.EqualTo(WeaponKind.Oil).Or.EqualTo(WeaponKind.Bolt));
+            Assert.That(item, Is.EqualTo(WeaponKind.Oil).Or.EqualTo(WeaponKind.Bolt).Or.EqualTo(WeaponKind.Spinner));
             string itemLabel = CombatLabels.Name(item);
+            TestContext.WriteLine("Mystery crate drew " + itemLabel);
             Assert.That(world.CombatInventory.IsPickupAvailable(1, world.Race.ElapsedTime), Is.False);
             int expectedVisibleCrates = world.PickupPositions.Count - 1;
             deadline = Time.realtimeSinceStartup + 2f;
@@ -122,8 +123,9 @@ namespace ReReVolt.Tests.Online
             Vector3 clearStraight = world.PickupPositions[0] + Vector3.right * 4f;
             shooter.Teleport(item == WeaponKind.Oil
                 ? new Pose(clearStraight, Quaternion.Euler(0f, 90f, 0f))
-                : new Pose(new Vector3(0f, 10f, -8f), Quaternion.identity));
-            target.Teleport(new Pose(new Vector3(0f, 10f, 0f), Quaternion.identity));
+                : new Pose(new Vector3(100f, 10f, -8f), Quaternion.identity));
+            // Let the client observe the live weapon before introducing the target.
+            target.Teleport(new Pose(new Vector3(110f, 10f, 0f), Quaternion.identity));
             Physics.SyncTransforms();
             yield return new WaitForFixedUpdate();
             ulong beforeFire = AcknowledgedInput(world.CaptureSnapshot(), clientId);
@@ -142,12 +144,12 @@ namespace ReReVolt.Tests.Online
             deadline = Time.realtimeSinceStartup + 2f;
             while ((clientCombat.LiveWeaponViewCount == 0 ||
                     !clientHud.TryGetLocalStatus(clientId, out string statusAfterFire) ||
-                    !statusAfterFire.Contains("NO ITEM")) &&
+                    !statusAfterFire.Contains("EMPTY")) &&
                    Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(clientCombat.LiveWeaponViewCount, Is.EqualTo(1),
                 "A live host weapon must reach the client's visual-only presentation.");
-            Assert.That(clientHud.TryGetLocalStatus(clientId, out string emptyStatus) && emptyStatus.Contains("NO ITEM"),
-                Is.True);
+            Assert.That(clientHud.TryGetLocalStatus(clientId, out string emptyStatus), Is.True);
+            Assert.That(emptyStatus, Does.Contain("EMPTY"));
 
             // Put the target in the host's hazard or in front of the current projectile.
             Assert.That(world.Combat.LiveCount, Is.EqualTo(1));

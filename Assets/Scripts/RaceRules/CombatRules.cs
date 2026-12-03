@@ -2,22 +2,24 @@ using System;
 
 namespace Weapons
 {
-    public enum WeaponKind { None, Bolt, Oil }
+    public enum WeaponKind { None, Bolt, Oil, Spinner }
 
     public static class CombatLabels
     {
         public const string Firework = "FIREWORK";
         public const string Oil = "OIL";
+        public const string Spinner = "SPINNER";
 
         public static string Name(WeaponKind kind) => kind switch
         {
             WeaponKind.Bolt => Firework,
             WeaponKind.Oil => Oil,
+            WeaponKind.Spinner => Spinner,
             _ => string.Empty
         };
 
         public static string ReceivedHit(WeaponKind kind) =>
-            kind == WeaponKind.Oil ? "OIL SLIP" : Firework + " HIT";
+            kind == WeaponKind.Oil ? "OIL SLIP" : Name(kind) + " HIT";
 
         public static string LandedHit(WeaponKind kind) => Name(kind) + " HIT!";
     }
@@ -33,6 +35,22 @@ namespace Weapons
         public const float BoltLifetime = 3f;
         public const float BoltRadius = .3f;
         public const float BoltSteeringMultiplier = .5f;
+
+        public const float SpinnerSpeed = 22f;
+        public const float SpinnerLifetime = 4.5f;
+        public const float SpinnerRadius = .35f;
+        public const int SpinnerMaxBounces = 5;
+        public const float SpinnerSpeedLoss = 2f;
+
+        public static float LifetimeFor(WeaponKind kind) => kind switch
+        {
+            WeaponKind.Bolt => BoltLifetime,
+            WeaponKind.Oil => OilLifetime,
+            WeaponKind.Spinner => SpinnerLifetime,
+            _ => 0f
+        };
+
+        public static bool IsPickup(WeaponKind kind) => LifetimeFor(kind) > 0f;
 
         public const float OilLifetime = 9f;
         public const float OilRadius = 1.35f;
@@ -52,7 +70,7 @@ namespace Weapons
 
         public bool TryCollect(WeaponKind weapon)
         {
-            if (Held != WeaponKind.None || (weapon != WeaponKind.Bolt && weapon != WeaponKind.Oil)) return false;
+            if (Held != WeaponKind.None || !CombatTuning.IsPickup(weapon)) return false;
             Held = weapon;
             return true;
         }
@@ -99,7 +117,7 @@ namespace Weapons
         public bool TryCollect(CombatInventory inventory, double time)
         {
             if (!IsAvailable(time) || inventory == null || inventory.Held != WeaponKind.None) return false;
-            WeaponKind item = draw != null ? draw(index) : random.Next(2) == 0 ? WeaponKind.Bolt : WeaponKind.Oil;
+            WeaponKind item = draw != null ? draw(index) : (WeaponKind)random.Next((int)WeaponKind.Bolt, (int)WeaponKind.Spinner + 1);
             if (!inventory.TryCollect(item)) return false;
             availableAt = time + cooldown;
             return true;

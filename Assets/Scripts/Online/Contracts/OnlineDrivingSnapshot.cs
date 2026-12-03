@@ -148,9 +148,9 @@ namespace ReReVolt.Online.Contracts
             {
                 if (candidate.Phase != DrivingPhase.Racing || weapon.Id == 0 || !weaponIds.Add(weapon.Id) ||
                     !humans.Contains(weapon.ShooterId) ||
-                    (weapon.Kind != WeaponKind.Bolt && weapon.Kind != WeaponKind.Oil) ||
+                    !CombatTuning.IsPickup(weapon.Kind) ||
                     !weapon.Position.IsFinite || !weapon.Direction.IsFinite || !WorldVector.Finite(weapon.Age) ||
-                    weapon.Age < 0 || weapon.Age >= (weapon.Kind == WeaponKind.Bolt ? CombatTuning.BoltLifetime : CombatTuning.OilLifetime))
+                    weapon.Age < 0 || weapon.Age >= CombatTuning.LifetimeFor(weapon.Kind))
                     return SnapshotError.InvalidState;
                 double directionLength = (double)weapon.Direction.X * weapon.Direction.X +
                     (double)weapon.Direction.Y * weapon.Direction.Y + (double)weapon.Direction.Z * weapon.Direction.Z;
@@ -169,10 +169,10 @@ namespace ReReVolt.Online.Contracts
                 }
                 else if (effect.WeaponId == 0 ||
                     !humans.Contains(effect.ShooterId) ||
-                    (effect.Weapon != WeaponKind.Bolt && effect.Weapon != WeaponKind.Oil) ||
+                    !CombatTuning.IsPickup(effect.Weapon) ||
                     (effect.Kind != DrivingCombatEventKind.Hit && effect.Kind != DrivingCombatEventKind.WorldImpact &&
                      effect.Kind != DrivingCombatEventKind.FuseExpired) ||
-                    (effect.Kind == DrivingCombatEventKind.FuseExpired && effect.Weapon != WeaponKind.Bolt) ||
+                    (effect.Kind == DrivingCombatEventKind.FuseExpired && effect.Weapon == WeaponKind.Oil) ||
                     (effect.Kind == DrivingCombatEventKind.Hit ? !racers.Contains(effect.TargetId) : effect.TargetId != 0))
                     return SnapshotError.InvalidState;
                 previousEventId = effect.Id;
@@ -194,7 +194,7 @@ namespace ReReVolt.Online.Contracts
                     !WorldVector.Finite(racer.EngineRpm) || racer.EngineRpm < 0 || racer.EngineRpm > DrivingRacerState.MaximumEngineRpm ||
                     racer.TireScrubDepth < 0 || racer.TireScrubDepth > 2000 ||
                     !WorldVector.Finite(racer.LapElapsed) || racer.LapElapsed < 0 || racer.LapElapsed > candidate.Elapsed ||
-                    (racer.HeldWeapon != WeaponKind.None && racer.HeldWeapon != WeaponKind.Bolt && racer.HeldWeapon != WeaponKind.Oil) ||
+                    (racer.HeldWeapon != WeaponKind.None && !CombatTuning.IsPickup(racer.HeldWeapon)) ||
                     racer.CompletedLaps < 0 || racer.CompletedLaps > laps || racer.NextCheckpoint < 0 || racer.NextCheckpoint >= checkpoints ||
                     racer.PositionInRace < 1 || racer.PositionInRace > racers.Count || !positions.Add(racer.PositionInRace) ||
                     racer.FinishPosition < 0 || racer.FinishPosition > racers.Count || !WorldVector.Finite(racer.FinishTime))

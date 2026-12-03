@@ -16,7 +16,8 @@ namespace Presentation
         BoltTravel = 2,
         BoltImpact = 3,
         OilImpact = 4,
-        PickupRecovery = 5
+        PickupRecovery = 5,
+        SpinnerImpact = 6
     }
 
     public readonly struct VfxPoolMetrics
@@ -58,6 +59,8 @@ namespace Presentation
         public const int BoltImpactHardActiveCap = 12;
         public const int OilImpactWarmCapacity = 8;
         public const int OilImpactHardActiveCap = 8;
+        public const int SpinnerImpactCapacity = 8;
+        private static readonly Color SpinnerAccent = new(.16f, .9f, .76f);
         public const int CueWarmCapacity = 8;
         public const int CueHardActiveCap = 8;
         public const int RenderersPerEntry = 3;
@@ -173,7 +176,7 @@ namespace Presentation
 
         [SerializeField, Min(0f)] private float minimumCollisionImpulse = .75f;
 
-        private readonly VfxPool[] pools = new VfxPool[6];
+        private readonly VfxPool[] pools = new VfxPool[7];
         private readonly HumanBinding[] humans = new HumanBinding[LocalPlayerRules.MaximumPlayers];
         private readonly List<AIBinding> bots = new(3);
         private readonly PooledEntry[] skidByPlayer = new PooledEntry[LocalPlayerRules.MaximumPlayers];
@@ -224,6 +227,8 @@ namespace Presentation
                 BoltImpactWarmCapacity, BoltImpactHardActiveCap);
             pools[(int)RaceVfxFamily.OilImpact] = new VfxPool(this, RaceVfxFamily.OilImpact,
                 OilImpactWarmCapacity, OilImpactHardActiveCap);
+            pools[(int)RaceVfxFamily.SpinnerImpact] = new VfxPool(this, RaceVfxFamily.SpinnerImpact,
+                SpinnerImpactCapacity, SpinnerImpactCapacity);
             pools[(int)RaceVfxFamily.PickupRecovery] = new VfxPool(this, RaceVfxFamily.PickupRecovery,
                 CueWarmCapacity, CueHardActiveCap);
             configured = true;
@@ -303,15 +308,21 @@ namespace Presentation
         {
             if (!CanPresent()) return Suppress();
             if (payload.Direction.sqrMagnitude < .0001f) return false;
-            RaceVfxFamily family = payload.Kind == WeaponKind.Bolt
-                ? RaceVfxFamily.BoltImpact
-                : RaceVfxFamily.OilImpact;
+            RaceVfxFamily family = payload.Kind switch
+            {
+                WeaponKind.Bolt => RaceVfxFamily.BoltImpact,
+                WeaponKind.Spinner => RaceVfxFamily.SpinnerImpact,
+                _ => RaceVfxFamily.OilImpact
+            };
             if (payload.Kind == WeaponKind.Oil && !payload.AcceptedHit) return false;
             PooledEntry entry = Acquire(family);
             if (entry == null) return false;
-            Color color = payload.Kind == WeaponKind.Bolt
-                ? (payload.AcceptedHit ? new Color(1f, .78f, .22f) : new Color(1f, .36f, .08f))
-                : new Color(.64f, .18f, .92f);
+            Color color = payload.Kind switch
+            {
+                WeaponKind.Bolt => payload.AcceptedHit ? new Color(1f, .78f, .22f) : new Color(1f, .36f, .08f),
+                WeaponKind.Spinner => SpinnerAccent,
+                _ => new Color(.64f, .18f, .92f)
+            };
             ConfigureEntry(entry, payload.TargetPlayerIndex, payload.Point,
                 Quaternion.LookRotation(payload.Direction.normalized, Vector3.up), color,
                 payload.AcceptedHit ? 1.35f : .85f, ScaledDuration(payload.AcceptedHit ? .5f : .25f));
@@ -323,9 +334,12 @@ namespace Presentation
             if (!CanPresent()) return Suppress();
             PooledEntry entry = Acquire(RaceVfxFamily.PickupRecovery);
             if (entry == null) return false;
-            Color color = payload.Kind == WeaponKind.Bolt
-                ? new Color(1f, .55f, .08f)
-                : new Color(.68f, .2f, .94f);
+            Color color = payload.Kind switch
+            {
+                WeaponKind.Bolt => new Color(1f, .55f, .08f),
+                WeaponKind.Spinner => SpinnerAccent,
+                _ => new Color(.68f, .2f, .94f)
+            };
             ConfigureEntry(entry, payload.CollectorPlayerIndex, payload.Point, Quaternion.identity, color, 1f,
                 ScaledDuration(.45f));
             return true;
@@ -766,6 +780,7 @@ namespace Presentation
                 RaceVfxFamily.BoltTravel => CombatWeaponArt.GetMesh("FireworkStreamer"),
                 RaceVfxFamily.BoltImpact => CombatWeaponArt.GetMesh("FireworkBurst"),
                 RaceVfxFamily.OilImpact => CombatWeaponArt.GetMesh("OilSplash"),
+                RaceVfxFamily.SpinnerImpact => CombatWeaponArt.GetMesh("RicochetChip"),
                 RaceVfxFamily.PickupRecovery => CombatWeaponArt.GetMesh("FireworkEmber"),
                 _ => null
             };
@@ -816,13 +831,17 @@ namespace Presentation
                     RaceVfxFamily.Collision => new Vector3(side * .24f, .08f + i * .06f, .12f * i),
                     RaceVfxFamily.SkidSmoke => new Vector3(side * .32f, .08f, -.2f * i),
                     RaceVfxFamily.BoltTravel => new Vector3(side * .16f, 0f, -.42f - i * .22f),
+                    RaceVfxFamily.SpinnerImpact => Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, .13f, .36f),
                     RaceVfxFamily.BoltImpact => Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward * .32f,
                     RaceVfxFamily.OilImpact => new Vector3(side * .32f, .12f + i * .08f, .12f * (i % 2)),
                     _ => Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward * .42f
                 };
-                elements[i].localRotation = family == RaceVfxFamily.BoltImpact
-                    ? Quaternion.Euler(0f, i * 120f, 18f)
-                    : Quaternion.Euler(0f, i * 37f, i % 2 == 0 ? 20f : -20f);
+                elements[i].localRotation = family switch
+                {
+                    RaceVfxFamily.BoltImpact => Quaternion.Euler(0f, i * 120f, 18f),
+                    RaceVfxFamily.SpinnerImpact => Quaternion.Euler(-34f, i * 120f, 0f),
+                    _ => Quaternion.Euler(0f, i * 37f, i % 2 == 0 ? 20f : -20f)
+                };
                 elements[i].localScale = family switch
                 {
                     RaceVfxFamily.Collision => new Vector3(.08f, .08f, .42f),
@@ -830,6 +849,7 @@ namespace Presentation
                     RaceVfxFamily.BoltTravel => new Vector3(.23f, .14f, .42f),
                     RaceVfxFamily.BoltImpact => new Vector3(.31f, .24f, .76f),
                     RaceVfxFamily.OilImpact => new Vector3(.48f, .23f, .38f),
+                    RaceVfxFamily.SpinnerImpact => new Vector3(.28f, .2f, .62f),
                     _ => new Vector3(.16f, .16f, .42f)
                 };
             }

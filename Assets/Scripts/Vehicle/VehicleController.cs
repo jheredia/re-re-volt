@@ -72,6 +72,7 @@ namespace Vehicle
         private const float ChassisRockRollRate = 3.25f;
         private const float ChassisRockMaxRollAcceleration = 36f;
         private const float ChassisRockSideAcceleration = 4.5f;
+        private int trackBarrierLayer;
         private readonly HashSet<Collider> chassisSupports = new();
         private float airborneSeconds;
         private float landingSeconds;
@@ -169,6 +170,7 @@ namespace Vehicle
 
         private void Awake()
         {
+            trackBarrierLayer = LayerMask.NameToLayer("TrackBarrier");
             TryGetComponent<Rigidbody>(out vehicleRigidBody);
             if (vehicleRigidBody == null)            {
                 Debug.LogError("VehicleController requires a Rigidbody component.");
@@ -239,6 +241,7 @@ namespace Vehicle
             Collider other = collision.collider;
             if (!IsConfigured || vehicleRigidBody == null || other == null) return;
             bool dynamicBody = other.attachedRigidbody != null;
+            bool trackBarrier = other.gameObject.layer == trackBarrierLayer;
             Vector3 supportNormal = supportedBeforePhysics ? roadNormal : Vector3.up;
             Vector3 incoming = Vector3.ProjectOnPlane(prePhysicsVelocity, supportNormal);
             ContactPoint contact = default;
@@ -252,7 +255,7 @@ namespace Vehicle
                 if (normal.y > .4f && candidate.thisCollider is not WheelCollider) hasChassisSupport = true;
                 float alignment = Mathf.Abs(Vector3.Dot(normal, supportNormal));
                 hasSideContact |= alignment < .6f;
-                if (!inputEnabled || dynamicBody || alignment > .4f) continue;
+                if (!inputEnabled || dynamicBody || (trackBarrier ? Mathf.Abs(normal.y) : alignment) > .4f) continue;
                 Vector3 wallNormal = Vector3.ProjectOnPlane(normal, supportNormal).normalized;
                 float approach = -Vector3.Dot(incoming, wallNormal);
                 if (approach <= strongestApproach) continue;
@@ -274,10 +277,21 @@ namespace Vehicle
             else chassisSupports.Remove(other);
 
             if (!inputEnabled) return;
-            WallImpactKind impact = ArcadeGlancingCollision.Resolve(prePhysicsVelocity, vehicleRigidBody.linearVelocity,
-                contact.normal, supportNormal, out Vector3 restored);
-            if (restored != vehicleRigidBody.linearVelocity) vehicleRigidBody.linearVelocity = restored;
+
+            // Keep the rail scrape assist for upright cars whose wheels are carrying the load.
+            bool sidewaysOnBarrier = trackBarrier && (!supportedBeforePhysics ||
+                Vector3.Dot(transform.up, supportNormal) < .78f ||
+                Mathf.Abs(Vector3.Dot(transform.forward, incoming.normalized)) < .55f);
+            WallImpactKind impact = WallImpactKind.None;
+            if (!sidewaysOnBarrier)
+            {
+                impact = ArcadeGlancingCollision.Resolve(prePhysicsVelocity, vehicleRigidBody.linearVelocity,
+                    contact.normal, supportNormal, out Vector3 restored);
+                if (restored != vehicleRigidBody.linearVelocity) vehicleRigidBody.linearVelocity = restored;
+            }
+
             if (supportedBeforePhysics && hasSideContact) LimitSideImpact();
+            if (sidewaysOnBarrier && contact.normal.sqrMagnitude > .5f) ReleaseFromBarrier(contact.normal);
             if (impact == WallImpactKind.None) return;
             if (impact != WallImpactKind.Grind)
             {
@@ -291,6 +305,18 @@ namespace Vehicle
             if (alongWall.sqrMagnitude < 4f || Time.fixedTime < nextWallSparkTime || WallGrindObserved == null) return;
             nextWallSparkTime = Time.fixedTime + .14f;
             WallGrindObserved(contact.point + contact.normal * .06f, alongWall.normalized);
+        }
+
+        private void ReleaseFromBarrier(Vector3 contactNormal)
+        {
+            // A tipped chassis can otherwise keep sliding between the bank and rail.
+            Vector3 away = Vector3.ProjectOnPlane(contactNormal, Vector3.up).normalized;
+            Vector3 along = Vector3.Cross(Vector3.up, away);
+            Vector3 velocity = vehicleRigidBody.linearVelocity;
+            float alongSpeed = Vector3.Dot(velocity, along);
+            float slowed = Mathf.MoveTowards(alongSpeed, 0f, 36f * Time.fixedDeltaTime);
+            float separation = Mathf.Max(0f, 1.25f - Vector3.Dot(velocity, away));
+            vehicleRigidBody.linearVelocity = velocity + along * (slowed - alongSpeed) + away * separation;
         }
 
         private void LimitSideImpact()

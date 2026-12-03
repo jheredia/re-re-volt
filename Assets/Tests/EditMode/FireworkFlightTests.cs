@@ -28,7 +28,7 @@ namespace Tests.EditMode
             shooter.transform.SetPositionAndRotation(new Vector3(200f, .98f, 1f), Quaternion.Euler(38f, 0f, 0f));
             Physics.SyncTransforms();
 
-            var rocket = new FireworkFlight(shooter.transform, Vector3.forward,
+            var rocket = new TrackProjectileFlight(shooter.transform, Vector3.forward,
                 1 << PrototypeCircuitBuilder.DrivableLayer, CombatTuning.BoltRadius,
                 CombatTuning.BoltSpeed, CombatTuning.BoltLifetime);
             var overlaps = new Collider[32];
@@ -63,13 +63,138 @@ namespace Tests.EditMode
             barrier.layer = PrototypeCircuitBuilder.DrivableLayer;
             Physics.SyncTransforms();
 
-            var rocket = new FireworkFlight(shooter.transform, Vector3.forward,
+            var rocket = new TrackProjectileFlight(shooter.transform, Vector3.forward,
                 1 << PrototypeCircuitBuilder.DrivableLayer, CombatTuning.BoltRadius,
                 CombatTuning.BoltSpeed, CombatTuning.BoltLifetime);
             Assert.That(rocket.Step(.02f, new Collider[32], new RaycastHit[32],
                 out Collider contact, out Vector3 point), Is.False);
             Assert.That(contact, Is.SameAs(barrier.GetComponent<Collider>()));
             Assert.That(point.z, Is.EqualTo(.75f).Within(.01f));
+        }
+
+        [Test]
+        public void SpinnerRicochetsFiveTimesBetweenSceneryAndACar()
+        {
+            var shooter = new GameObject("Test shooter");
+            objects.Add(shooter);
+            shooter.transform.position = new Vector3(200f, 3f, 2f);
+            Collider wall = AddBlocker(0f);
+            Collider car = AddBlocker(6f);
+            Rigidbody body = car.gameObject.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            Physics.SyncTransforms();
+
+            var spinner = TrackProjectileFlight.CreateSpinner(shooter.transform, Vector3.forward, 0);
+            var overlaps = new Collider[32];
+            var hits = new RaycastHit[32];
+            int contacts = 0;
+            for (int tick = 0; tick < 200; tick++)
+            {
+                bool active = spinner.Step(.02f, overlaps, hits, out Collider contact, out _);
+                if (contact == null)
+                {
+                    Assert.That(active, Is.True, "The spinner expired before reaching its bounce limit.");
+                    continue;
+                }
+
+                contacts++;
+                bool carContact = contacts % 2 == 1;
+                Assert.That(contact, Is.SameAs(carContact ? car : wall));
+                Assert.That(active, Is.EqualTo(contacts <= 5));
+                if (!active) break;
+                Assert.That(spinner.Direction.z, Is.EqualTo(carContact ? -1f : 1f).Within(.01f));
+                if (carContact)
+                    Assert.That(spinner.TryDisrupt(body), Is.EqualTo(contacts == 1));
+            }
+            Assert.That(contacts, Is.EqualTo(6));
+        }
+
+        [TestCase(0f, .42f)]
+        [TestCase(.55f, .42f)]
+        [TestCase(-.55f, .42f)]
+        [TestCase(0f, 3f)]
+        public void SpinnerTracksRoadCloseEnoughToHitALowCar(float grade, float shooterHeight)
+        {
+            const int roadMask = 1 << PrototypeCircuitBuilder.DrivableLayer;
+            Vector3 start = new Vector3(200f, 4f, 0);
+            Vector3 roadDirection = new Vector3(0f, grade, 1f);
+            AddRoad(start, start + roadDirection * 22f);
+            var shooter = new GameObject("Test shooter");
+            objects.Add(shooter);
+            shooter.transform.position = start + roadDirection + Vector3.up * shooterHeight;
+            Collider lowBody = AddLowCar(start + roadDirection * 10f, roadDirection);
+            Physics.SyncTransforms();
+
+            var spinner = TrackProjectileFlight.CreateSpinner(shooter.transform, Vector3.forward, roadMask);
+            var overlaps = new Collider[32];
+            var hits = new RaycastHit[32];
+            for (int tick = 0; tick < 40; tick++)
+            {
+                Vector3 previous = spinner.Position;
+                Assert.That(spinner.Step(.02f, overlaps, hits, out Collider contact, out _), Is.True);
+                if (contact != null)
+                {
+                    Assert.That(contact, Is.SameAs(lowBody), "The road should not consume a bounce.");
+                    Assert.That(spinner.Direction.z, Is.LessThan(0f));
+                    return;
+                }
+                Assert.That(Vector3.Distance(previous, spinner.Position),
+                    Is.EqualTo(.02f * CombatTuning.SpinnerSpeed).Within(.002f));
+                float roadY = start.y + grade * spinner.Position.z;
+                float gap = (spinner.Position.y - roadY) / roadDirection.magnitude - CombatTuning.SpinnerRadius;
+                Assert.That(gap, Is.EqualTo(.05f).Within(.008f));
+            }
+            Assert.Fail("The spinner passed above the low car.");
+        }
+
+        [Test]
+        public void SpinnerStaysAboveTheRoadAcrossACrestAndHitsTheNextCar()
+        {
+            const int roadMask = 1 << PrototypeCircuitBuilder.DrivableLayer;
+            Vector3 start = new Vector3(200f, 4f, 0);
+            Vector3 crest = start + Vector3.forward * 8f;
+            Vector3 downhill = new Vector3(0f, -.55f, 1f);
+            AddRoad(start, crest);
+            AddRoad(crest, crest + downhill * 12f);
+            var shooter = new GameObject("Test shooter");
+            objects.Add(shooter);
+            shooter.transform.position = start + Vector3.forward + Vector3.up * .42f;
+            Collider lowCar = AddLowCar(crest + downhill * 8f, downhill);
+            Physics.SyncTransforms();
+
+            var spinner = TrackProjectileFlight.CreateSpinner(shooter.transform, Vector3.forward, roadMask);
+            var overlaps = new Collider[32];
+            var hits = new RaycastHit[32];
+            for (int tick = 0; tick < 70; tick++)
+            {
+                Assert.That(spinner.Step(.02f, overlaps, hits, out Collider contact, out _), Is.True);
+                if (contact == null) continue;
+                Assert.That(contact, Is.SameAs(lowCar), $"Unexpected contact at {spinner.Position}");
+                return;
+            }
+            Assert.Fail("The spinner passed above the low car after the descent.");
+        }
+
+        private Collider AddLowCar(Vector3 position, Vector3 roadDirection)
+        {
+            var target = new GameObject("Low RC car");
+            objects.Add(target);
+            target.transform.SetPositionAndRotation(position, Quaternion.LookRotation(roadDirection));
+            var body = target.AddComponent<BoxCollider>();
+            body.size = new Vector3(.79f, .22f, 1.08f);
+            body.center = Vector3.up * .14f;
+            target.AddComponent<Rigidbody>().isKinematic = true;
+            return body;
+        }
+
+        private Collider AddBlocker(float z)
+        {
+            var blocker = new GameObject("Test blocker");
+            objects.Add(blocker);
+            blocker.transform.position = new Vector3(200f, 3f, z);
+            var collider = blocker.AddComponent<BoxCollider>();
+            collider.size = new Vector3(4f, 2f, .15f);
+            return collider;
         }
 
         private void AddRoad(Vector3 start, Vector3 end)

@@ -22,6 +22,7 @@ namespace Weapons
         private readonly Material ink = Resources.Load<Material>("WeaponArt/BlackberryOil");
         private readonly Material rocketPaper = Resources.Load<Material>("WeaponArt/RocketPaper");
         private readonly Material guideWood = Resources.Load<Material>("WeaponArt/RocketGuideWood");
+        private readonly Material spinnerPlastic = Resources.Load<Material>("WeaponArt/SpinnerPlastic");
         private readonly Material oilCanMetal = Resources.Load<Material>("WeaponArt/OilCanMetal");
 
         public CombatWeaponArt(VisualStyleController style) => this.style = style;
@@ -50,6 +51,17 @@ namespace Weapons
                 return null;
             }
 
+            if (kind == WeaponKind.Spinner)
+            {
+                Transform rotor = new GameObject("Fidget spinner rotor").transform;
+                rotor.SetParent(parent, false);
+                Part(rotor, "Molded three-lobe shell", "SpinnerBody", Vector3.zero, Vector3.one, spinnerPlastic);
+                Part(rotor, "Press-fit weights", "SpinnerWeights", Vector3.zero, Vector3.one, oilCanMetal);
+                Part(rotor, "Bearing seals and monogram", "SpinnerSeals", Vector3.zero, Vector3.one, ink, outline: false);
+                Part(rotor, "Thumb caps and pad print", "SpinnerCaps", Vector3.zero, Vector3.one, foil, outline: false);
+                return rotor;
+            }
+
             float diameter = oilRadius * 2f;
             Part(parent, "Oil warning ring", "OilCaution", Vector3.up * .038f,
                 new Vector3(diameter, .08f, diameter), violet, outline: false);
@@ -59,6 +71,18 @@ namespace Weapons
             can.SetParent(parent, false);
             BuildOilCan(can, .79f);
             return can;
+        }
+
+        public static Quaternion LiveRotation(WeaponKind kind, Vector3 direction) => kind switch
+        {
+            WeaponKind.Bolt => Quaternion.LookRotation(direction),
+            WeaponKind.Oil => CombatWeaponPlacement.OilRotation(direction),
+            _ => Quaternion.identity
+        };
+
+        public static void ShowSpinnerRotation(Transform rotor, float age)
+        {
+            if (rotor != null) rotor.localRotation = Quaternion.AngleAxis(age * 810f, Vector3.up);
         }
 
         public static Quaternion SmoothFireworkRotation(Quaternion rotation, Vector3 direction, float delta)
@@ -107,6 +131,18 @@ namespace Weapons
 
         public void BuildBurst(Transform parent, WeaponKind kind)
         {
+            if (kind == WeaponKind.Spinner)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    Quaternion turn = Quaternion.Euler(0f, i * 120f, 0f);
+                    Part(parent, "Spinner ricochet chip", "RicochetChip",
+                        turn * new Vector3(0f, .13f, .36f), new Vector3(.28f, .2f, .62f),
+                        i == 1 ? foil : spinnerPlastic).localRotation = turn * Quaternion.Euler(-34f, 0f, 0f);
+                }
+                return;
+            }
+
             bool bolt = kind == WeaponKind.Bolt;
             for (int i = 0; i < 3; i++)
             {

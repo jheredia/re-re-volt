@@ -90,6 +90,8 @@ namespace Presentation
             : lobbyPanel != null && lobbyPanel.activeSelf;
         public bool ModalVisible => modalPanel != null && modalPanel.activeSelf;
         public bool IsPaused => pauseReason != PauseReason.None;
+        internal bool IsManuallyPaused => pauseReason == PauseReason.Manual;
+        internal bool ConfirmingQuit => confirmingQuit;
         public Canvas PresentationCanvas => canvas;
         public DemoFlowPage CurrentPage { get; private set; } = DemoFlowPage.Title;
         public string TitleText => lobbyTitle != null ? lobbyTitle.text : string.Empty;
@@ -127,6 +129,7 @@ namespace Presentation
             {
                 CombatLabels.Firework => WeaponKind.Bolt,
                 CombatLabels.Oil => WeaponKind.Oil,
+                CombatLabels.Spinner => WeaponKind.Spinner,
                 _ => WeaponKind.None
             };
             if (kind == WeaponKind.None) heldWeapons.Remove(playerIndex);
@@ -266,7 +269,7 @@ namespace Presentation
         {
             if (!configured) return;
 
-            ReadPausedSettingsInput();
+            if (!useClubMenu) ReadPausedSettingsInput();
             if (!useClubMenu) ReadTrackSelectionInput();
 
             if (countdownHideAt > 0f && Time.unscaledTime >= countdownHideAt)
@@ -470,7 +473,9 @@ namespace Presentation
             RefreshPlayerPresentation();
         }
 
-        private void OnPauseRequested(LocalPlayer player)
+        private void OnPauseRequested(LocalPlayer player) => ToggleManualPause();
+
+        internal void ToggleManualPause()
         {
             if (Time.frameCount == pauseInputFrame || race.CurrentState != RaceManager.RaceState.Racing ||
                 pauseReason == PauseReason.Disconnect)
@@ -503,8 +508,18 @@ namespace Presentation
             }
         }
 
+        internal void BeginQuitConfirmation()
+        {
+            if (IsManuallyPaused) confirmingQuit = true;
+        }
+
         private void ShowManualPauseModal()
         {
+            if (useClubMenu)
+            {
+                HideModal();
+                return;
+            }
             if (confirmingQuit)
             {
                 ShowModal("QUIT RACE?", "Return to setup and end this race.",
@@ -687,7 +702,7 @@ namespace Presentation
             int total = race.Racers.Count;
             int laps = race.RaceFormat == TrackRaceFormat.Circuit ? race.TotalLaps : 0;
             float elapsed = race.ElapsedTime;
-            bool showDrivers = race.CurrentState == RaceManager.RaceState.Countdown || pauseReason == PauseReason.Manual;
+            bool showDrivers = race.CurrentState == RaceManager.RaceState.Countdown;
             foreach (LocalPlayer player in vehicles.Players)
             {
                 int slot = player.PlayerIndex;

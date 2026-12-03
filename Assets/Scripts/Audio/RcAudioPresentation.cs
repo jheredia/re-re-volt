@@ -464,14 +464,13 @@ namespace AudioPresentation
 
         private void OnWeaponSpawned(WeaponSpawnedPresentationPayload payload)
         {
-            if (race.RaceRunning) TryPlayPlayerCue(payload.Kind == WeaponKind.Bolt
-                ? AudioCueId.BoltLaunch : AudioCueId.OilDrop, payload.SourcePlayerIndex);
+            if (race.RaceRunning) TryPlayPlayerCue(RcAudioCueData.WeaponLaunch(payload.Kind), payload.SourcePlayerIndex);
         }
 
         private void OnWeaponResolved(WeaponResolvedPresentationPayload payload)
         {
-            if (race.RaceRunning && (payload.AcceptedHit || payload.Kind == WeaponKind.Bolt))
-                TryPlayPlayerCue(payload.Kind == WeaponKind.Bolt ? AudioCueId.BoltHit : AudioCueId.OilHit,
+            if (race.RaceRunning && (payload.AcceptedHit || payload.Kind != WeaponKind.Oil))
+                TryPlayPlayerCue(RcAudioCueData.WeaponContact(payload.Kind),
                     payload.TargetPlayerIndex >= 0 ? payload.TargetPlayerIndex : payload.SourcePlayerIndex);
         }
 
