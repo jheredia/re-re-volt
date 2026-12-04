@@ -38,6 +38,7 @@ Older notes may use `Stage3Bootstrap`, `Stage3RacePresentation`, and `Stage9BVfx
 | Glasshouse Rooftop | [Scene](../Assets/Scenes/CustomTracks/glasshouse-rooftop/Track_glasshouse-rooftop.unity) | [Route and scenery](../Assets/Editor/GlasshouseRooftopAuthoring.cs), [detail props](../Assets/Editor/GlasshouseSceneryDetails.cs) |
 | Market Aisle Dash | [Scene](../Assets/Scenes/CustomTracks/market-aisle-dash/Track_market-aisle-dash.unity) | [Route and scenery](../Assets/Editor/MarketAisleDashAuthoring.cs) |
 | Sunset Patio Sweep | [Scene](../Assets/Scenes/CustomTracks/sunset-patio-sweep/Track_sunset-patio-sweep.unity) | [Route and scenery](../Assets/Editor/SunsetPatioSweepAuthoring.cs) |
+| Río Claro Descent | [Scene](../Assets/Scenes/CustomTracks/rio-claro-descent/Track_rio-claro-descent.unity) | [Route notes](art/rio-claro-descent/route.md) |
 
 The game reads the saved scene for these tracks. Changing a bake script affects a subsequent bake. After editing a scene's race rules or registration, follow the sync workflow so the scene, manifest, and online content revision agree. [Scene track manifest](../Assets/Resources/SceneTrackManifest.json) · [Track authoring quickstart](TRACK_AUTHORING_QUICKSTART.md) · [In-game track export workflow](INGAME_TRACK_EXPORT_AND_BAKE.md)
 
@@ -91,18 +92,22 @@ The index covers first-party Unity runtime and editor C#, EditMode and PlayMode 
 - [LocalRacePresentation.cs](../Assets/Scripts/Presentation/LocalRacePresentation.cs) — Owns the local race HUD, pause, reconnect and results state, and hands race startup and rematch to the existing race manager.
 - [UIManager.cs](../Assets/Scripts/UI/UIManager.cs) — Binds a scene-assigned HUD and panels to position, lap, time, weapon, countdown, pause, and results updates.
 - [DriverPersona.cs](../Assets/Scripts/Presentation/DriverPersona.cs) — Defines driver identities, slot assignment, and portrait atlas loading.
-- [RaceHudView.cs](../Assets/Scripts/Presentation/RaceHudView.cs) — Lays out lap progress, driver identity, item feedback, and instruments for one local driver's viewport.
-- [RaceTimingDisplay.cs](../Assets/Scripts/Presentation/RaceTimingDisplay.cs) — Formats elapsed, lap, and finish times for the timing card.
+- [RaceHudView.cs](../Assets/Scripts/Presentation/RaceHudView.cs) — Lays out lap progress, driver identity, race announcements, item feedback, and instruments for one local driver's viewport.
+- [RaceTimingDisplay.cs](../Assets/Scripts/Presentation/RaceTimingDisplay.cs) — Formats elapsed, lap, and finish times, and derives the race-best lap for each owned timing card.
 - [RaceTelemetryDisplay.cs](../Assets/Scripts/Presentation/RaceTelemetryDisplay.cs) — Renders digital speed and the segmented RPM strip.
 - [LocalRaceSpectator.cs](../Assets/Scripts/Presentation/LocalRaceSpectator.cs) — Selects unfinished racers for a finished local player's viewport and handles target cycling.
-- [ChaseCamera.cs](../Assets/Scripts/Vehicle/ChaseCamera.cs) — Follows a vehicle and applies camera position, look, and field-of-view offsets.
-- [VehiclePresentationResponseOwner.cs](../Assets/Scripts/Vehicle/VehiclePresentationResponseOwner.cs) — Turns motion and impact cues into per-player camera and car visual responses.
+- [ChaseCamera.cs](../Assets/Scripts/Vehicle/ChaseCamera.cs) — Owns speed framing, a constrained chase boom, and directional impulses for local and online cameras.
+- [CameraObstacleMap.cs](../Assets/Scripts/Vehicle/CameraObstacleMap.cs) — Copies authored static box data for remote camera clearance without client collision simulation.
+- [VehiclePresentationResponseOwner.cs](../Assets/Scripts/Vehicle/VehiclePresentationResponseOwner.cs) — Turns motion, impact, and landing signals into per-player camera and body-pivot responses.
+- [RacerRumble.cs](../Assets/Scripts/Vehicle/RacerRumble.cs) — Delivers bounded pulses to an owned player’s paired gamepad.
 - [PresentationResponseLevel.cs](../Assets/Scripts/Vehicle/PresentationResponseLevel.cs) — Defines the available intensity levels for motion and impact presentation.
 - [NearCameraPresentationOcclusion.cs](../Assets/Scripts/Presentation/NearCameraPresentationOcclusion.cs) — Evaluates track scenery against the owning camera's line of sight and handles temporary renderer suppression.
 - [NearCameraPresentationOccludable.cs](../Assets/Scripts/Presentation/NearCameraPresentationOccludable.cs) — Tags scenery renderers that qualify for camera occlusion handling.
 - [VisualStyleController.cs](../Assets/Scripts/Presentation/VisualStyleController.cs) — Registers renderers, converts their materials for ink lighting, manages outlines, and restores source resources on cleanup.
 - [VisualStyleMode.cs](../Assets/Scripts/Presentation/VisualStyleMode.cs) — Defines the style modes retained by the rendering and comparison code.
 - [TrackAuthoringVisual.cs](../Assets/Scripts/Presentation/TrackAuthoringVisual.cs) — Supplies authored-scene renderer options for style registration and outline treatment.
+- [TrackAtmosphere.cs](../Assets/Scripts/Presentation/TrackAtmosphere.cs) — Stores the venue lighting, haze, optional Ink fixture tint, and ambience selection. [Tuning and playtest notes](AFTER_HOURS_PRESENTATION.md)
+- [TracksideClubDetails.cs](../Assets/Scripts/Presentation/TracksideClubDetails.cs) — Builds venue placards and animates select decorative renderers in response to nearby cars.
 - [TrackSurfaceMarker.cs](../Assets/Scripts/Presentation/TrackSurfaceMarker.cs) — Labels track surfaces for presentation consumers such as audio and effects.
 - [Stage8SurfaceArtBuilder.cs](../Assets/Scripts/Presentation/Stage8SurfaceArtBuilder.cs) — Adds generated-circuit surface textures and decals and manages their runtime materials.
 - [PlaytestDiagnostics.cs](../Assets/Scripts/Presentation/PlaytestDiagnostics.cs) — Controls frame timing (`P` or `F10`) and the race geometry and local driving input overlays (`H` or backtick).
@@ -117,11 +122,12 @@ The index covers first-party Unity runtime and editor C#, EditMode and PlayMode 
 - [CombatWeaponPlacement.cs](../Assets/Scripts/Weapons/CombatWeaponPlacement.cs) — Computes Bolt muzzle clearance and probes for supported Oil placement behind the car.
 - [BoltImpactResponse.cs](../Assets/Scripts/Weapons/BoltImpactResponse.cs) — Defines bounded speed loss and motor disruption when a Bolt hits another vehicle.
 - [CombatPresentationPayloads.cs](../Assets/Scripts/Weapons/CombatPresentationPayloads.cs) — Describes weapon spawn, resolution, and pickup events for audio and visual consumers.
-- [LocalRaceVfxPresentation.cs](../Assets/Scripts/Presentation/LocalRaceVfxPresentation.cs) — Presents pooled drift smoke, impact and grind effects, combat feedback, pickups, and recovery effects.
+- [LocalRaceVfxPresentation.cs](../Assets/Scripts/Presentation/LocalRaceVfxPresentation.cs) — Presents pooled drift smoke, landing dust, impact and grind effects, combat feedback, pickups, and recovery effects.
 - [VfxDensityLevel.cs](../Assets/Scripts/Presentation/VfxDensityLevel.cs) — Defines effect-density settings used to scale presentation.
 - [RcAudioCueData.cs](../Assets/Scripts/Audio/RcAudioCueData.cs) — Defines cue recipes, variants, priority, volume, and split-screen mix policy.
 - [ProceduralAudioBank.cs](../Assets/Scripts/Audio/ProceduralAudioBank.cs) — Synthesizes and caches runtime clips for the cue recipes.
-- [RcAudioPresentation.cs](../Assets/Scripts/Audio/RcAudioPresentation.cs) — Routes local race, engine, surface, impact, recovery, and combat audio through a bounded voice mix.
+- [ClubMusicScore.cs](../Assets/Scripts/Audio/ClubMusicScore.cs) — Synthesizes the original Workbench Break loop for the single music voice.
+- [RcAudioPresentation.cs](../Assets/Scripts/Audio/RcAudioPresentation.cs) — Routes motor telemetry, venue ambience, and race, surface, impact, recovery, and combat cues through a bounded voice mix.
 - [VehicleImpactAudioEmitter.cs](../Assets/Scripts/Audio/VehicleImpactAudioEmitter.cs) — Turns vehicle contacts into directional impact events with collider and surface context.
 
 ### Track runtimes and in-game editor

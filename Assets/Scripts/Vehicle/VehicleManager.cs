@@ -30,6 +30,7 @@ namespace Vehicle
         private VisualStyleController visualStyle;
         private PresentationResponseLevel cameraMotionLevel = PresentationResponseLevel.Full;
         private PresentationResponseLevel vehicleMotionLevel = PresentationResponseLevel.Full;
+        private PresentationResponseLevel vibrationLevel = PresentationResponseLevel.Full;
         private HandlingModelId raceHandlingModel = HandlingModelCatalog.Default;
 
         public IReadOnlyList<LocalPlayer> Players => playersView ??= players.AsReadOnly();
@@ -52,7 +53,7 @@ namespace Vehicle
 
         private void Awake()
         {
-            if (raceManager == null) raceManager = FindFirstObjectByType<RaceManager>();
+            if (raceManager == null) raceManager = FindAnyObjectByType<RaceManager>();
             if (lobbyCamera == null) lobbyCamera = Camera.main;
         }
 
@@ -213,6 +214,7 @@ namespace Vehicle
             VehiclePresentationResponseOwner response = cameraObject.AddComponent<VehiclePresentationResponseOwner>();
             response.Initialize(index, chase, vehicle, recovery, raceManager, impactEmitter);
             response.SetLevels(cameraMotionLevel, vehicleMotionLevel);
+            response.ConfigureRumble(user, vibrationLevel);
             response.SetSuspended(gameplaySuspended);
             input.ClubMenuOwnsInput = ClubMenuOwnsInput;
             LocalPlayer joined = new LocalPlayer(index, user, vehicle, input, recovery, chase, listener, racer, response);
@@ -223,7 +225,6 @@ namespace Vehicle
             input.HandlingModelCycleRequested += direction => TryCycleHandlingModel(joined.PlayerIndex, direction);
             input.VehicleFamilyCycleRequested += direction => TryCycleVehicleFamily(joined.PlayerIndex, direction);
             input.LeaveRequested += () => TryLeavePlayer(joined.PlayerIndex);
-            recovery.Recovered += chase.SnapToTarget;
 
             if (players.Count == 0) HideLobbyCamera();
             players.Add(joined);
@@ -375,6 +376,13 @@ namespace Vehicle
             vehicleMotionLevel = vehicleMotion;
             foreach (LocalPlayer player in players)
                 player.PresentationResponse?.SetLevels(cameraMotionLevel, vehicleMotionLevel);
+        }
+
+        public void SetControllerVibration(PresentationResponseLevel level)
+        {
+            vibrationLevel = level;
+            foreach (LocalPlayer player in players)
+                player.PresentationResponse?.SetVibrationLevel(level);
         }
 
         private int FindFreeSlot()

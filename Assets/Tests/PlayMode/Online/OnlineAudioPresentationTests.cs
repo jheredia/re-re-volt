@@ -14,6 +14,71 @@ namespace ReReVolt.Tests.Online
     public sealed class OnlineAudioPresentationTests
     {
         [UnityTest]
+        public IEnumerator NewWeaponActivationAndContactCuesExcludeExpiry()
+        {
+            Time.timeScale = 1f;
+            var root = new GameObject("Online weapon audio test");
+            var race = root.AddComponent<RaceManager>();
+            var roster = root.AddComponent<VehicleManager>();
+            var audio = root.AddComponent<RcAudioPresentation>();
+            var online = root.AddComponent<OnlineAudioPresentation>();
+            var locked = new LobbySnapshot
+            {
+                Epoch = 5, Round = 2, TrackId = "rc-club-workshop",
+                Racers = new[] { new LobbyRacer { Id = 11, Peer = "host", Slot = 0 } }
+            };
+            try
+            {
+                audio.Configure(race, roster);
+                online.Initialize(locked, "host", audio);
+                online.ApplySnapshot(Snapshot(locked, 1, DrivingPhase.Racing));
+
+                var launch = Snapshot(locked, 2, DrivingPhase.Racing);
+                launch.Weapons = new[] { new DrivingWeaponState { Id = 1, ShooterId = 11, Kind = WeaponKind.BatteryPack } };
+                online.ApplySnapshot(launch);
+                Assert.That(audio.LastCue, Is.EqualTo(AudioCueId.BatteryActivate));
+
+                var resolved = Snapshot(locked, 3, DrivingPhase.Racing);
+                resolved.CombatEvents = new[]
+                {
+                    new DrivingCombatEvent { Id = 1, ShooterId = 11, Weapon = WeaponKind.BatteryPack,
+                        Kind = DrivingCombatEventKind.FuseExpired },
+                    new DrivingCombatEvent { Id = 2, ShooterId = 11, Weapon = WeaponKind.PoolNoodle,
+                        Kind = DrivingCombatEventKind.FuseExpired },
+                    new DrivingCombatEvent { Id = 3, ShooterId = 11, Weapon = WeaponKind.DecoyBox,
+                        Kind = DrivingCombatEventKind.FuseExpired }
+                };
+                int beforeExpiry = audio.RequestedCueCount;
+                online.ApplySnapshot(resolved);
+                Assert.That(audio.RequestedCueCount, Is.EqualTo(beforeExpiry));
+
+                resolved.Sequence++;
+                resolved.CombatEvents = new[]
+                {
+                    new DrivingCombatEvent { Id = 4, TargetId = 11, ShooterId = 12, Weapon = WeaponKind.PoolNoodle,
+                        Kind = DrivingCombatEventKind.Hit }
+                };
+                online.ApplySnapshot(resolved);
+                Assert.That(audio.LastCue, Is.EqualTo(AudioCueId.NoodleHit));
+
+                resolved.Sequence++;
+                resolved.CombatEvents = new[]
+                {
+                    new DrivingCombatEvent { Id = 5, TargetId = 11, ShooterId = 12, Weapon = WeaponKind.DecoyBox,
+                        Kind = DrivingCombatEventKind.Hit }
+                };
+                online.ApplySnapshot(resolved);
+                Assert.That(audio.LastCue, Is.EqualTo(AudioCueId.DecoyBurst));
+            }
+            finally
+            {
+                online.Shutdown();
+                Object.Destroy(root);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator LocalSnapshotCuesReuseBoundedSessionMixAndRestoreOfflineOwnership()
         {
             Time.timeScale = 1f;

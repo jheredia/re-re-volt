@@ -19,6 +19,7 @@ namespace ReReVolt.Online.Unity
         private sealed class LocalLabel
         {
             public uint RacerId;
+            public int Slot;
             public RaceHudView View;
             public VehicleFamilyId Family;
             public string CombatCallout;
@@ -38,6 +39,7 @@ namespace ReReVolt.Online.Unity
         private uint lastCombatEventId;
 
         public int LocalLabelCount => labels.Count;
+        public string LocalResultHighlights { get; private set; }
 
         /// <summary>Read-only diagnostic text for a local racer; never exposes UI or race authority.</summary>
         public bool TryGetLocalStatus(uint racerId, out string status)
@@ -91,10 +93,11 @@ namespace ReReVolt.Online.Unity
                     LobbyRacer racer = owned[i];
                     var view = new RaceHudView(canvasRoot.transform, $"Online Viewport {i + 1}", racer.Slot,
                         i, owned.Count, DriverPortraitAtlas.Runtime);
+                    view.SetVenueTitle(track.DisplayName);
                     var family = (VehicleFamilyId)racer.VehicleFamily;
                     view.SetRace(1, totalLaps, 0, 0, 0, 0, 0, null);
                     view.SetDriver(family, handling, true);
-                    labels.Add(new LocalLabel { RacerId = racer.Id, View = view, Family = family });
+                    labels.Add(new LocalLabel { RacerId = racer.Id, Slot = racer.Slot, View = view, Family = family });
                 }
             }
             catch
@@ -172,6 +175,38 @@ namespace ReReVolt.Online.Unity
                     break;
                 }
             }
+            if (snapshot.Phase == DrivingPhase.Results && LocalResultHighlights == null)
+                LocalResultHighlights = BuildLocalResultHighlights(snapshot.Racers);
+        }
+
+        private string BuildLocalResultHighlights(DrivingRacerState[] racers)
+        {
+            LocalLabel bestOwner = null;
+            string bestTime = null;
+            int bestCentiseconds = int.MaxValue;
+            int ownFinish = 0;
+            float ownTime = 0f;
+            foreach (LocalLabel label in labels)
+            {
+                if (labels.Count == 1)
+                    foreach (DrivingRacerState racer in racers)
+                        if (racer.RacerId == label.RacerId)
+                        {
+                            ownFinish = racer.FinishPosition;
+                            ownTime = racer.FinishTime;
+                            break;
+                        }
+                int centiseconds = label.View.BestLapCentiseconds;
+                if (centiseconds <= 0 || centiseconds >= bestCentiseconds) continue;
+                bestCentiseconds = centiseconds;
+                bestTime = label.View.BestLapTime;
+                bestOwner = label;
+            }
+
+            string result = ownFinish > 0 ? $"Finished #{ownFinish}  ·  {RaceTimingDisplay.FormatTime(ownTime)}" : null;
+            if (bestOwner == null) return result ?? string.Empty;
+            string lap = labels.Count == 1 ? $"Best lap  ·  {bestTime}" : $"P{bestOwner.Slot + 1} best lap  ·  {bestTime}";
+            return result != null ? result + "\n" + lap : lap;
         }
 
         public void Shutdown()
@@ -183,6 +218,7 @@ namespace ReReVolt.Online.Unity
             }
             routing = null;
             labels.Clear();
+            LocalResultHighlights = null;
             if (canvasRoot != null)
             {
                 canvasRoot.SetActive(false);

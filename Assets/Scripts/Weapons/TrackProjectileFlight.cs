@@ -24,7 +24,8 @@ namespace Weapons
         private float clearance;
         private int bouncesRemaining;
         private Collider lastBounce;
-        private HashSet<Rigidbody> disruptedBodies;
+        private HashSet<Rigidbody> bumpedBodies;
+        private Vector3 impactHeading;
         private bool launchPending = true;
 
         public Vector3 Position { get; private set; }
@@ -71,7 +72,12 @@ namespace Weapons
             new TrackProjectileFlight(shooter, heading, roadMask, CombatTuning.SpinnerRadius,
                 CombatTuning.SpinnerSpeed, CombatTuning.SpinnerLifetime, CombatTuning.SpinnerMaxBounces, SpinnerRoadGap);
 
-        public bool TryDisrupt(Rigidbody body) => (disruptedBodies ??= new HashSet<Rigidbody>()).Add(body);
+        public bool TryBump(Rigidbody body)
+        {
+            if (!(bumpedBodies ??= new HashSet<Rigidbody>()).Add(body)) return false;
+            body.linearVelocity += impactHeading * CombatTuning.SpinnerBumpSpeed;
+            return true;
+        }
 
         /// <summary>Returns whether the projectile survives. A surviving projectile can report a ricochet contact.</summary>
         public bool Step(float delta, Collider[] overlaps, RaycastHit[] hits, out Collider contact, out Vector3 point)
@@ -165,6 +171,7 @@ namespace Weapons
 
         private bool Ricochet(Collider contact, Vector3 normal, Vector3 incoming)
         {
+            impactHeading = heading;
             if (bouncesRemaining == 0 || Age >= fuse) return false;
             bouncesRemaining--;
             lastBounce = contact;

@@ -3,6 +3,8 @@ using System.Threading;
 using Presentation;
 using ReReVolt.Online.Contracts;
 using UnityEngine;
+using Vehicle;
+using Weapons;
 
 namespace ReReVolt.Online.Unity
 {
@@ -18,6 +20,7 @@ namespace ReReVolt.Online.Unity
         private OnlineLobbyProtocol protocol;
         private GameBootstrap bootstrap;
         private OnlineRaceHostWorld hostWorld;
+        private Func<int, WeaponKind> drawPickup;
         private OnlineHostLocalPresentation hostPresentation;
         private OnlineRaceClientPresentation clientPresentation;
         private OnlineLocalInputSender localInput;
@@ -26,6 +29,7 @@ namespace ReReVolt.Online.Unity
         private OnlineAudioPresentation onlineAudio;
         private OnlineRaceMessageRouting routing;
         private DrivingWorldSnapshot tireSnapshot;
+        private uint lastHostCameraCombatEvent;
         private double tireSnapshotReceivedAt;
         private bool initialized;
         private bool stopping;
@@ -37,17 +41,30 @@ namespace ReReVolt.Online.Unity
         private CancellationTokenSource sceneLoadCancellation;
         private uint loadingRound;
 
+        private PresentationResponseLevel CameraMotion =>
+            bootstrap.DemoPreferences?.CameraMotion ?? PresentationResponseLevel.Full;
+        private PresentationResponseLevel ControllerVibration =>
+            bootstrap.DemoPreferences?.ControllerVibration ?? PresentationResponseLevel.Full;
+
         public bool IsRoundActive => hostWorld != null || clientPresentation != null;
         public bool IsHostRound => hostWorld != null;
-        public void SetLocalControlsSuspended(bool suspended) => localInput?.SetControlsSuspended(suspended);
+        internal string LocalResultHighlights => raceHud?.LocalResultHighlights;
+        public void SetLocalControlsSuspended(bool suspended)
+        {
+            localInput?.SetControlsSuspended(suspended);
+            hostPresentation?.SetRumbleSuspended(suspended);
+            clientPresentation?.SetRumbleSuspended(suspended);
+        }
         public event Action RoundStarted;
         public event Action<string> RoundStopped;
 
-        public void Initialize(OnlineLobbyProtocol lobbyProtocol, GameBootstrap stageBootstrap)
+        public void Initialize(OnlineLobbyProtocol lobbyProtocol, GameBootstrap stageBootstrap,
+            Func<int, WeaponKind> drawPickup = null)
         {
             if (initialized) throw new InvalidOperationException("This online round coordinator is already initialized.");
             protocol = lobbyProtocol ?? throw new ArgumentNullException(nameof(lobbyProtocol));
             bootstrap = stageBootstrap ?? throw new ArgumentNullException(nameof(stageBootstrap));
+            this.drawPickup = drawPickup;
             protocol.SnapshotChanged += OnLobbySnapshot;
             if (protocol.IsHost) protocol.SetRoundCompositionHandler(ComposeHostRound);
             initialized = true;
@@ -64,13 +81,15 @@ namespace ReReVolt.Online.Unity
             {
                 hostWorld = gameObject.AddComponent<OnlineRaceHostWorld>();
                 hostWorld.Aborted += OnHostAborted;
-                hostWorld.Initialize(protocol.HostAuthority, bootstrap.VisualStyle, scenePreload);
+                hostWorld.Initialize(protocol.HostAuthority, bootstrap.VisualStyle, scenePreload, drawPickup: drawPickup);
                 scenePreload = null;
                 routing = new OnlineRaceMessageRouting(protocol.Network, lockedRoster, hostWorld);
                 hostPresentation = gameObject.AddComponent<OnlineHostLocalPresentation>();
-                hostPresentation.Initialize(lockedRoster, protocol.LocalPeer, hostWorld);
+                hostPresentation.Initialize(lockedRoster, protocol.LocalPeer, hostWorld,
+                    CameraMotion);
                 localInput = gameObject.AddComponent<OnlineLocalInputSender>();
                 localInput.Initialize(lockedRoster, protocol.LocalPeer, protocol, routing);
+                hostPresentation.BindControllerRumble(localInput, ControllerVibration);
                 localInput.SpectateNextRequested += OnSpectateNextRequested;
                 raceHud = gameObject.AddComponent<OnlineRaceHud>();
                 raceHud.Initialize(lockedRoster, protocol.LocalPeer);
@@ -85,6 +104,8 @@ namespace ReReVolt.Online.Unity
                     onlineAudio.Bind(routing);
                 }
                 SuspendOfflinePresentation();
+                bootstrap.ApplyTrackAtmosphere(hostWorld != null ? hostWorld.TrackPresentationRoot :
+                    clientPresentation.TrackPresentationRoot);
                 bootstrap.VfxPresentation?.SetOnlineTireFeedback(true);
                 routing.HostSnapshotPublished += CaptureTireSnapshot;
                 hostWorld.Race.RaceStateChanged += OnHostRaceStateChanged;
@@ -121,12 +142,14 @@ namespace ReReVolt.Online.Unity
             try
             {
                 clientPresentation = gameObject.AddComponent<OnlineRaceClientPresentation>();
-                clientPresentation.Initialize(snapshot, protocol.LocalPeer, bootstrap.VisualStyle, scenePreload);
+                clientPresentation.Initialize(snapshot, protocol.LocalPeer, bootstrap.VisualStyle, scenePreload,
+                    CameraMotion);
                 scenePreload = null;
                 routing = new OnlineRaceMessageRouting(protocol.Network, snapshot, pickupCount: clientPresentation.PickupPositions.Count);
                 clientPresentation.BindAcceptedSnapshots(routing);
                 localInput = gameObject.AddComponent<OnlineLocalInputSender>();
                 localInput.Initialize(snapshot, protocol.LocalPeer, protocol, routing);
+                clientPresentation.BindControllerRumble(localInput, ControllerVibration);
                 localInput.SpectateNextRequested += OnSpectateNextRequested;
                 raceHud = gameObject.AddComponent<OnlineRaceHud>();
                 raceHud.Initialize(snapshot, protocol.LocalPeer);
@@ -141,6 +164,8 @@ namespace ReReVolt.Online.Unity
                     onlineAudio.Bind(routing);
                 }
                 SuspendOfflinePresentation();
+                bootstrap.ApplyTrackAtmosphere(hostWorld != null ? hostWorld.TrackPresentationRoot :
+                    clientPresentation.TrackPresentationRoot);
                 bootstrap.VfxPresentation?.SetOnlineTireFeedback(true);
                 routing.SnapshotAccepted += CaptureTireSnapshot;
                 RoundStarted?.Invoke();
@@ -213,6 +238,16 @@ namespace ReReVolt.Online.Unity
         {
             tireSnapshot = snapshot;
             tireSnapshotReceivedAt = Time.realtimeSinceStartupAsDouble;
+            if (snapshot.Phase == DrivingPhase.Racing)
+                foreach (DrivingRacerState racer in snapshot.Racers)
+                    bootstrap.ObserveOnlineTracksideRacer(new Vector3(racer.Position.X, racer.Position.Y, racer.Position.Z), racer.SpeedKph);
+            if (hostPresentation == null || snapshot.CombatEvents == null) return;
+            foreach (DrivingCombatEvent hit in snapshot.CombatEvents)
+            {
+                if (hit.Id <= lastHostCameraCombatEvent || hit.Kind != DrivingCombatEventKind.Hit) continue;
+                hostPresentation.PresentWeaponHit(hit.TargetId, new Vector3(hit.Position.X, hit.Position.Y, hit.Position.Z));
+                lastHostCameraCombatEvent = hit.Id;
+            }
         }
 
         private void LateUpdate()
@@ -281,6 +316,8 @@ namespace ReReVolt.Online.Unity
             }
             if (localInput != null)
             {
+                hostPresentation?.SetRumbleSuspended(true);
+                clientPresentation?.SetRumbleSuspended(true);
                 localInput.SpectateNextRequested -= OnSpectateNextRequested;
                 localInput.Shutdown();
                 Destroy(localInput);
@@ -312,6 +349,7 @@ namespace ReReVolt.Online.Unity
             }
             routing = null;
             tireSnapshot = null;
+            lastHostCameraCombatEvent = 0;
             bootstrap?.VfxPresentation?.SetOnlineTireFeedback(false);
             if (hostPresentation != null)
             {
@@ -363,6 +401,7 @@ namespace ReReVolt.Online.Unity
             if (bootstrap != null) bootstrap.GetComponent<PlaytestDiagnostics>()?.SetOnlineInputSource(null);
             if (suspendedOfflineCircuit != null) suspendedOfflineCircuit.SetActive(offlineCircuitWasActive);
             if (suspendedOfflineCanvas != null) suspendedOfflineCanvas.enabled = offlineCanvasWasEnabled;
+            if (bootstrap != null) bootstrap.ApplyTrackAtmosphere(bootstrap.CircuitRoot);
             suspendedOfflineCircuit = null;
             suspendedOfflineCanvas = null;
         }

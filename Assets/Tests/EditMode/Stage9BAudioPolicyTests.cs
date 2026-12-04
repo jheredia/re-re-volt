@@ -1,11 +1,39 @@
 using AudioPresentation;
 using NUnit.Framework;
 using Presentation;
+using UnityEngine;
+using Weapons;
 
 namespace Tests.EditMode
 {
     public sealed class Stage9BAudioPolicyTests
     {
+        [TestCase(WeaponKind.BatteryPack, true, AudioCueId.BatteryActivate)]
+        [TestCase(WeaponKind.PoolNoodle, true, AudioCueId.NoodleDeploy)]
+        [TestCase(WeaponKind.PoolNoodle, false, AudioCueId.NoodleHit)]
+        [TestCase(WeaponKind.DecoyBox, true, AudioCueId.DecoyDrop)]
+        [TestCase(WeaponKind.DecoyBox, false, AudioCueId.DecoyBurst)]
+        public void PickupCuesRouteAndGenerateBoundedWaveforms(WeaponKind weapon, bool launch, AudioCueId cue)
+        {
+            Assert.That(launch ? RcAudioCueData.WeaponLaunch(weapon) : RcAudioCueData.WeaponContact(weapon),
+                Is.EqualTo(cue));
+            using var bank = new ProceduralAudioBank();
+            AudioClip clip = bank.Get(cue);
+            float[] samples = new float[clip.samples];
+            Assert.That(clip.GetData(samples, 0), Is.True);
+            float peak = 0f;
+            bool finite = true;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                finite &= !float.IsNaN(samples[i]) && !float.IsInfinity(samples[i]);
+                peak = Mathf.Max(peak, Mathf.Abs(samples[i]));
+            }
+            Assert.That(finite, Is.True);
+            Assert.That(peak, Is.InRange(.03f, .35f));
+            Assert.That(samples[0], Is.Zero);
+            Assert.That(samples[samples.Length - 1], Is.Zero);
+        }
+
         [Test]
         public void EveryCueHasBoundedRecipeAndRepeatableRecipientVariation()
         {

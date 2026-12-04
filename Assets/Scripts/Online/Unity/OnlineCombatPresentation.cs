@@ -14,6 +14,7 @@ namespace ReReVolt.Online.Unity
         {
             internal GameObject Object;
             internal Transform MotionPart;
+            internal Transform Attachment;
             internal WeaponKind Kind;
             internal float Age, FromAge, ToAge;
             internal Vector3 From, To;
@@ -123,6 +124,8 @@ namespace ReReVolt.Online.Unity
                     Transform motionPart = art.BuildLive(visual.transform, weapon.Kind, CombatTuning.OilRadius);
                     view = new WeaponView { Object = visual, Kind = weapon.Kind, MotionPart = motionPart,
                         From = position, To = position, Age = weapon.Age };
+                    if (WeaponCatalog.AttachesToCar(weapon.Kind))
+                        view.Attachment = FindAttachment(weapon.ShooterId);
                     weaponViews.Add(weapon.Id, view);
                 }
                 if (view.Kind == WeaponKind.Oil)
@@ -196,13 +199,30 @@ namespace ReReVolt.Online.Unity
             sparkExpiry[slot] = now + .19;
         }
 
+        private Transform FindAttachment(uint racerId)
+        {
+            if (host)
+            {
+                OnlineRaceHostWorld world = GetComponent<OnlineRaceHostWorld>();
+                return world != null && world.TryGetVehicle(racerId, out var vehicle) ? vehicle.transform : null;
+            }
+
+            OnlineRaceClientPresentation client = GetComponent<OnlineRaceClientPresentation>();
+            return client != null && client.TryGetProxy(racerId, out Transform proxy) ? proxy : null;
+        }
+
         private void LateUpdate()
         {
             double now = Time.realtimeSinceStartupAsDouble;
             foreach (WeaponView view in weaponViews.Values)
             {
                 Advance(view, now);
-                if (view.Kind == WeaponKind.Spinner)
+                if (view.Object != null && view.Attachment != null)
+                    view.Object.transform.SetPositionAndRotation(
+                        view.Attachment.TransformPoint(UtilityCombatWeapon.AttachmentOffset(view.Kind)), view.Attachment.rotation);
+                if (view.Kind is WeaponKind.BatteryPack or WeaponKind.PoolNoodle or WeaponKind.DecoyBox)
+                    CombatWeaponArt.AnimateUtility(view.MotionPart, view.Kind, view.Age);
+                else if (view.Kind == WeaponKind.Spinner)
                     CombatWeaponArt.ShowSpinnerRotation(view.MotionPart, view.Age);
                 else if (view.Object != null && view.Kind == WeaponKind.Bolt)
                 {

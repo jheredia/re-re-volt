@@ -11,11 +11,18 @@ namespace Vehicle
     [DisallowMultipleComponent]
     public sealed class VehicleFamilyVisual : MonoBehaviour
     {
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+        private static readonly Color BrakeGlow = new(.88f, .08f, .035f);
+
         private Renderer[] sourceRenderers = Array.Empty<Renderer>();
         private Renderer[] colorableBodyRenderers = Array.Empty<Renderer>();
         private IReadOnlyList<Renderer> sourceRenderersView = Array.Empty<Renderer>();
         private IReadOnlyList<Renderer> colorableBodyRenderersView = Array.Empty<Renderer>();
         private Transform presentationPivot;
+        private VehicleController controller;
+        private Renderer brakeLamp;
+        private MaterialPropertyBlock brakeProperties;
+        private bool braking;
 
         public VehicleFamilyId FamilyId { get; private set; } = VehicleFamilyId.Touring;
         /// <summary>Every renderer owned by the replaceable family silhouette. Wheel visuals are excluded.</summary>
@@ -45,6 +52,7 @@ namespace Vehicle
                     throw new ArgumentException("Every family renderer must be below the presentation pivot.",
                         nameof(familySourceRenderers));
 
+            SetBrakeLamp(false);
             FamilyId = familyId;
             ModelScale = modelScale;
             sourceRenderers = sourceCopy;
@@ -52,6 +60,33 @@ namespace Vehicle
             presentationPivot = visualPivot;
             sourceRenderersView = Array.AsReadOnly(sourceRenderers);
             colorableBodyRenderersView = Array.AsReadOnly(colorableBodyRenderers);
+            brakeLamp = null;
+            braking = false;
+            if (familyId != VehicleFamilyId.Touring || !TryGetComponent(out controller)) return;
+            foreach (Renderer renderer in sourceRenderers)
+                if (renderer.name.EndsWith("Detail_TouringTaillights", StringComparison.Ordinal))
+                {
+                    brakeLamp = renderer;
+                    brakeProperties ??= new MaterialPropertyBlock();
+                    break;
+                }
+        }
+
+        private void LateUpdate()
+        {
+            if (brakeLamp != null && controller != null)
+                SetBrakeLamp(Time.timeScale > 0f && controller.AppliedBrakeFraction >= .2f);
+        }
+
+        private void OnDisable() => SetBrakeLamp(false);
+
+        private void SetBrakeLamp(bool lit)
+        {
+            if (brakeLamp == null || lit == braking) return;
+            braking = lit;
+            brakeLamp.GetPropertyBlock(brakeProperties);
+            brakeProperties.SetColor(EmissionColor, lit ? BrakeGlow : Color.black);
+            brakeLamp.SetPropertyBlock(brakeProperties);
         }
 
         private static Renderer[] CopyAndValidate(IReadOnlyList<Renderer> renderers, string parameterName)

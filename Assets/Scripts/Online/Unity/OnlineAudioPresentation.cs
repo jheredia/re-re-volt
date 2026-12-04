@@ -1,8 +1,11 @@
 using System;
 using AudioPresentation;
+using Core;
+using Presentation;
 using ReReVolt.Online.Contracts;
 using UnityEngine;
 using Weapons;
+using Vehicle;
 
 namespace ReReVolt.Online.Unity
 {
@@ -14,6 +17,8 @@ namespace ReReVolt.Online.Unity
     {
         private readonly uint[] localRacers = new uint[4];
         private readonly int[] localSlots = new int[4];
+        private readonly int[] completedLaps = new int[4];
+        private readonly VehicleFamilyId[] families = new VehicleFamilyId[4];
         private readonly WeaponKind[] held = new WeaponKind[4];
         private readonly uint[] recovery = new uint[4];
         private readonly bool[] tireScrub = new bool[4];
@@ -22,7 +27,7 @@ namespace ReReVolt.Online.Unity
         private ulong epoch, lastSequence;
         private uint round, lastWeaponId, lastEventId;
         private string trackId;
-        private int localCount, lastCountdown;
+        private int localCount, lastCountdown, totalLaps;
         private DrivingPhase lastPhase;
         private bool hasSnapshot, ownsAudio;
 
@@ -43,16 +48,20 @@ namespace ReReVolt.Online.Unity
                 {
                     localSlots[insertion] = localSlots[insertion - 1];
                     localRacers[insertion] = localRacers[insertion - 1];
+                    families[insertion] = families[insertion - 1];
                     insertion--;
                 }
                 localSlots[insertion] = racer.Slot;
                 localRacers[insertion] = racer.Id;
+                families[insertion] = (VehicleFamilyId)racer.VehicleFamily;
                 localCount++;
             }
             if (localCount == 0) throw new ArgumentException("An online audio peer must own a human racer.", nameof(roster));
             epoch = roster.Epoch;
             round = roster.Round;
             trackId = roster.TrackId;
+            totalLaps = TrackCatalog.TryGet(trackId, out TrackDefinition track) && track.RaceFormat == TrackRaceFormat.Circuit
+                ? Mathf.Max(0, roster.LapOverride > 0 ? roster.LapOverride : track.LapCount) : 0;
             audio = sessionAudio;
             try
             {
@@ -90,16 +99,14 @@ namespace ReReVolt.Online.Unity
             else if (!first && lastPhase != DrivingPhase.Results && snapshot.Phase == DrivingPhase.Results)
                 audio.TryPlayCue(AudioCueId.Finish);
 
+            bool finalLap = false;
             for (int i = 0; i < localCount; i++)
             {
                 for (int j = 0; j < snapshot.Racers.Length; j++)
                 {
                     DrivingRacerState state = snapshot.Racers[j];
                     if (state.RacerId != localRacers[i]) continue;
-                    WorldVector velocity = state.Velocity;
-                    if (velocity.IsFinite)
-                        audio.SetOnlineEngineSpeed(i, Mathf.Sqrt(velocity.X * velocity.X +
-                            velocity.Y * velocity.Y + velocity.Z * velocity.Z) * 3.6f);
+                    audio.SetOnlineEngineTelemetry(i, state.SpeedKph, state.EngineRpm, families[i]);
                     bool scrubbing = snapshot.Phase == DrivingPhase.Racing && state.TireScrubDepth > 0;
                     if (scrubbing != tireScrub[i])
                         audio.TryPlayPlayerCue(scrubbing ? AudioCueId.SkidStart : AudioCueId.SkidEnd, i);
@@ -107,6 +114,11 @@ namespace ReReVolt.Online.Unity
                         audio.TryPlayPlayerCue(AudioCueId.SkidScrub, i, Mathf.Lerp(.4f, 1f,
                             Mathf.InverseLerp(6f, 60f, state.SpeedKph)));
                     tireScrub[i] = scrubbing;
+                    if (!first && snapshot.Phase == DrivingPhase.Racing && totalLaps > 1 && state.FinishPosition == 0 &&
+                        completedLaps[i] < state.CompletedLaps && state.CompletedLaps == totalLaps - 1)
+                        audio.TryPlayPlayerCue(AudioCueId.FinalLap, i);
+                    completedLaps[i] = state.CompletedLaps;
+                    finalLap |= totalLaps > 1 && state.CompletedLaps == totalLaps - 1 && state.FinishPosition == 0;
                     if (!first && snapshot.Phase == DrivingPhase.Racing)
                     {
                         if (state.RecoveryRevision > recovery[i]) audio.TryPlayPlayerCue(AudioCueId.Recovery, i);
@@ -137,11 +149,19 @@ namespace ReReVolt.Online.Unity
                         audio.TryPlayPlayerCue(RcAudioCueData.WeaponContact(effect.Weapon), listener);
                     else if ((effect.Kind == DrivingCombatEventKind.WorldImpact ||
                               effect.Kind == DrivingCombatEventKind.FuseExpired) &&
+                        effect.Weapon is WeaponKind.Bolt or WeaponKind.Oil or WeaponKind.Spinner &&
                         TryLocalIndex(effect.ShooterId, out int shooter))
                         audio.TryPlayPlayerCue(effect.Weapon == WeaponKind.Oil ? AudioCueId.Impact : RcAudioCueData.WeaponContact(effect.Weapon), shooter);
                 }
                 lastEventId = Math.Max(lastEventId, effect.Id);
             }
+            audio.SetOnlineSoundState(snapshot.Phase switch
+            {
+                DrivingPhase.Countdown => RaceManager.RaceState.Countdown,
+                DrivingPhase.Racing => RaceManager.RaceState.Racing,
+                DrivingPhase.Results => RaceManager.RaceState.Finished,
+                _ => RaceManager.RaceState.Idle
+            }, finalLap);
             lastSequence = snapshot.Sequence;
             lastPhase = snapshot.Phase;
             lastCountdown = snapshot.Countdown;
@@ -169,6 +189,7 @@ namespace ReReVolt.Online.Unity
             ownsAudio = false;
             Array.Clear(localRacers, 0, localRacers.Length);
             Array.Clear(localSlots, 0, localSlots.Length);
+            Array.Clear(completedLaps, 0, completedLaps.Length);
             Array.Clear(held, 0, held.Length);
             Array.Clear(recovery, 0, recovery.Length);
             Array.Clear(tireScrub, 0, tireScrub.Length);

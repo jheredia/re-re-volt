@@ -17786,6 +17786,8 @@ GameObject:
   m_Component:
   - component: {fileID: 970156514}
   - component: {fileID: 970156513}
+  - component: {fileID: 811240984412086473}
+  - component: {fileID: 811240984412086474}
   m_Layer: 0
   m_Name: TrackAuthoringRoot
   m_TagString: Untagged
@@ -37962,6 +37964,54 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2129266011}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &811240984412086473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 970156512}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 449f77e5f57449cfb9971debf00192c2, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAtmosphere
+  sunEuler: {x: 62, y: -20, z: 0}
+  sunColor: {r: 0.85, g: 0.92, b: 1, a: 1}
+  sunIntensity: 0.82
+  shadowStrength: 0.38
+  ambientSky: {r: 0.58, g: 0.62, b: 0.68, a: 1}
+  ambientGround: {r: 0.46, g: 0.43, b: 0.4, a: 1}
+  hazeColor: {r: 0.56, g: 0.61, b: 0.66, a: 1}
+  hazeStart: 0
+  hazeEnd: 0
+  ambience: 2
+  inkFillFixtures:
+  - {fileID: 797764544}
+  - {fileID: 1171246723}
+  - {fileID: 1001961092}
+  - {fileID: 336368394}
+  - {fileID: 31030532}
+--- !u!114 &811240984412086474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 970156512}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 278e2d196f304c1cb34f08fc9befe113, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TracksideClubDetails
+  eventName: "STOCKROOM HEAT"
+  placardPosition: {x: 10.2, y: 2.35, z: -33.65}
+  placardEuler: {x: 0, y: 90, z: 0}
+  placardSize: {x: 3.65, y: 0.83}
+  letteringAccent: {r: 0.62, g: 0.83, b: 0.88, a: 1}
+  reactiveProps:
+  - {fileID: 1822156545}
+  - {fileID: 1712498306}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -17,7 +17,10 @@ namespace Presentation
         BoltImpact = 3,
         OilImpact = 4,
         PickupRecovery = 5,
-        SpinnerImpact = 6
+        SpinnerImpact = 6,
+        BatteryDash = 7,
+        NoodleImpact = 8,
+        DecoyImpact = 9
     }
 
     public readonly struct VfxPoolMetrics
@@ -60,10 +63,17 @@ namespace Presentation
         public const int OilImpactWarmCapacity = 8;
         public const int OilImpactHardActiveCap = 8;
         public const int SpinnerImpactCapacity = 8;
-        private static readonly Color SpinnerAccent = new(.16f, .9f, .76f);
+        public const int BatteryDashCapacity = 4;
+        public const int NoodleImpactCapacity = 8;
+        public const int DecoyImpactCapacity = 8;
         public const int CueWarmCapacity = 8;
         public const int CueHardActiveCap = 8;
         public const int RenderersPerEntry = 3;
+
+        private static readonly Color SpinnerAccent = new(.16f, .9f, .76f);
+        private static readonly Color BatteryAccent = new(.8f, .97f, .25f);
+        private static readonly Color NoodleAccent = new(.98f, .39f, .55f);
+        private static readonly Color CardboardAccent = new(.82f, .52f, .28f);
 
         private sealed class PooledEntry
         {
@@ -73,6 +83,7 @@ namespace Presentation
             internal bool Active;
             internal float StartedAt;
             internal float ReleaseAt;
+            internal float ScrubStrength;
             internal int RecipientPlayerIndex = -1;
             internal Transform FollowTarget;
             internal LiveCombatWeapon TrackedWeapon;
@@ -166,6 +177,7 @@ namespace Presentation
             internal LocalPlayer Player;
             internal VehicleImpactAudioEmitter Impact;
             internal Action<RecoveryPresentationPayload> Recovered;
+            internal Action<WheelHit, float> Landed;
         }
 
         private sealed class AIBinding
@@ -176,7 +188,7 @@ namespace Presentation
 
         [SerializeField, Min(0f)] private float minimumCollisionImpulse = .75f;
 
-        private readonly VfxPool[] pools = new VfxPool[7];
+        private readonly VfxPool[] pools = new VfxPool[(int)RaceVfxFamily.DecoyImpact + 1];
         private readonly HumanBinding[] humans = new HumanBinding[LocalPlayerRules.MaximumPlayers];
         private readonly List<AIBinding> bots = new(3);
         private readonly PooledEntry[] skidByPlayer = new PooledEntry[LocalPlayerRules.MaximumPlayers];
@@ -229,6 +241,12 @@ namespace Presentation
                 OilImpactWarmCapacity, OilImpactHardActiveCap);
             pools[(int)RaceVfxFamily.SpinnerImpact] = new VfxPool(this, RaceVfxFamily.SpinnerImpact,
                 SpinnerImpactCapacity, SpinnerImpactCapacity);
+            pools[(int)RaceVfxFamily.BatteryDash] = new VfxPool(this, RaceVfxFamily.BatteryDash,
+                BatteryDashCapacity, BatteryDashCapacity);
+            pools[(int)RaceVfxFamily.NoodleImpact] = new VfxPool(this, RaceVfxFamily.NoodleImpact,
+                NoodleImpactCapacity, NoodleImpactCapacity);
+            pools[(int)RaceVfxFamily.DecoyImpact] = new VfxPool(this, RaceVfxFamily.DecoyImpact,
+                DecoyImpactCapacity, DecoyImpactCapacity);
             pools[(int)RaceVfxFamily.PickupRecovery] = new VfxPool(this, RaceVfxFamily.PickupRecovery,
                 CueWarmCapacity, CueHardActiveCap);
             configured = true;
@@ -261,8 +279,8 @@ namespace Presentation
             IReadOnlyList<PooledEntry> entries = pool.Entries;
             for (int i = 0; i < entries.Count; i++)
                 if (entries[i].Active)
-                    for (int rendererIndex = 0; rendererIndex < entries[i].Renderers.Length; rendererIndex++)
-                        if (entries[i].Renderers[rendererIndex].enabled) count++;
+                    for (int elementIndex = 0; elementIndex < entries[i].Elements.Length; elementIndex++)
+                        if (entries[i].Elements[elementIndex].gameObject.activeSelf) count++;
             return count;
         }
 
@@ -308,24 +326,37 @@ namespace Presentation
         {
             if (!CanPresent()) return Suppress();
             if (payload.Direction.sqrMagnitude < .0001f) return false;
-            RaceVfxFamily family = payload.Kind switch
+            if (!payload.AcceptedHit && payload.Kind is not (WeaponKind.Bolt or WeaponKind.Spinner))
+                return false;
+            RaceVfxFamily? effect = payload.Kind switch
             {
                 WeaponKind.Bolt => RaceVfxFamily.BoltImpact,
                 WeaponKind.Spinner => RaceVfxFamily.SpinnerImpact,
-                _ => RaceVfxFamily.OilImpact
+                WeaponKind.Oil => RaceVfxFamily.OilImpact,
+                WeaponKind.PoolNoodle => RaceVfxFamily.NoodleImpact,
+                WeaponKind.DecoyBox => RaceVfxFamily.DecoyImpact,
+                _ => null
             };
-            if (payload.Kind == WeaponKind.Oil && !payload.AcceptedHit) return false;
+            if (effect is not RaceVfxFamily family) return false;
             PooledEntry entry = Acquire(family);
             if (entry == null) return false;
             Color color = payload.Kind switch
             {
                 WeaponKind.Bolt => payload.AcceptedHit ? new Color(1f, .78f, .22f) : new Color(1f, .36f, .08f),
                 WeaponKind.Spinner => SpinnerAccent,
+                WeaponKind.PoolNoodle => NoodleAccent,
+                WeaponKind.DecoyBox => CardboardAccent,
                 _ => new Color(.64f, .18f, .92f)
+            };
+            float duration = family switch
+            {
+                RaceVfxFamily.NoodleImpact => .40f,
+                RaceVfxFamily.DecoyImpact => .48f,
+                _ => payload.AcceptedHit ? .5f : .25f
             };
             ConfigureEntry(entry, payload.TargetPlayerIndex, payload.Point,
                 Quaternion.LookRotation(payload.Direction.normalized, Vector3.up), color,
-                payload.AcceptedHit ? 1.35f : .85f, ScaledDuration(payload.AcceptedHit ? .5f : .25f));
+                payload.AcceptedHit ? 1.35f : .85f, ScaledDuration(duration));
             return true;
         }
 
@@ -338,6 +369,9 @@ namespace Presentation
             {
                 WeaponKind.Bolt => new Color(1f, .55f, .08f),
                 WeaponKind.Spinner => SpinnerAccent,
+                WeaponKind.BatteryPack => BatteryAccent,
+                WeaponKind.PoolNoodle => NoodleAccent,
+                WeaponKind.DecoyBox => CardboardAccent,
                 _ => new Color(.68f, .2f, .94f)
             };
             ConfigureEntry(entry, payload.CollectorPlayerIndex, payload.Point, Quaternion.identity, color, 1f,
@@ -382,14 +416,25 @@ namespace Presentation
                 ShowSkid(slot, point, normal, TrackSurfaceKind.Unclassified);
         }
 
-        private bool TryPresentBoltTravel(WeaponSpawnedPresentationPayload payload)
+        public bool TryPresentWeaponSpawned(WeaponSpawnedPresentationPayload payload)
         {
-            if (payload.Kind != WeaponKind.Bolt || payload.Weapon == null) return false;
+            if (payload.Kind is not (WeaponKind.Bolt or WeaponKind.BatteryPack)) return false;
+            if (payload.Kind == WeaponKind.Bolt && payload.Weapon == null) return false;
             if (!CanPresent()) return Suppress();
+            if (payload.Direction.sqrMagnitude < .0001f) return false;
+            Quaternion rotation = Quaternion.LookRotation(payload.Direction.normalized, Vector3.up);
+            if (payload.Kind == WeaponKind.BatteryPack)
+            {
+                PooledEntry dash = Acquire(RaceVfxFamily.BatteryDash);
+                if (dash == null) return false;
+                ConfigureEntry(dash, payload.SourcePlayerIndex, payload.Point + Vector3.up * .25f, rotation,
+                    BatteryAccent, 1f, ScaledDuration(.36f));
+                return true;
+            }
+
             PooledEntry entry = Acquire(RaceVfxFamily.BoltTravel);
             if (entry == null) return false;
-            ConfigureEntry(entry, payload.SourcePlayerIndex, payload.Point,
-                Quaternion.LookRotation(payload.Direction.normalized, Vector3.up), new Color(1f, .45f, .06f),
+            ConfigureEntry(entry, payload.SourcePlayerIndex, payload.Point, rotation, new Color(1f, .45f, .06f),
                 1f, float.PositiveInfinity);
             entry.FollowTarget = payload.Weapon.transform;
             entry.TrackedWeapon = payload.Weapon;
@@ -455,6 +500,8 @@ namespace Presentation
             VehicleImpactAudioEmitter impact = player.Vehicle.GetComponent<VehicleImpactAudioEmitter>();
             HumanBinding binding = new() { Player = player, Impact = impact };
             binding.Recovered = payload => OnRecovered(player.PlayerIndex, payload);
+            binding.Landed = (contact, strength) => OnLanding(player.PlayerIndex, contact, strength);
+            if (player.PresentationResponse != null) player.PresentationResponse.Landed += binding.Landed;
             if (impact != null) impact.ImpactObserved += OnImpactObserved;
             player.Vehicle.WallGrindObserved += OnWallGrind;
             player.Recovery.RecoveredAt += binding.Recovered;
@@ -475,6 +522,7 @@ namespace Presentation
             if (binding.Impact != null) binding.Impact.ImpactObserved -= OnImpactObserved;
             if (binding.Player?.Vehicle != null) binding.Player.Vehicle.WallGrindObserved -= OnWallGrind;
             if (binding.Player?.Recovery != null) binding.Player.Recovery.RecoveredAt -= binding.Recovered;
+            if (binding.Player?.PresentationResponse != null) binding.Player.PresentationResponse.Landed -= binding.Landed;
             humans[playerIndex] = null;
             skidByPlayer[playerIndex] = null;
         }
@@ -534,13 +582,32 @@ namespace Presentation
                 new Color(1f, .58f, .12f), 1f, ScaledDuration(.19f));
         }
 
+        private void OnLanding(int playerIndex, WheelHit contact, float strength)
+        {
+            if (!CanPresent() || !race.RaceRunning) return;
+            PooledEntry entry = Acquire(RaceVfxFamily.Collision);
+            if (entry == null) return;
+            TrackSurfaceMarker.TryResolve(contact.collider, out TrackSurfaceKind surface);
+            for (int i = 0; i < entry.Elements.Length; i++)
+            {
+                float side = i - 1f;
+                Transform dust = entry.Elements[i];
+                dust.localPosition = new Vector3(side * .22f, .04f + i * .055f, side * -.09f);
+                dust.localRotation = Quaternion.Euler(0f, side * 42f, 7f);
+                dust.localScale = new Vector3(.23f, .09f, .37f);
+            }
+            ConfigureEntry(entry, playerIndex, contact.point + contact.normal * .04f,
+                Quaternion.FromToRotation(Vector3.up, contact.normal), CollisionColor(surface),
+                Mathf.Lerp(.48f, 1.1f, strength), ScaledDuration(.26f));
+        }
+
         private void OnRecovered(int playerIndex, RecoveryPresentationPayload payload)
         {
             ReleaseRecipient(playerIndex);
             if (race.RaceRunning) TryPresentRecovery(playerIndex, payload);
         }
 
-        private void OnWeaponSpawned(WeaponSpawnedPresentationPayload payload) => TryPresentBoltTravel(payload);
+        private void OnWeaponSpawned(WeaponSpawnedPresentationPayload payload) => TryPresentWeaponSpawned(payload);
         private void OnWeaponRemoved(LiveCombatWeapon weapon) => ReleaseTrackedWeapon(weapon);
         private void OnWeaponResolved(WeaponResolvedPresentationPayload payload) => TryPresentWeaponResolved(payload);
         private void OnPickupAcquired(PickupAcquiredPresentationPayload payload) => TryPresentPickup(payload);
@@ -614,11 +681,13 @@ namespace Presentation
                     continue;
                 }
                 TrackSurfaceMarker.TryResolve(hit.collider, out TrackSurfaceKind surface);
-                ShowSkid(playerIndex, hit.point, hit.normal, surface);
+                float slip = Mathf.Max(Mathf.Abs(hit.sidewaysSlip), Mathf.Abs(hit.forwardSlip));
+                ShowSkid(playerIndex, hit.point, hit.normal, surface, Mathf.InverseLerp(.1f, .85f, slip));
             }
         }
 
-        private void ShowSkid(int slot, Vector3 point, Vector3 normal, TrackSurfaceKind surface)
+        private void ShowSkid(int slot, Vector3 point, Vector3 normal, TrackSurfaceKind surface,
+            float strength = .6f)
         {
             TrailRenderer mark = tireMarks[slot];
             if (mark == null)
@@ -648,7 +717,7 @@ namespace Presentation
                 (mark.transform.position - markPoint).sqrMagnitude > 16f)
                 mark.Clear();
             mark.transform.SetPositionAndRotation(markPoint, Quaternion.FromToRotation(Vector3.forward, normal));
-            mark.emitting = true;
+            mark.emitting = strength > .18f;
 
             Vector3 smokePoint = point + normal * .08f;
             Quaternion smokeRotation = Quaternion.FromToRotation(Vector3.up, normal);
@@ -663,6 +732,7 @@ namespace Presentation
             }
             if (entry.Surface != surface) ApplyEntryColor(entry, smokeColor);
             entry.Surface = surface;
+            entry.ScrubStrength = Mathf.Lerp(entry.ScrubStrength, strength, 1f - Mathf.Exp(-12f * Time.deltaTime));
             entry.Root.transform.SetPositionAndRotation(smokePoint, smokeRotation);
         }
 
@@ -752,8 +822,8 @@ namespace Presentation
             entry.Root.transform.SetPositionAndRotation(point, rotation);
             entry.Root.transform.localScale = Vector3.one * scale;
             int visibleElements = density == VfxDensityLevel.Reduced ? 1 : RenderersPerEntry;
-            for (int i = 0; i < entry.Renderers.Length; i++)
-                entry.Renderers[i].enabled = i < visibleElements;
+            for (int i = 0; i < entry.Elements.Length; i++)
+                entry.Elements[i].gameObject.SetActive(i < visibleElements);
             ApplyEntryColor(entry, color);
         }
 
@@ -781,6 +851,9 @@ namespace Presentation
                 RaceVfxFamily.BoltImpact => CombatWeaponArt.GetMesh("FireworkBurst"),
                 RaceVfxFamily.OilImpact => CombatWeaponArt.GetMesh("OilSplash"),
                 RaceVfxFamily.SpinnerImpact => CombatWeaponArt.GetMesh("RicochetChip"),
+                RaceVfxFamily.BatteryDash => CombatWeaponArt.GetMesh("BatterySpark"),
+                RaceVfxFamily.NoodleImpact => CombatWeaponArt.GetMesh("NoodleFleck"),
+                RaceVfxFamily.DecoyImpact => CombatWeaponArt.GetMesh("CardboardScrap"),
                 RaceVfxFamily.PickupRecovery => CombatWeaponArt.GetMesh("FireworkEmber"),
                 _ => null
             };
@@ -831,6 +904,12 @@ namespace Presentation
                     RaceVfxFamily.Collision => new Vector3(side * .24f, .08f + i * .06f, .12f * i),
                     RaceVfxFamily.SkidSmoke => new Vector3(side * .32f, .08f, -.2f * i),
                     RaceVfxFamily.BoltTravel => new Vector3(side * .16f, 0f, -.42f - i * .22f),
+                    RaceVfxFamily.BatteryDash => new Vector3(i == 0 ? 0f : (i == 1 ? -.45f : .45f),
+                        i == 0 ? .28f : 0f, -.38f - .2f * i),
+                    RaceVfxFamily.NoodleImpact => Quaternion.Euler(0f, i * 120f, 0f) *
+                        new Vector3(0f, .16f + i * .10f, .31f),
+                    RaceVfxFamily.DecoyImpact => Quaternion.Euler(0f, i * 120f, 0f) *
+                        new Vector3(0f, .20f + i * .10f, .37f),
                     RaceVfxFamily.SpinnerImpact => Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, .13f, .36f),
                     RaceVfxFamily.BoltImpact => Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward * .32f,
                     RaceVfxFamily.OilImpact => new Vector3(side * .32f, .12f + i * .08f, .12f * (i % 2)),
@@ -840,6 +919,9 @@ namespace Presentation
                 {
                     RaceVfxFamily.BoltImpact => Quaternion.Euler(0f, i * 120f, 18f),
                     RaceVfxFamily.SpinnerImpact => Quaternion.Euler(-34f, i * 120f, 0f),
+                    RaceVfxFamily.BatteryDash => Quaternion.Euler(-12f, 0f, -34f + 34f * i),
+                    RaceVfxFamily.NoodleImpact => Quaternion.Euler(-26f, i * 120f, -30f + 25f * i),
+                    RaceVfxFamily.DecoyImpact => Quaternion.Euler(-38f + 26f * i, i * 120f, -40f + 32f * i),
                     _ => Quaternion.Euler(0f, i * 37f, i % 2 == 0 ? 20f : -20f)
                 };
                 elements[i].localScale = family switch
@@ -850,6 +932,9 @@ namespace Presentation
                     RaceVfxFamily.BoltImpact => new Vector3(.31f, .24f, .76f),
                     RaceVfxFamily.OilImpact => new Vector3(.48f, .23f, .38f),
                     RaceVfxFamily.SpinnerImpact => new Vector3(.28f, .2f, .62f),
+                    RaceVfxFamily.BatteryDash => new Vector3(.64f, .85f, 1.35f - .22f * i),
+                    RaceVfxFamily.NoodleImpact => Vector3.one * (.42f - .055f * i),
+                    RaceVfxFamily.DecoyImpact => Vector3.one * (.62f - .08f * i),
                     _ => new Vector3(.16f, .16f, .42f)
                 };
             }
@@ -861,14 +946,27 @@ namespace Presentation
             if (family == RaceVfxFamily.BoltTravel)
                 entry.Root.transform.Rotate(0f, 0f, 180f * (now - entry.StartedAt), Space.Self);
             else if (family == RaceVfxFamily.SkidSmoke)
-                entry.Root.transform.localScale = Vector3.one * pulse;
+                entry.Root.transform.localScale = Vector3.one * (pulse * Mathf.Lerp(.30f, 1.1f, entry.ScrubStrength));
             else
             {
                 float duration = entry.ReleaseAt - entry.StartedAt;
                 float normalized = duration > 0f && !float.IsInfinity(duration)
                     ? Mathf.Clamp01((now - entry.StartedAt) / duration)
                     : 0f;
-                entry.Root.transform.localScale *= 1f + Time.deltaTime * Mathf.Lerp(1.2f, .1f, normalized);
+                Transform root = entry.Root.transform;
+                if (family == RaceVfxFamily.BatteryDash)
+                {
+                    root.localScale = Vector3.one * Mathf.Lerp(1f, .22f, normalized * normalized);
+                    root.position -= root.forward * (.9f * Time.deltaTime);
+                }
+                else if (family is RaceVfxFamily.NoodleImpact or RaceVfxFamily.DecoyImpact)
+                {
+                    root.localScale = Vector3.one * (1.35f + Mathf.Sin(normalized * Mathf.PI) * .45f - normalized * .75f);
+                    root.position += Vector3.up * ((.8f - 2f * normalized) * Time.deltaTime);
+                    root.Rotate(0f, 130f * Time.deltaTime, 0f, Space.World);
+                }
+                else
+                    root.localScale *= 1f + Time.deltaTime * Mathf.Lerp(1.2f, .1f, normalized);
             }
         }
 
@@ -880,11 +978,12 @@ namespace Presentation
             entry.StartedAt = 0f;
             entry.ReleaseAt = 0f;
             entry.Surface = TrackSurfaceKind.Unclassified;
+            entry.ScrubStrength = 0f;
             entry.Root.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             entry.Root.transform.localScale = Vector3.one;
             for (int i = 0; i < entry.Renderers.Length; i++)
             {
-                entry.Renderers[i].enabled = false;
+                entry.Elements[i].gameObject.SetActive(false);
                 entry.Renderers[i].SetPropertyBlock(null);
             }
         }

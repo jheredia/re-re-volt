@@ -1,4 +1,4 @@
-"""Build the editable Firework, Oil, and Fidget Spinner mesh library and its Unity FBX export.
+"""Build the editable club pickup mesh library, Unity FBX export and HUD icons.
 
 Run with Blender --background --factory-startup --python Art/Tooling/build_club_weapons.py.
 Parts use Unity's local axes in the design coordinates below, with +Z forward.
@@ -8,7 +8,7 @@ import math
 import sys
 from pathlib import Path
 
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 import bpy
 
@@ -25,6 +25,10 @@ for name, rgb in {
     "Violet plastic": (.62, .15, .92),
     "Blackberry oil": (.084, .028, .13),
     "Teal spinner plastic": (.045, .64, .55),
+    "Blue battery wrap": (.055, .33, .93),
+    "Lime charge print": (.70, 1, .16),
+    "Watermelon foam": (1, .20, .37),
+    "Peach foam stripe": (1, .70, .44),
 }.items():
     material = bpy.data.materials.new(name)
     material.diffuse_color = (*rgb, 1.0)
@@ -145,7 +149,7 @@ def assemble(name, components):
     return obj
 
 
-amber, foil, red, wood, nickel, violet, ink, teal = palette
+amber, foil, red, wood, nickel, violet, ink, teal, blue, lime, pink, peach = palette
 # Paper-wrapped club firework. The long, off-center wooden guide gives it a clear silhouette.
 lathe("RocketWrapper", [(-.39, .185, .185), (-.375, .213, .213), (.30, .213, .213),
                         (.321, .197, .197)], foil, rocket=True)
@@ -312,6 +316,96 @@ questions.append(lettering("Crate lid mark", "?", .72,
     lambda x, y, z: (x, y, .453 + z), ink))
 assemble("PickupQuestion", questions)
 
+# A twin-cell RC pack, shrink-wrap ribs, a capped plug and a big charge stencil.
+pack = [rounded_box("Shrink-wrapped cells", (0, 0, 0), (.54, .25, .62), blue, .081)]
+for x in (-.115, .115):
+    cell = lathe("Cell end under wrap", [(.245, .123, .112), (.302, .123, .112),
+                                        (.329, .102, .093)], blue, rocket=True, sides=24)
+    for vertex in cell.data.vertices:
+        vertex.co.x += x
+    pack.append(cell)
+assemble("BatteryBody", pack)
+assemble("BatteryTrim", [
+    rounded_box("Front wrap rib", (0, 0, .225), (.552, .266, .062), ink, .026),
+    rounded_box("Rear wrap rib", (0, 0, -.216), (.552, .266, .068), ink, .026),
+    rounded_box("Power plug neck", (.08, .012, -.328), (.093, .096, .12), ink, .020),
+    rounded_box("Capped power plug", (.09, .010, -.415), (.174, .134, .156), ink, .026),
+    rounded_box("Cap pull tab", (.09, .079, -.429), (.107, .034, .072), ink, .012),
+])
+bolt = [(-.112, -.16), (-.011, .013), (-.067, .013), (.059, .16),
+        (.025, .050), (.094, .050), (-.024, -.16), (-.010, -.058)]
+charge = profile("Charge bolt stencil", bolt, .005, lime, .001)
+for vertex in charge.data.vertices:
+    vertex.co.x -= .085
+    vertex.co.z += .127
+charge_marks = [charge, rounded_box("Plug cap pinstripe", (.09, .079, -.472),
+                                    (.115, .009, .016), lime, .003)]
+for i in range(3):
+    charge_marks.append(rounded_box("Charge meter bar", (.089 + .046 * i, .127, .008),
+                                    (.033, .005, .078 + .056 * i), lime, .002))
+assemble("BatteryMark", charge_marks)
+profile("BatterySpark", [(-.12, -.53), (.157, -.177), (.040, -.170), (.209, .12),
+                         (.114, .089), (.282, .53), (-.078, .193), (.028, .173),
+                         (-.237, -.123), (-.111, -.143)], .063, lime, .009)
+
+# A bent foam noodle with a round cross section and compressed join bands.
+def foam_ring(name, material, start, stop, segments, closed=False, extra_radius=0):
+    vertices, faces = [], []
+    sides = 16
+    rows = segments if closed else segments + 1
+    for row in range(rows):
+        angle = start + (stop - start) * row / segments
+        sin_angle, cos_angle = math.sin(angle), math.cos(angle)
+        radius = .157 + .008 * math.cos(4 * angle + .2) + extra_radius
+        for i in range(sides):
+            section = i * math.tau / sides
+            shoulder = radius * (math.cos(section) + .021 * math.cos(6 * section))
+            height = radius * .89 * math.sin(section) + .023 * math.sin(2 * angle + .45)
+            vertices.append(((.81 + shoulder) * cos_angle, height, (.88 + shoulder) * sin_angle))
+    for row in range(segments):
+        for i in range(sides):
+            j, k = row * sides + i, row * sides + (i + 1) % sides
+            faces.append((j, k, (k + sides) % len(vertices), (j + sides) % len(vertices)))
+    if not closed:
+        faces.extend((tuple(reversed(range(sides))), tuple(range(len(vertices) - sides, len(vertices)))))
+    obj = mesh(name, vertices, faces, material)
+    for face in obj.data.polygons[:segments * sides]:
+        face.use_smooth = True
+    return obj
+
+
+foam_ring("NoodleBody", pink, 0, math.tau, 96, closed=True)
+assemble("NoodleTrim", [
+    foam_ring("Foam join collar", peach, angle - width, angle + width, 6,
+              extra_radius=extra_radius)
+    for angle, width, extra_radius in ((-2.02, .102, .012), (-1.73, .075, .010),
+                                       (.39, .095, .010), (2.20, .085, .010))
+])
+profile("NoodleFleck", [(-.30, -.29), (.04, -.35), (.26, -.18), (.23, .12),
+                        (.06, .31), (-.09, .23), (-.34, -.03)], .29, pink, .083)
+
+# The familiar crate silhouette has a warped lid and a shallow trapdoor seam.
+lid_rotation = Euler((math.radians(5), math.radians(-4), math.radians(7))).to_matrix()
+lid_center = Vector((.021, .018, .416))
+lid = rounded_box("Bent decoy lid", (0, 0, 0), (.91, .076, .91), amber, .043)
+lid_question = lettering("Decoy lid mark", "?", .72, lambda x, y, z: (x, y, .049 + z), ink)
+for obj in (lid, lid_question):
+    for vertex in obj.data.vertices:
+        vertex.co = lid_rotation @ vertex.co + lid_center
+assemble("DecoyShell", [profile("Decoy carton", crate, .745, amber, .045), lid])
+decoy_marks = [lid_question]
+for side in (-1, 1):
+    decoy_marks.append(lettering("Decoy front mark", "?", .65,
+        lambda x, y, z: (-side * x, side * (.519 + z), y), ink))
+    decoy_marks.append(lettering("Decoy side mark", "?", .65,
+        lambda x, y, z: (side * (.519 + z), side * x, y), ink))
+assemble("DecoyQuestion", decoy_marks)
+scrap = profile("CardboardScrap", [(-.43, -.32), (-.12, -.30), (.15, -.42), (.45, -.112),
+                                   (.30, .15), (.39, .32), (.14, .29), (-.15, .43),
+                                   (-.19, .22), (-.37, .29)], .044, wood, .008)
+for vertex in scrap.data.vertices:
+    vertex.co.z += .46 * max(0, vertex.co.x + .23 * vertex.co.y)
+
 # Export around each part's neutral pivot before laying out the source for inspection.
 export = ROOT / "Assets/Resources/WeaponArt/ClubWeapons.fbx"
 export.parent.mkdir(parents=True, exist_ok=True)
@@ -320,6 +414,11 @@ bpy.ops.export_scene.fbx(filepath=str(export), object_types={"MESH"},
                          use_triangles=True, add_leaf_bones=False, path_mode="STRIP")
 
 scene = bpy.context.scene
+effect_locations = {
+    "BatterySpark": (4.4, -6.35, .11),
+    "NoodleFleck": (5.5, -6.35, .20),
+    "CardboardScrap": (6.6, -6.35, .11),
+}
 for i, obj in enumerate(scene.objects):
     if obj.name.startswith("Rocket"):
         obj.location = (-1.4, 0, .22)
@@ -329,6 +428,14 @@ for i, obj in enumerate(scene.objects):
         obj.location = (0, 0, .42)
     elif obj.name.startswith("Spinner"):
         obj.location = (2.6, 0, .18)
+    elif obj.name in effect_locations:
+        obj.location = effect_locations[obj.name]
+    elif obj.name.startswith("Battery"):
+        obj.location = (4.4, 0, .18)
+    elif obj.name.startswith("Noodle"):
+        obj.location = (5.5, -2.45, .20)
+    elif obj.name.startswith("Decoy"):
+        obj.location = (5.5, -4.52, .43)
     else:
         obj.location = (-3.1 + 1.12 * (i % 6), -2.6 - 1.22 * (i // 6), .10)
 for screen in bpy.data.screens:
@@ -336,8 +443,8 @@ for screen in bpy.data.screens:
         if area.type == "VIEW_3D":
             space = area.spaces.active
             space.shading.color_type = "MATERIAL"
-            space.region_3d.view_location = (0, -1.4, .2)
-            space.region_3d.view_distance = 7
+            space.region_3d.view_location = (1.4, -2.5, .2)
+            space.region_3d.view_distance = 11
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "Art/Source/ClubWeapons.blend"))
 
@@ -364,12 +471,15 @@ for name, prefix, center, position, size, roll in (
     ("FireworkIcon", "Rocket", (-1.4, .30, .22), (-.45, 0, 3), 2.24, -52),
     ("OilCanIcon", "OilCan", (1.45, 0, .50), (0, 3, 1.04), 1.28, 0),
     ("SpinnerIcon", "Spinner", (2.6, 0, .18), (0, -.68, 3), 1.08, -15),
+    ("BatteryIcon", "Battery", (4.4, .05, .19), (.55, 1.40, 2.75), .94, -24),
+    ("PoolNoodleIcon", "Noodle", (5.5, -2.45, .20), (.3, -1.45, 2.65), 2.43, 0),
+    ("DecoyBoxIcon", "Decoy", (5.5, -4.52, .48), (1.8, -2.9, 2.47), 1.60, 0),
 ):
     if requested_icons and name not in requested_icons:
         continue
     for obj in scene.objects:
         if obj.type == "MESH":
-            obj.hide_render = not obj.name.startswith(prefix)
+            obj.hide_render = not obj.name.startswith(prefix) or obj.name in effect_locations
     camera.location = Vector(center) + Vector(position)
     camera.rotation_euler = (Vector(center) - camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.rotation_euler.rotate_axis("Z", math.radians(roll))

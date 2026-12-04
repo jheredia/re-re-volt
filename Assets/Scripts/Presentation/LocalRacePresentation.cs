@@ -102,6 +102,7 @@ namespace Presentation
         internal bool HoldingResults => showResultsAt > 0f && Time.unscaledTime < showResultsAt;
         public string PreferenceRecoveryMessage => preferences?.RecoveryMessage ?? string.Empty;
         public int SelectedBotCount => ai?.SelectedBotCount ?? 0;
+        public PresentationResponseLevel ControllerVibrationSetting => preferences?.ControllerVibration ?? PresentationResponseLevel.Full;
         public PresentationResponseLevel CameraMotionSetting => preferences?.CameraMotion ?? PresentationResponseLevel.Full;
         public PresentationResponseLevel VehicleMotionSetting => preferences?.VehicleMotion ?? PresentationResponseLevel.Full;
         public VfxDensityLevel VfxDensitySetting => preferences?.VfxDensity ?? VfxDensityLevel.Full;
@@ -125,13 +126,7 @@ namespace Presentation
         /// <summary>Updates the HUD for a player's single-slot weapon inventory.</summary>
         public void SetWeaponSlot(int playerIndex, string weaponName)
         {
-            WeaponKind kind = weaponName?.Trim().ToUpperInvariant() switch
-            {
-                CombatLabels.Firework => WeaponKind.Bolt,
-                CombatLabels.Oil => WeaponKind.Oil,
-                CombatLabels.Spinner => WeaponKind.Spinner,
-                _ => WeaponKind.None
-            };
+            WeaponKind kind = CombatLabels.FromName(weaponName);
             if (kind == WeaponKind.None) heldWeapons.Remove(playerIndex);
             else heldWeapons[playerIndex] = kind;
             RefreshHudText();
@@ -207,10 +202,18 @@ namespace Presentation
             return saved;
         }
 
+        public void SetControllerVibrationSetting(PresentationResponseLevel level)
+        {
+            if (preferences == null) return;
+            preferences.SetControllerVibration(level);
+            vehicles.SetControllerVibration(level);
+        }
+
         private void ApplyPresentationResponseSettings()
         {
             if (vehicles == null) return;
             vehicles.SetPresentationResponseLevels(CameraMotionSetting, VehicleMotionSetting);
+            vehicles.SetControllerVibration(ControllerVibrationSetting);
         }
 
         private void Subscribe()
@@ -642,19 +645,27 @@ namespace Presentation
         {
             countdown = number;
             countdownHideAt = number == 0 ? Time.unscaledTime + .9f : -1f;
-            foreach (RaceHudView view in raceHuds.Values) view.SetCountdown(number);
+            foreach (RaceHudView view in raceHuds.Values)
+            {
+                if (number > 0) view.SetVenueTitle(tracks?.SelectedTrack?.DisplayName);
+                view.SetCountdown(number);
+            }
         }
 
         private void OnRaceCompleted(IReadOnlyList<RacerState> standings)
         {
             pauseReason = PauseReason.None;
             CurrentPage = DemoFlowPage.Results;
-            StringBuilder results = new StringBuilder(160);
+            RefreshHudText();
+            StringBuilder results = new StringBuilder(216);
             for (int i = 0; i < standings.Count; i++)
             {
                 RacerState racer = standings[i];
                 results.Append(i + 1).Append("  ").Append(racer.DisplayName.ToUpperInvariant())
-                    .Append("      ").Append(FormatTime(racer.FinishTime)).AppendLine();
+                    .Append("      ").Append(FormatTime(racer.FinishTime));
+                if (raceHuds.TryGetValue(racer.PlayerIndex, out RaceHudView view) && view.BestLapTime is { } best)
+                    results.Append("    BEST ").Append(best);
+                results.AppendLine();
             }
             latestResultsBody = results.ToString();
             foreach (LocalPlayer player in vehicles.Players)
@@ -663,7 +674,6 @@ namespace Presentation
                 showResultsAt = Mathf.Max(showResultsAt, Time.unscaledTime + LocalRaceSpectator.FinishHoldSeconds -
                     (race.ElapsedTime - player.Racer.FinishTime));
             }
-            RefreshHudText();
             if (!HoldingResults) ShowResultsModal();
         }
 

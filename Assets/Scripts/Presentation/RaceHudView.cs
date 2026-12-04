@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Core;
 using TMPro;
 using UnityEngine;
@@ -17,7 +18,12 @@ namespace Presentation
         private static readonly Color EmptyInk = new Color32(164, 177, 157, 255);
         private readonly RectTransform board, driver, statusPanel, item, calloutPanel;
         private readonly TextMeshProUGUI progress, driverText, status, countdown, weaponName, callout;
-        private readonly RawImage fireworkIcon, oilIcon, spinnerIcon;
+        private readonly TextMeshProUGUI venueTitle, raceBanner;
+        private readonly RectTransform venuePanel, raceBannerPanel;
+        private readonly Image[] startLamps = new Image[3];
+        private float raceBannerUntil;
+        private int lastFinish;
+        private readonly Dictionary<WeaponKind, RawImage> weaponIcons = new();
         private readonly RaceTimingDisplay timing;
         private readonly RaceTelemetryDisplay telemetry;
         private readonly DriverPersonaDefinition persona;
@@ -33,6 +39,8 @@ namespace Presentation
 
         public GameObject Root { get; }
         public bool HasPortrait { get; }
+        public int BestLapCentiseconds => timing.BestLapCentiseconds;
+        public string BestLapTime => timing.BestLapTime;
 
         public RaceHudView(Transform parent, string name, int playerIndex, int displayIndex,
             int localCount, DriverPortraitAtlas portraits)
@@ -69,13 +77,21 @@ namespace Presentation
             }
             driverText = Text("RaceData", driver, TopLeft, driverInset, 0, driverWidth - driverInset - 12,
                 driverHeight, compact ? 28 : 32, ClubMenuView.Cream);
-            driverText.textWrappingMode = TextWrappingModes.Normal;
+            driverText.textWrappingMode = compact ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
             Show(driver, false);
 
             board = Panel("Race Timing", viewportRoot, TopLeft, inset, -inset, boardWidth, 100,
                 ClubMenuView.Cream, ClubMenuView.Ink);
             progress = Text("Race Progress", board, TopLeft, 14, -8, boardWidth - 28, 36,
                 compact ? 27 : 31, ClubMenuView.Ink);
+            if (compact)
+            {
+                driverText.enableAutoSizing = progress.enableAutoSizing = true;
+                driverText.fontSizeMin = 18f;
+                driverText.fontSizeMax = 28f;
+                progress.fontSizeMin = 18f;
+                progress.fontSizeMax = 27f;
+            }
             timing = RaceTimingDisplay.Create(board, boardWidth, compact);
 
             statusPanel = Panel("Race Status", viewportRoot, TopLeft, inset, 0, compact ? 335 : 386, 40,
@@ -90,12 +106,14 @@ namespace Presentation
                 ClubMenuView.Ink, ClubMenuView.Cream);
             float iconSize = compact ? 41 : 54;
             float iconY = (itemHeight - iconSize) * .5f;
-            fireworkIcon = Icon("FireworkIcon", item, Vector2.zero, 9, iconY, iconSize, iconSize,
-                Resources.Load<Texture2D>("WeaponArt/FireworkIcon"));
-            oilIcon = Icon("OilIcon", item, Vector2.zero, 9, iconY, iconSize, iconSize,
-                Resources.Load<Texture2D>("WeaponArt/OilCanIcon"));
-            spinnerIcon = Icon("SpinnerIcon", item, Vector2.zero, 9, iconY, iconSize, iconSize,
-                Resources.Load<Texture2D>("WeaponArt/SpinnerIcon"));
+            foreach (WeaponDefinition weapon in WeaponCatalog.Pickups)
+            {
+                string node = weapon.Kind == WeaponKind.Oil ? "OilIcon" : weapon.Icon;
+                RawImage icon = Icon(node, item, Vector2.zero, 9, iconY, iconSize, iconSize,
+                    Resources.Load<Texture2D>("WeaponArt/" + weapon.Icon));
+                icon.gameObject.SetActive(false);
+                weaponIcons.Add(weapon.Kind, icon);
+            }
             weaponName = Text("WeaponName", item, TopLeft, iconSize + 15, 0, itemWidth - iconSize - 25,
                 itemHeight, compact ? 28 : 32, ClubMenuView.Cream);
             weaponName.enableAutoSizing = true;
@@ -116,12 +134,40 @@ namespace Presentation
             var outline = countdown.gameObject.AddComponent<Outline>();
             outline.effectColor = ClubMenuView.Ink;
             outline.effectDistance = new Vector2(4, -4);
+            float plaqueWidth = compact ? 334f : 596f;
+            venuePanel = Panel("Starting Grid Title", viewportRoot, new Vector2(.5f, .82f), compact ? 69f : 0f, 0f,
+                plaqueWidth, compact ? 54f : 70f, ClubMenuView.Ink, Aqua);
+            venueTitle = Text("Venue", venuePanel, TopLeft, 12, -3, plaqueWidth - 24, compact ? 48 : 63,
+                compact ? 28 : 39, ClubMenuView.Cream, TextAlignmentOptions.Center);
+            venueTitle.enableAutoSizing = true;
+            venueTitle.fontSizeMin = compact ? 20 : 27;
+            venueTitle.fontSizeMax = compact ? 28 : 39;
+            float bannerWidth = compact ? 250f : 320f;
+            raceBannerPanel = Panel("Race Event", viewportRoot, new Vector2(.5f, .82f), compact ? 34f : 0f, 0, bannerWidth, 40,
+                ClubMenuView.Ink, Aqua);
+            raceBanner = Text("Race Event Text", raceBannerPanel, TopLeft, 7, 0, bannerWidth - 14, 40,
+                compact ? 25 : 29, ClubMenuView.Cream, TextAlignmentOptions.Center);
+            Show(raceBannerPanel, false);
+            for (int i = 0; i < startLamps.Length; i++)
+                startLamps[i] = Fill("Start Lamp", countdown.rectTransform, new Vector2(.5f, 0f),
+                    (i - 1) * 24f, compact ? 7f : 10f, 17f, 5f, ShadedInk).GetComponent<Image>();
             SetCountdown(-1);
         }
 
         public void SetRace(int lap, int laps, int position, int field, int finishPosition,
             float lapSeconds, float elapsed, string message)
         {
+            bool newBest = timing.ObserveLap(lap, laps, finishPosition, lapSeconds, elapsed);
+            if (finishPosition > 0 && lastFinish == 0)
+                ShowRaceEvent(finishPosition == 1 && field > 1 ? "RACE WINNER" : "FINISH", 1.7f);
+            else if (finishPosition == 0 && laps > 1 && lap == laps && lastProgress.Lap == laps - 1)
+                ShowRaceEvent("FINAL LAP", 1.5f);
+            else if (newBest && lap > 2)
+                ShowRaceEvent("BEST LAP", 1.35f);
+            if (elapsed <= 0f && lastProgress.Lap > 1 && lap <= 1) raceBannerUntil = 0f;
+            lastFinish = finishPosition;
+            Show(raceBannerPanel, Time.unscaledTime < raceBannerUntil);
+
             var progressState = (lap, laps, position, field);
             if (lastProgress != progressState)
             {
@@ -159,11 +205,27 @@ namespace Presentation
             PositionStatus();
         }
 
+        private void ShowRaceEvent(string label, float duration)
+        {
+            raceBanner.text = label;
+            raceBannerUntil = Time.unscaledTime + duration;
+        }
+
+        public void SetVenueTitle(string displayName)
+        {
+            venueTitle.text = displayName ?? string.Empty;
+            Show(venuePanel, lastCountdown > 0 && venueTitle.text.Length > 0);
+        }
+
         public void SetCountdown(int number)
         {
             if (lastCountdown == number) return;
             countdown.text = number > 0 ? number.ToString() : number == 0 ? "GO!" : string.Empty;
             countdown.gameObject.SetActive(number >= 0);
+            for (int i = 0; i < startLamps.Length; i++)
+                startLamps[i].color = number == 0 ? Aqua :
+                    i < Mathf.Clamp(4 - number, 0, startLamps.Length) ? ClubMenuView.Cream : ShadedInk;
+            Show(venuePanel, number > 0 && venueTitle.text.Length > 0);
             lastCountdown = number;
         }
 
@@ -171,9 +233,8 @@ namespace Presentation
         {
             if (lastWeapon != kind)
             {
-                fireworkIcon.gameObject.SetActive(kind == WeaponKind.Bolt && fireworkIcon.texture != null);
-                oilIcon.gameObject.SetActive(kind == WeaponKind.Oil && oilIcon.texture != null);
-                spinnerIcon.gameObject.SetActive(kind == WeaponKind.Spinner && spinnerIcon.texture != null);
+                if (weaponIcons.TryGetValue(lastWeapon, out RawImage previous)) previous.gameObject.SetActive(false);
+                if (weaponIcons.TryGetValue(kind, out RawImage current)) current.gameObject.SetActive(current.texture != null);
                 weaponName.text = kind == WeaponKind.None ? "EMPTY" : CombatLabels.Name(kind);
                 weaponName.color = kind == WeaponKind.None ? EmptyInk : ClubMenuView.Cream;
                 lastWeapon = kind;

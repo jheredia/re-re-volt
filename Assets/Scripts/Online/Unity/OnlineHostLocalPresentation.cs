@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Core;
+using AudioPresentation;
+using Presentation;
 using ReReVolt.Online.Contracts;
 using UnityEngine;
 using Vehicle;
@@ -13,6 +15,7 @@ namespace ReReVolt.Online.Unity
         private sealed class LocalView
         {
             public ChaseCamera Chase;
+            public VehiclePresentationResponseOwner Response;
             public uint PreferredTargetId;
             public uint WatchedTargetId;
         }
@@ -24,7 +27,8 @@ namespace ReReVolt.Online.Unity
 
         public int LocalCameraCount => cameras.Count;
 
-        public void Initialize(LobbySnapshot roster, string localPeer, OnlineRaceHostWorld world)
+        public void Initialize(LobbySnapshot roster, string localPeer, OnlineRaceHostWorld world,
+            PresentationResponseLevel cameraMotion = PresentationResponseLevel.Full)
         {
             if (content != null) throw new InvalidOperationException("Host views are already initialized.");
             if (roster == null || roster.Racers == null || string.IsNullOrWhiteSpace(localPeer) ||
@@ -56,8 +60,16 @@ namespace ReReVolt.Online.Unity
                     Viewport viewport = LocalPlayerRules.GetViewport(owned.Count, i);
                     camera.rect = new Rect(viewport.X, viewport.Y, viewport.Width, viewport.Height);
                     ChaseCamera chase = cameraObject.AddComponent<ChaseCamera>();
+                    chase.SetMotionLevel(cameraMotion);
                     chase.Initialize(vehicle.transform);
-                    localChases.Add(owned[i].Id, new LocalView { Chase = chase });
+                    cameraObject.AddComponent<NearCameraPresentationOcclusion>().Initialize(vehicle.transform);
+                    VehicleImpactAudioEmitter emitter = vehicle.GetComponent<VehicleImpactAudioEmitter>() ??
+                        vehicle.gameObject.AddComponent<VehicleImpactAudioEmitter>();
+                    emitter.Configure(i, 0f);
+                    VehiclePresentationResponseOwner response = cameraObject.AddComponent<VehiclePresentationResponseOwner>();
+                    response.Initialize(i, chase, vehicle, vehicle.GetComponent<VehicleRecovery>(), world.Race, emitter);
+                    response.SetLevels(cameraMotion, PresentationResponseLevel.Full);
+                    localChases.Add(owned[i].Id, new LocalView { Chase = chase, Response = response });
                     cameras.Add(camera);
                 }
                 world.Race.RacerFinished += OnRacerFinished;
@@ -107,7 +119,7 @@ namespace ReReVolt.Online.Unity
                 if (view.PreferredTargetId != 0 && view.PreferredTargetId != targetId)
                     view.PreferredTargetId = 0;
                 view.WatchedTargetId = targetId;
-                if (view.Chase.FollowTarget != target.transform) view.Chase.Initialize(target.transform);
+                if (view.Chase.FollowTarget != target.transform) Follow(view, target.transform);
             }
         }
 
@@ -121,8 +133,31 @@ namespace ReReVolt.Online.Unity
                 return false;
             view.PreferredTargetId = targetId;
             view.WatchedTargetId = targetId;
-            view.Chase.Initialize(target.transform);
+            Follow(view, target.transform);
             return true;
+        }
+
+        private static void Follow(LocalView view, Transform target)
+        {
+            view.Chase.Initialize(target);
+            view.Chase.GetComponent<NearCameraPresentationOcclusion>().Initialize(target);
+        }
+
+        public void PresentWeaponHit(uint targetId, Vector3 position)
+        {
+            if (localChases.TryGetValue(targetId, out LocalView view) && view.WatchedTargetId == 0)
+                view.Response.PresentWeaponHit(position);
+        }
+
+        internal void BindControllerRumble(OnlineLocalInputSender input, PresentationResponseLevel level)
+        {
+            foreach (KeyValuePair<uint, LocalView> entry in localChases)
+                if (input.TryGetPairedUser(entry.Key, out var user)) entry.Value.Response.ConfigureRumble(user, level);
+        }
+
+        internal void SetRumbleSuspended(bool suspended)
+        {
+            foreach (LocalView view in localChases.Values) view.Response.SetRumbleSuspended(suspended);
         }
 
         private void OnDisable() => Shutdown();

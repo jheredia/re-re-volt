@@ -62,7 +62,7 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SpinnerPickupRevealsItsIconAndRicochetsOffARival()
+        public IEnumerator SpinnerPickupRevealsItsIconAndShovesARivalIntoASlide()
         {
             pickupOverride = WeaponKind.Spinner;
             yield return StartRace();
@@ -74,7 +74,14 @@ namespace Tests.PlayMode
             Place(a, new Vector3(-15f, .8f, 3f), 0);
             Place(b, new Vector3(-15f, .8f, 9f), 0);
             bool hitRival = false;
-            combat.WeaponHit += (target, kind) => hitRival |= target == b && kind == WeaponKind.Spinner;
+            float forwardBump = 0f;
+            var targetBody = b.Vehicle.GetComponent<Rigidbody>();
+            combat.WeaponHit += (target, kind) =>
+            {
+                if (target != b || kind != WeaponKind.Spinner) return;
+                hitRival = true;
+                forwardBump = targetBody.linearVelocity.z;
+            };
             yield return Press(padA, GamepadButton.West);
             float deadline = Time.realtimeSinceStartup + 1f;
             while (!hitRival && Time.realtimeSinceStartup < deadline) yield return new WaitForFixedUpdate();
@@ -84,7 +91,115 @@ namespace Tests.PlayMode
             LiveCombatWeapon spinner = combat.LiveWeapons[0];
             Assert.That(spinner.Direction.z, Is.LessThan(-.5f));
             Assert.That(spinner.transform.Find("Fidget spinner rotor").childCount, Is.EqualTo(4));
-            Assert.That(b.Vehicle.HasCombatModifier, Is.False);
+            Assert.That(forwardBump, Is.GreaterThan(5f), "The bump follows the incoming shot, before it ricochets.");
+            Assert.That(b.Vehicle.CombatGripMultiplier, Is.LessThan(.35f));
+            yield return new WaitForSeconds(.8f);
+            Assert.That(b.Vehicle.CombatGripMultiplier, Is.EqualTo(1f));
+        }
+
+        [UnityTest]
+        public IEnumerator BatteryActivatesFromTheHudAndAcceleratesOnlyUntilExpiry()
+        {
+            pickupOverride = WeaponKind.BatteryPack;
+            yield return StartRace();
+            yield return Collect(a, 0, WeaponKind.BatteryPack);
+            AssertHud("BATTERY PACK", "EMPTY");
+            Place(a, new Vector3(-15f, .8f, 3f), 0f);
+            Place(b, new Vector3(15f, .8f, 3f), 0f);
+            yield return new WaitForSeconds(.4f);
+            yield return Press(padA, GamepadButton.West);
+
+            Assert.That(a.Vehicle.CombatBoostActive, Is.True);
+            Assert.That(b.Vehicle.CombatBoostActive, Is.False);
+            Assert.That(FindWeapon(WeaponKind.BatteryPack).transform.Find("Battery sparks"), Is.Not.Null);
+            yield return new WaitForSeconds(.55f);
+            Assert.That(a.Vehicle.GetComponent<Rigidbody>().linearVelocity.z, Is.GreaterThan(2f));
+
+            yield return new WaitForSeconds(.9f);
+            Assert.That(a.Vehicle.CombatBoostActive, Is.False);
+            Assert.That(FindWeapon(WeaponKind.BatteryPack), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator NoodleShovesARivalOnceAndStaysAttached()
+        {
+            pickupOverride = WeaponKind.PoolNoodle;
+            yield return StartRace();
+            yield return Collect(a, 0, WeaponKind.PoolNoodle);
+            AssertHud("POOL NOODLE", "EMPTY");
+            Vector3 origin = new(-15f, .8f, 3f);
+            Place(a, origin, 0f);
+            Place(b, origin + Vector3.right * 1.12f, 0f);
+            int hits = 0;
+            float shove = 0f;
+            Rigidbody rival = b.Vehicle.GetComponent<Rigidbody>();
+            combat.WeaponHit += (target, kind) =>
+            {
+                if (target != b || kind != WeaponKind.PoolNoodle) return;
+                hits++;
+                shove = rival.linearVelocity.x;
+            };
+            yield return Press(padA, GamepadButton.West);
+            yield return new WaitForSeconds(.15f);
+
+            Assert.That(hits, Is.EqualTo(1));
+            Assert.That(shove, Is.GreaterThan(3f));
+            LiveCombatWeapon noodle = FindWeapon(WeaponKind.PoolNoodle);
+            Assert.That(noodle, Is.Not.Null);
+            Place(a, origin + Vector3.forward * 2f, 0f);
+            Place(b, origin + Vector3.forward * 2f + Vector3.right * 1.12f, 0f);
+            yield return new WaitForSeconds(.18f);
+            Assert.That(hits, Is.EqualTo(1));
+            Assert.That(noodle.Position.z, Is.EqualTo(a.Vehicle.transform.position.z).Within(.05f));
+        }
+
+        [UnityTest]
+        public IEnumerator DecoyArmsBeforeLaunchingTheFirstRacerAndClearsTheirMomentum()
+        {
+            pickupOverride = WeaponKind.DecoyBox;
+            yield return StartRace();
+            yield return Collect(a, 0, WeaponKind.DecoyBox);
+            AssertHud("DECOY BOX", "EMPTY");
+            Place(a, new Vector3(-15f, 10f, 3f), 0f);
+            yield return Press(padA, GamepadButton.West);
+            Assert.That(combat.HeldWeapon(a.PlayerIndex), Is.EqualTo(WeaponKind.DecoyBox));
+            Assert.That(FindWeapon(WeaponKind.DecoyBox), Is.Null);
+
+            Place(a, new Vector3(-15f, .8f, 3f), 0f);
+            Place(b, new Vector3(15f, .8f, 3f), 0f);
+            yield return Press(padA, GamepadButton.West);
+
+            LiveCombatWeapon trap = FindWeapon(WeaponKind.DecoyBox);
+            Assert.That(trap, Is.Not.Null);
+            Assert.That(trap.Position.z, Is.LessThan(a.Vehicle.transform.position.z));
+            Assert.That(trap.IsArmed, Is.False);
+            int hits = 0;
+            Vector3 launchVelocity = default;
+            float launchHeight = 0f;
+            Rigidbody rival = b.Vehicle.GetComponent<Rigidbody>();
+            combat.WeaponHit += (target, kind) =>
+            {
+                if (target != b || kind != WeaponKind.DecoyBox) return;
+                hits++;
+                launchVelocity = rival.linearVelocity;
+                launchHeight = rival.position.y;
+            };
+            Place(b, trap.Position + Vector3.up * .10f, 0f);
+            yield return new WaitForSeconds(.17f);
+            Assert.That(hits, Is.Zero);
+            Place(b, new Vector3(15f, .8f, 3f), 0f);
+            yield return new WaitForSeconds(CombatTuning.DecoyArmingDelay);
+            Assert.That(trap.IsArmed, Is.True);
+
+            Place(b, trap.Position + new Vector3(0f, .10f, -.64f), 0f);
+            rival.linearVelocity = new Vector3(2f, -.5f, 18f);
+            yield return new WaitForSeconds(.25f);
+            Assert.That(hits, Is.EqualTo(1));
+            Assert.That(launchVelocity.y, Is.GreaterThan(7.5f));
+            Assert.That(new Vector2(launchVelocity.x, launchVelocity.z).magnitude, Is.LessThan(.02f));
+            Assert.That(rival.position.y - launchHeight, Is.GreaterThan(1f));
+            Assert.That(FindWeapon(WeaponKind.DecoyBox), Is.Null);
+            Assert.That(combat.HeldWeapon(b.PlayerIndex), Is.EqualTo(WeaponKind.None));
         }
 
         [UnityTest]

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Weapons;
 
 namespace Vehicle
 {
@@ -68,6 +69,7 @@ namespace Vehicle
         private float nextWallSparkTime;
         private const float LandingRecoverySeconds = .18f;
         private const float BriefAirborneSeconds = .10f;
+        private const float MaximumLandingRebound = .65f;
         private const float ChassisRockMaxSpeed = 1.25f;
         private const float ChassisRockRollRate = 3.25f;
         private const float ChassisRockMaxRollAcceleration = 36f;
@@ -76,7 +78,8 @@ namespace Vehicle
         private readonly HashSet<Collider> chassisSupports = new();
         private float airborneSeconds;
         private float landingSeconds;
-        private float LandingGrip => Mathf.Lerp(.5f, 1f, 1f - landingSeconds / LandingRecoverySeconds);
+        private Vector3 landingNormal = Vector3.up;
+        private float LandingGrip => Mathf.Lerp(.85f, 1f, 1f - landingSeconds / LandingRecoverySeconds);
         private bool inputEnabled = true; // Can be used to disable input when the car is flipped or during cutscenes
         private float combatGrip = 1f;
         private float combatMotor = 1f;
@@ -97,6 +100,9 @@ namespace Vehicle
 
         public bool HasCombatModifier => combatGrip < 1f || combatMotor < 1f || combatSteering < 1f;
         public float CombatGripMultiplier => combatGrip;
+        public bool CombatBoostActive { get; private set; }
+
+        public void SetCombatBoost(bool active) => CombatBoostActive = active;
         public float AverageRoadGripMultiplier =>
             (surfaceFrontLeft + surfaceFrontRight + surfaceRearLeft + surfaceRearRight) * .25f;
         internal float CombatSteeringMultiplier => combatSteering;
@@ -187,6 +193,7 @@ namespace Vehicle
         void FixedUpdate()
         {
             if (!IsConfigured) return;
+            Vector3 previousVelocity = prePhysicsVelocity;
             prePhysicsVelocity = vehicleRigidBody.linearVelocity;
             prePhysicsAngularVelocity = vehicleRigidBody.angularVelocity;
             if (!inputEnabled)
@@ -201,16 +208,33 @@ namespace Vehicle
                 return;
             }
 
-            SampleRoadGrip();
+            Vector3 contactNormal = SampleRoadGrip();
             int groundedWheels = GroundedWheelCount;
             supportedBeforePhysics = groundedWheels >= 2;
+            float travelCap = CombatBoostActive ? Mathf.Max(maxSpeed, CombatTuning.BatterySpeedCap) : maxSpeed;
+            Vector3 travelVelocity = prePhysicsVelocity;
+            if (CombatBoostActive && supportedBeforePhysics && BrakeInput <= .05f && ThrottleInput >= 0f)
+            {
+                Vector3 boostDirection = Vector3.ProjectOnPlane(transform.forward, roadNormal).normalized;
+                travelVelocity += boostDirection * (CombatTuning.BatteryAcceleration * combatMotor * Time.fixedDeltaTime);
+            }
             // Clamp travel, not suspension or jump velocity, and keep the requested motor torque.
             Vector3 limitedVelocity = DirectionAwareWheelColliderModel.LimitTravelSpeed(
-                prePhysicsVelocity, airborneSeconds >= BriefAirborneSeconds && groundedWheels == 0
-                    ? Vector3.up : roadNormal, maxSpeed);
+                travelVelocity, airborneSeconds >= BriefAirborneSeconds && groundedWheels == 0
+                    ? Vector3.up : roadNormal, travelCap);
             if (limitedVelocity != prePhysicsVelocity) vehicleRigidBody.linearVelocity = limitedVelocity;
             prePhysicsVelocity = limitedVelocity;
-            UpdateLanding(groundedWheels);
+            UpdateLanding(groundedWheels, previousVelocity, contactNormal);
+            if (landingSeconds > 0f && groundedWheels > 0 && contactNormal.sqrMagnitude > .5f)
+            {
+                // Absorb suspension kickback, without removing speed along the road.
+                float rebound = Vector3.Dot(prePhysicsVelocity, contactNormal) - MaximumLandingRebound;
+                if (rebound > 0f)
+                {
+                    prePhysicsVelocity -= contactNormal * rebound;
+                    vehicleRigidBody.linearVelocity = prePhysicsVelocity;
+                }
+            }
             GetHandlingModelRuntime().FixedStep(this);
             if (!TryRockChassis(groundedWheels))
             {
@@ -494,7 +518,7 @@ namespace Vehicle
             rearRightForwardBaseline = wheelRR.forwardFriction.stiffness;
         }
 
-        private void SampleRoadGrip()
+        private Vector3 SampleRoadGrip()
         {
             Vector3 normal = Vector3.zero;
             surfaceFrontLeft = WheelRoadGrip(wheelFL, ref normal);
@@ -504,10 +528,13 @@ namespace Vehicle
             if (normal.sqrMagnitude > .01f)
             {
                 // Ignore individual wheel jitter and blend changes at ramp and bank transitions.
+                normal.Normalize();
                 float blend = airborneSeconds >= BriefAirborneSeconds ? 1f :
                     1f - Mathf.Exp(-12f * Time.fixedDeltaTime);
-                roadNormal = Vector3.Slerp(roadNormal, normal.normalized, blend).normalized;
+                roadNormal = Vector3.Slerp(roadNormal, normal, blend).normalized;
+                return normal;
             }
+            return Vector3.zero;
         }
 
         private static float WheelRoadGrip(WheelCollider wheel, ref Vector3 normal)
@@ -635,22 +662,38 @@ namespace Vehicle
         {
             float support = Mathf.InverseLerp(1f, 4f, GroundedWheelCount);
             vehicleRigidBody.AddForce(-roadNormal *
-                (downforce * SpeedMetersPerSecond * support * LandingGrip));
+                (downforce * SpeedMetersPerSecond * support));
         }
 
-        private void UpdateLanding(int groundedWheels)
+        private void UpdateLanding(int groundedWheels, Vector3 previousVelocity, Vector3 contactNormal)
         {
+            landingSeconds = Mathf.Max(0f, landingSeconds - Time.fixedDeltaTime);
             if (groundedWheels == 0)
             {
                 airborneSeconds += Time.fixedDeltaTime;
-                landingSeconds = 0f;
                 return;
             }
 
-            landingSeconds = airborneSeconds >= BriefAirborneSeconds
-                ? LandingRecoverySeconds
-                : Mathf.Max(0f, landingSeconds - Time.fixedDeltaTime);
+            if (airborneSeconds >= BriefAirborneSeconds && contactNormal.sqrMagnitude > .5f &&
+                Vector3.Dot(previousVelocity, contactNormal) < -.5f &&
+                Vector3.Dot(transform.up, contactNormal) > .65f)
+            {
+                landingSeconds = LandingRecoverySeconds;
+                landingNormal = contactNormal;
+            }
+            else if (landingSeconds > 0f && Vector3.Dot(contactNormal, landingNormal) < .95f)
+            {
+                // A new ramp or bank is not the same landing surface.
+                landingSeconds = 0f;
+            }
             airborneSeconds = 0f;
+        }
+
+        internal void LaunchVertically(float speed)
+        {
+            // Landing damping would otherwise absorb a launch just after the car touches down.
+            landingSeconds = airborneSeconds = 0f;
+            vehicleRigidBody.linearVelocity = Vector3.up * speed;
         }
 
         private void StabilizeTouchdown()

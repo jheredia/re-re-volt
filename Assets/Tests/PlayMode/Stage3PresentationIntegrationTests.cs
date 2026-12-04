@@ -61,6 +61,30 @@ namespace Tests.PlayMode
             base.TearDown();
         }
 
+        [Test]
+        public void BestLapUsesTheCrossingClockAndResetsForRematch()
+        {
+            var fixture = new GameObject("Race Timing HUD", typeof(RectTransform));
+            try
+            {
+                var view = new RaceHudView(fixture.transform, "Driver", 0, 0, 1, null);
+                view.SetRace(1, 3, 1, 1, 0, 10f, 10f, null);
+                Assert.That(view.BestLapCentiseconds, Is.Zero);
+                view.SetRace(2, 3, 1, 1, 0, .25f, 30.25f, null);
+                Assert.That(view.BestLapCentiseconds, Is.EqualTo(3000));
+                view.SetRace(3, 3, 1, 1, 0, .5f, 58.5f, null);
+                Assert.That(view.BestLapCentiseconds, Is.EqualTo(2800));
+                view.SetRace(3, 3, 1, 1, 1, 27f, 85f, null);
+                Assert.That(view.BestLapCentiseconds, Is.EqualTo(2700));
+                view.SetRace(1, 3, 1, 1, 0, 0, 0, null);
+                Assert.That(view.BestLapTime, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(fixture);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ControllerConfirmationStartsConfiguredThreeLapRaceAndBuildsSplitHud()
         {

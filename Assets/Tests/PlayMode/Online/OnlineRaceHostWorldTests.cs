@@ -253,6 +253,61 @@ namespace ReReVolt.Tests.Online
             Assert.That(world.Combat, Is.Null);
         }
 
+        [UnityTest] public IEnumerator HostBatteryReplicatesTheAttachmentAndClearsItOnRecovery()
+        {
+            var authority = Lobby(TrackCatalog.Default.Id, 0);
+            LobbySnapshot lobby = authority.Snapshot();
+            uint driverId = lobby.Racers[0].Id;
+            world.Initialize(authority, drawPickup: _ => WeaponKind.BatteryPack);
+            yield return WaitForGreen();
+            Assert.That(world.TryGetVehicle(driverId, out VehicleController driver), Is.True);
+            Assert.That(world.CombatInventory.TryCollect(driverId, 0, world.Race.ElapsedTime, out _), Is.True);
+            Assert.That(world.Combat.TryFire(driverId), Is.True);
+
+            Assert.That(driver.CombatBoostActive, Is.True);
+            var receiver = new OnlineDrivingSnapshotReceiver(lobby, world.Race.TotalLaps, world.Race.CheckpointCount);
+            var snapshot = world.CaptureSnapshot();
+            Assert.That(receiver.Accept(snapshot), Is.EqualTo(SnapshotError.None));
+            Assert.That(snapshot.Weapons[0].Kind, Is.EqualTo(WeaponKind.BatteryPack));
+            world.Combat.Recover(driverId);
+            Assert.That(driver.CombatBoostActive, Is.False);
+            Assert.That(world.Combat.CaptureWeapons(), Is.Empty);
+        }
+
+        [UnityTest] public IEnumerator HostNoodleRecordsOneShoveAndKeepsTheLoopLive()
+        {
+            var authority = Lobby(TrackCatalog.Default.Id, 0, friend: true);
+            LobbySnapshot lobby = authority.Snapshot();
+            uint sourceId = lobby.Racers[0].Id, targetId = lobby.Racers[1].Id;
+            world.Initialize(authority, drawPickup: _ => WeaponKind.PoolNoodle);
+            yield return WaitForGreen();
+            Assert.That(world.TryGetVehicle(sourceId, out VehicleController driver), Is.True);
+            Assert.That(world.TryGetVehicle(targetId, out VehicleController rival), Is.True);
+            driver.Teleport(new Pose(new Vector3(100, 10, 0), Quaternion.identity));
+            rival.Teleport(new Pose(new Vector3(101.12f, 10, 0), Quaternion.identity));
+            Physics.SyncTransforms();
+            Assert.That(world.CombatInventory.TryCollect(sourceId, 0, world.Race.ElapsedTime, out _), Is.True);
+            Assert.That(world.Combat.TryFire(sourceId), Is.True);
+            world.Combat.Step(.02f);
+            world.Combat.Step(.02f);
+
+            var receiver = new OnlineDrivingSnapshotReceiver(lobby, world.Race.TotalLaps, world.Race.CheckpointCount);
+            var snapshot = world.CaptureSnapshot();
+            Assert.That(receiver.Accept(snapshot), Is.EqualTo(SnapshotError.None));
+            Assert.That(snapshot.Weapons[0].Kind, Is.EqualTo(WeaponKind.PoolNoodle));
+            Assert.That(snapshot.CombatEvents.Length, Is.EqualTo(1));
+            Assert.That(snapshot.CombatEvents[0].TargetId, Is.EqualTo(targetId));
+            Assert.That(rival.GetComponent<Rigidbody>().linearVelocity.x, Is.GreaterThan(4f));
+        }
+
+        private IEnumerator WaitForGreen()
+        {
+            float deadline = Time.realtimeSinceStartup + 8f;
+            while (world.Race.CurrentState == RaceManager.RaceState.Countdown &&
+                   Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(world.Race.CurrentState, Is.EqualTo(RaceManager.RaceState.Racing));
+        }
+
         [UnityTest] public IEnumerator HostSpinnerReplicatesCarAndSceneryRicochets()
         {
             var authority = Lobby(TrackCatalog.Default.Id, 0, friend: true);
@@ -291,6 +346,10 @@ namespace ReReVolt.Tests.Online
             Assert.That(snapshot.CombatEvents[0].TargetId, Is.EqualTo(targetId));
             Assert.That(snapshot.CombatEvents[1].Kind, Is.EqualTo(DrivingCombatEventKind.WorldImpact));
             Assert.That(world.Combat.HitCount, Is.EqualTo(1));
+            Assert.That(target.GetComponent<Rigidbody>().linearVelocity.z, Is.GreaterThan(5f));
+            Assert.That(target.CombatGripMultiplier, Is.LessThan(.35f));
+            world.Combat.Step(.75f);
+            Assert.That(target.CombatGripMultiplier, Is.EqualTo(1f));
         }
 
         [UnityTest] public IEnumerator HostBoltHitsAnotherRacerButNeverTheShooter()

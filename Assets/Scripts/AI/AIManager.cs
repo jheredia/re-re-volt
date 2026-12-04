@@ -364,7 +364,10 @@ namespace AI
             for (int i = 0; i < bots.Count; i++)
             {
                 BotEntry bot = bots[i];
-                Pose pose = new(grid[bot.GridIndex].position, grid[bot.GridIndex].rotation);
+                Transform anchor = grid[bot.GridIndex];
+                // An additive venue can unload before the roster receives its shutdown reset.
+                if (anchor == null || bot.Driver == null) continue;
+                Pose pose = new(anchor.position, anchor.rotation);
                 bot.Driver.ResetToGrid(pose);
                 bot.Driver.SetDrivingEnabled(false);
             }

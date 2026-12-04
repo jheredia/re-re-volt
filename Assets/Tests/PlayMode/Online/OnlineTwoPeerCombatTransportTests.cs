@@ -24,7 +24,12 @@ namespace ReReVolt.Tests.Online
         private OnlineRoundCoordinator hostRound, clientRound;
 
         [UnityTest]
-        public IEnumerator ClientPickupFireAndHitReachItsHudAndCombatPresentation()
+        public IEnumerator ClientPickupFireAndHitReachItsHudAndCombatPresentation() => ExerciseRound(WeaponKind.Bolt);
+
+        [UnityTest]
+        public IEnumerator ClientDecoyReplicatesAndLaunchesAHostRacer() => ExerciseRound(WeaponKind.DecoyBox);
+
+        private IEnumerator ExerciseRound(WeaponKind awardedItem)
         {
             InputSystem.AddDevice<Keyboard>();
             InputSystem.AddDevice<Gamepad>(); // Paired to the solo host as an optional fallback.
@@ -51,7 +56,7 @@ namespace ReReVolt.Tests.Online
             clientLobby = new OnlineLobbyProtocol(clientNetwork, Time.realtimeSinceStartupAsDouble);
             hostRound = hostRoot.AddComponent<OnlineRoundCoordinator>();
             clientRound = clientRoot.AddComponent<OnlineRoundCoordinator>();
-            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>());
+            hostRound.Initialize(hostLobby, hostRoot.AddComponent<GameBootstrap>(), _ => awardedItem);
             clientRound.Initialize(clientLobby, clientRoot.AddComponent<GameBootstrap>());
             deadline = Time.realtimeSinceStartup + 5f;
             while ((clientLobby.Snapshot == null || hostLobby.Snapshot.Racers.Length != 2) &&
@@ -106,7 +111,7 @@ namespace ReReVolt.Tests.Online
             while (world.CombatInventory.HeldWeapon(clientId) == WeaponKind.None &&
                    Time.realtimeSinceStartup < deadline) yield return new WaitForFixedUpdate();
             WeaponKind item = world.CombatInventory.HeldWeapon(clientId);
-            Assert.That(item, Is.EqualTo(WeaponKind.Oil).Or.EqualTo(WeaponKind.Bolt).Or.EqualTo(WeaponKind.Spinner));
+            Assert.That(item, Is.EqualTo(awardedItem));
             string itemLabel = CombatLabels.Name(item);
             TestContext.WriteLine("Mystery crate drew " + itemLabel);
             Assert.That(world.CombatInventory.IsPickupAvailable(1, world.Race.ElapsedTime), Is.False);
@@ -120,10 +125,16 @@ namespace ReReVolt.Tests.Online
             Assert.That(clientCombat.VisiblePickupCount, Is.EqualTo(expectedVisibleCrates),
                 "The client must hide the consumed pickup from a host snapshot.");
 
-            Vector3 clearStraight = world.PickupPositions[0] + Vector3.right * 4f;
-            shooter.Teleport(item == WeaponKind.Oil
-                ? new Pose(clearStraight, Quaternion.Euler(0f, 90f, 0f))
-                : new Pose(new Vector3(100f, 10f, -8f), Quaternion.identity));
+            if (item == WeaponKind.DecoyBox)
+            {
+                GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                floor.transform.SetParent(hostRoot.transform, false);
+                floor.transform.position = new Vector3(100f, -.1f, 0f);
+                floor.transform.localScale = new Vector3(22f, .2f, 24f);
+                floor.layer = PrototypeCircuitBuilder.DrivableLayer;
+            }
+            shooter.Teleport(new Pose(new Vector3(100f, item == WeaponKind.DecoyBox ? .65f : 10f, -8f),
+                Quaternion.identity));
             // Let the client observe the live weapon before introducing the target.
             target.Teleport(new Pose(new Vector3(110f, 10f, 0f), Quaternion.identity));
             Physics.SyncTransforms();
@@ -155,15 +166,35 @@ namespace ReReVolt.Tests.Online
             Assert.That(world.Combat.LiveCount, Is.EqualTo(1));
             weapon = world.CaptureSnapshot().Weapons[0];
             Vector3 position = new(weapon.Position.X, weapon.Position.Y, weapon.Position.Z);
-            Vector3 contact = item == WeaponKind.Oil
-                ? new Vector3(position.x, .6f, position.z)
+            Vector3 contact = item == WeaponKind.DecoyBox
+                ? position + Vector3.up * .1f
                 : position + new Vector3(weapon.Direction.X, weapon.Direction.Y, weapon.Direction.Z) * 2.5f;
+            Rigidbody targetBody = target.GetComponent<Rigidbody>();
+            if (item == WeaponKind.DecoyBox)
+            {
+                deadline = Time.realtimeSinceStartup + 1f;
+                while (world.Combat.LiveCount == 1 &&
+                       world.Combat.CaptureWeapons()[0].Age < CombatTuning.DecoyArmingDelay &&
+                       Time.realtimeSinceStartup < deadline)
+                    yield return new WaitForFixedUpdate();
+                DrivingWeaponState[] armed = world.Combat.CaptureWeapons();
+                Assert.That(armed.Length, Is.EqualTo(1));
+                Assert.That(armed[0].Age, Is.GreaterThanOrEqualTo(CombatTuning.DecoyArmingDelay));
+                contact += Vector3.back * .64f;
+            }
             target.Teleport(new Pose(contact, Quaternion.identity));
+            if (item == WeaponKind.DecoyBox) targetBody.linearVelocity = new Vector3(2f, -.5f, 18f);
             Physics.SyncTransforms();
             deadline = Time.realtimeSinceStartup + 2f;
             while (world.Combat.HitCount == 0 && Time.realtimeSinceStartup < deadline)
                 yield return new WaitForFixedUpdate();
             Assert.That(world.Combat.HitCount, Is.EqualTo(1));
+            if (item == WeaponKind.DecoyBox)
+            {
+                Vector3 velocity = targetBody.linearVelocity;
+                Assert.That(velocity.y, Is.GreaterThan(7f));
+                Assert.That(new Vector2(velocity.x, velocity.z).magnitude, Is.LessThan(.5f));
+            }
             DrivingCombatEvent[] events = world.CaptureSnapshot().CombatEvents;
             Assert.That(events.Length, Is.EqualTo(1));
             Assert.That(events[0].Kind, Is.EqualTo(DrivingCombatEventKind.Hit));

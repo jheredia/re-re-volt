@@ -54345,6 +54345,8 @@ GameObject:
   m_Component:
   - component: {fileID: 801443845}
   - component: {fileID: 801443844}
+  - component: {fileID: 811240984412086473}
+  - component: {fileID: 811240984412086474}
   m_Layer: 0
   m_Name: TrackAuthoringRoot
   m_TagString: Untagged
@@ -149292,6 +149294,47 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2246635811660545206, guid: d165ebf70643c40e5802614062c943a1, type: 3}
   m_PrefabInstance: {fileID: 2145125464}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &811240984412086473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 801443843}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 449f77e5f57449cfb9971debf00192c2, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TrackAtmosphere
+  sunEuler: {x: 36, y: -48, z: 0}
+  sunColor: {r: 1, g: 0.83, b: 0.62, a: 1}
+  sunIntensity: 1.27
+  shadowStrength: 0.77
+  ambientSky: {r: 0.54, g: 0.62, b: 0.72, a: 1}
+  ambientGround: {r: 0.42, g: 0.32, b: 0.24, a: 1}
+  hazeColor: {r: 0.66, g: 0.73, b: 0.79, a: 1}
+  hazeStart: 62
+  hazeEnd: 175
+  ambience: 1
+--- !u!114 &811240984412086474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 801443843}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 278e2d196f304c1cb34f08fc9befe113, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: ReReVolt.Runtime::Presentation.TracksideClubDetails
+  eventName: "GLASSHOUSE HEAT"
+  placardPosition: {x: 7.6, y: 2.18, z: -27.75}
+  placardEuler: {x: 0, y: 90, z: 0}
+  placardSize: {x: 3.55, y: 0.83}
+  letteringAccent: {r: 0.98, g: 0.68, b: 0.4, a: 1}
+  reactiveProps:
+  - {fileID: 1616423470}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

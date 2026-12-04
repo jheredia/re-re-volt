@@ -173,7 +173,11 @@ namespace ReReVolt.Online.Unity
             }
             if (snapshot.Phase == OnlinePhase.Results)
             {
-                DrawOnlineMessage(view, "RACE COMPLETE", protocol.IsHost ? "Rematch returns everyone to the lobby to ready up again." : "Waiting for the host to rematch.",
+                string description = protocol.IsHost ? "Rematch returns everyone to the lobby to ready up again." :
+                    "Waiting for the host to rematch.";
+                string highlights = roundCoordinator?.LocalResultHighlights;
+                if (!string.IsNullOrEmpty(highlights)) description = highlights + "\n" + description;
+                DrawOnlineMessage(view, "RACE COMPLETE", description,
                     protocol.IsHost ? "Rematch" : null, () => Submit(new LobbyCommand { Action = LobbyAction.Rematch }),
                     "Leave Session", LeaveClub);
                 return;

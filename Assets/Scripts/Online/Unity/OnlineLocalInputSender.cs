@@ -192,6 +192,18 @@ namespace ReReVolt.Online.Unity
             }
         }
 
+        internal bool TryGetPairedUser(uint racerId, out InputUser user)
+        {
+            foreach (Binding binding in bindings)
+            {
+                if (binding.RacerId != racerId) continue;
+                user = binding.User;
+                return user.valid;
+            }
+            user = default;
+            return false;
+        }
+
         internal static short QuantizeSigned(float value) => (short)Mathf.RoundToInt(Mathf.Clamp(value, -1f, 1f) * 1000f);
         internal static short QuantizeUnsigned(float value) => (short)Mathf.RoundToInt(Mathf.Clamp01(value) * 1000f);
 

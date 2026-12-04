@@ -172,7 +172,9 @@ namespace ReReVolt.Online.Contracts
                     !CombatTuning.IsPickup(effect.Weapon) ||
                     (effect.Kind != DrivingCombatEventKind.Hit && effect.Kind != DrivingCombatEventKind.WorldImpact &&
                      effect.Kind != DrivingCombatEventKind.FuseExpired) ||
-                    (effect.Kind == DrivingCombatEventKind.FuseExpired && effect.Weapon == WeaponKind.Oil) ||
+                    (effect.Kind == DrivingCombatEventKind.FuseExpired &&
+                     WeaponCatalog.Get(effect.Weapon).Deployment != WeaponDeployment.Projectile) ||
+                    effect.Weapon == WeaponKind.BatteryPack ||
                     (effect.Kind == DrivingCombatEventKind.Hit ? !racers.Contains(effect.TargetId) : effect.TargetId != 0))
                     return SnapshotError.InvalidState;
                 previousEventId = effect.Id;

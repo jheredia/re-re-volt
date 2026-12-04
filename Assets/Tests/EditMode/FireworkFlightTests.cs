@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Presentation;
+using UnityEditor;
+using Vehicle;
 using UnityEngine;
 using Weapons;
 
@@ -36,18 +38,55 @@ namespace Tests.EditMode
             Vector3 launch = rocket.Position;
             Assert.That(rocket.Direction.y, Is.GreaterThan(.2f));
 
-            for (int i = 0; i < 22; i++)
+            // Measure single segments because a tick that crosses the crest can travel along two slopes.
+            const float delta = .01f;
+            for (int i = 0; i < 44; i++)
             {
                 Vector3 previous = rocket.Position;
-                Assert.That(rocket.Step(.02f, overlaps, hits, out _, out _), Is.True);
+                Assert.That(rocket.Step(delta, overlaps, hits, out _, out _), Is.True);
                 Assert.That(Vector3.Distance(previous, rocket.Position),
-                    Is.EqualTo(.02f * CombatTuning.BoltSpeed).Within(.002f));
+                    Is.EqualTo(delta * CombatTuning.BoltSpeed).Within(.002f));
             }
 
             Assert.That(rocket.Position.z, Is.GreaterThan(12f));
             Assert.That(rocket.Position.y, Is.GreaterThan(launch.y + 1f));
             Assert.That(rocket.Position.y, Is.InRange(3.5f, 3.75f));
             Assert.That(rocket.Direction.y, Is.EqualTo(0f).Within(.01f));
+        }
+
+        [TestCase(WeaponKind.Bolt)]
+        [TestCase(WeaponKind.Spinner)]
+        public void ProjectileCatchesACarRunningAtTheClubSpeedCap(WeaponKind kind)
+        {
+            var physicsPrefab = Resources.Load<GameObject>("ClubVehiclePhysics");
+            using var vehicle = new SerializedObject(physicsPrefab.GetComponent<VehicleController>());
+            float topSpeed = vehicle.FindProperty("maxSpeed").floatValue;
+
+            var shooter = new GameObject("Test shooter");
+            objects.Add(shooter);
+            shooter.transform.position = new Vector3(200f, 3f, 0f);
+            Collider rival = AddBlocker(9f);
+            Physics.SyncTransforms();
+
+            TrackProjectileFlight projectile = kind == WeaponKind.Spinner
+                ? TrackProjectileFlight.CreateSpinner(shooter.transform, Vector3.forward, 0)
+                : new TrackProjectileFlight(shooter.transform, Vector3.forward, 0, CombatTuning.BoltRadius,
+                    CombatTuning.BoltSpeed, CombatTuning.BoltLifetime);
+            var overlaps = new Collider[32];
+            var hits = new RaycastHit[32];
+            const float delta = .02f;
+
+            // The rival has a head start and holds top speed throughout the straight.
+            for (int tick = 0; tick < 65; tick++)
+            {
+                rival.transform.position += Vector3.forward * (topSpeed * delta);
+                Physics.SyncTransforms();
+                bool active = projectile.Step(delta, overlaps, hits, out Collider contact, out _);
+                if (contact == null && active) continue;
+                Assert.That(contact, Is.SameAs(rival));
+                return;
+            }
+            Assert.Fail($"{kind} failed to catch a car traveling at {topSpeed * 3.6f:F0} km/h.");
         }
 
         [Test]
@@ -81,7 +120,7 @@ namespace Tests.EditMode
             Collider wall = AddBlocker(0f);
             Collider car = AddBlocker(6f);
             Rigidbody body = car.gameObject.AddComponent<Rigidbody>();
-            body.isKinematic = true;
+            body.useGravity = false;
             Physics.SyncTransforms();
 
             var spinner = TrackProjectileFlight.CreateSpinner(shooter.transform, Vector3.forward, 0);
@@ -104,7 +143,10 @@ namespace Tests.EditMode
                 if (!active) break;
                 Assert.That(spinner.Direction.z, Is.EqualTo(carContact ? -1f : 1f).Within(.01f));
                 if (carContact)
-                    Assert.That(spinner.TryDisrupt(body), Is.EqualTo(contacts == 1));
+                {
+                    Assert.That(spinner.TryBump(body), Is.EqualTo(contacts == 1));
+                    Assert.That(body.linearVelocity.z, Is.EqualTo(CombatTuning.SpinnerBumpSpeed).Within(.01f));
+                }
             }
             Assert.That(contacts, Is.EqualTo(6));
         }
@@ -122,6 +164,8 @@ namespace Tests.EditMode
             var shooter = new GameObject("Test shooter");
             objects.Add(shooter);
             shooter.transform.position = start + roadDirection + Vector3.up * shooterHeight;
+            Vector3 roadNormal = Quaternion.LookRotation(roadDirection) * Vector3.up;
+            AddLowCar(start + roadDirection * 5f + roadNormal * .84f, roadDirection);
             Collider lowBody = AddLowCar(start + roadDirection * 10f, roadDirection);
             Physics.SyncTransforms();
 
@@ -134,7 +178,7 @@ namespace Tests.EditMode
                 Assert.That(spinner.Step(.02f, overlaps, hits, out Collider contact, out _), Is.True);
                 if (contact != null)
                 {
-                    Assert.That(contact, Is.SameAs(lowBody), "The road should not consume a bounce.");
+                    Assert.That(contact, Is.SameAs(lowBody), "The spinner should clear the airborne car and hit the grounded one.");
                     Assert.That(spinner.Direction.z, Is.LessThan(0f));
                     return;
                 }

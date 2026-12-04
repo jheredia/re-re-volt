@@ -25,6 +25,11 @@ namespace Weapons
         private readonly Material spinnerPlastic = Resources.Load<Material>("WeaponArt/SpinnerPlastic");
         private readonly Material oilCanMetal = Resources.Load<Material>("WeaponArt/OilCanMetal");
 
+        private readonly Material batteryWrap = Resources.Load<Material>("WeaponArt/BatteryWrap");
+        private readonly Material batteryCharge = Resources.Load<Material>("WeaponArt/BatteryCharge");
+        private readonly Material noodleFoam = Resources.Load<Material>("WeaponArt/NoodleFoam");
+        private readonly Material noodleStripe = Resources.Load<Material>("WeaponArt/NoodleStripe");
+
         public CombatWeaponArt(VisualStyleController style) => this.style = style;
 
         internal static Mesh GetMesh(string name)
@@ -62,6 +67,36 @@ namespace Weapons
                 return rotor;
             }
 
+            if (kind == WeaponKind.BatteryPack)
+            {
+                Part(parent, "RC battery shrink wrap", "BatteryBody", Vector3.zero, Vector3.one, batteryWrap);
+                Part(parent, "Capped power plug", "BatteryTrim", Vector3.zero, Vector3.one, ink);
+                Part(parent, "Charge markings", "BatteryMark", Vector3.zero, Vector3.one, batteryCharge, outline: false);
+                Transform arcs = new GameObject("Battery sparks").transform;
+                arcs.SetParent(parent, false);
+                for (int i = -1; i <= 1; i += 2)
+                    Part(arcs, "Battery discharge arc", "BatterySpark", new Vector3(i * .34f, -.25f, -.52f),
+                        new Vector3(.45f, .9f, .9f), batteryCharge).localRotation = Quaternion.Euler(0, i * 12f, 0);
+                return arcs;
+            }
+
+            if (kind == WeaponKind.PoolNoodle)
+            {
+                Transform ring = new GameObject("Foam bumper loop").transform;
+                ring.SetParent(parent, false);
+                Part(ring, "Closed foam ring", "NoodleBody", Vector3.zero, Vector3.one, noodleFoam);
+                Part(ring, "Foam seam and stripes", "NoodleTrim", Vector3.zero, Vector3.one, noodleStripe, outline: false);
+                return ring;
+            }
+
+            if (kind == WeaponKind.DecoyBox)
+            {
+                Transform box = Part(parent, "Crooked cardboard box", "DecoyShell", Vector3.zero, Vector3.one * .88f, amber);
+                return Part(box, "Loose question marks", "DecoyQuestion", Vector3.zero, Vector3.one, ink, outline: false);
+            }
+
+            if (kind != WeaponKind.Oil) throw new ArgumentOutOfRangeException(nameof(kind), kind, "Missing live weapon art.");
+
             float diameter = oilRadius * 2f;
             Part(parent, "Oil warning ring", "OilCaution", Vector3.up * .038f,
                 new Vector3(diameter, .08f, diameter), violet, outline: false);
@@ -75,10 +110,31 @@ namespace Weapons
 
         public static Quaternion LiveRotation(WeaponKind kind, Vector3 direction) => kind switch
         {
-            WeaponKind.Bolt => Quaternion.LookRotation(direction),
-            WeaponKind.Oil => CombatWeaponPlacement.OilRotation(direction),
+            WeaponKind.Bolt or WeaponKind.BatteryPack or WeaponKind.PoolNoodle => Quaternion.LookRotation(direction),
+            WeaponKind.Oil or WeaponKind.DecoyBox => CombatWeaponPlacement.OilRotation(direction),
             _ => Quaternion.identity
         };
+
+        public static void AnimateUtility(Transform part, WeaponKind kind, float age)
+        {
+            if (part == null) return;
+            switch (kind)
+            {
+                case WeaponKind.BatteryPack:
+                    float pulse = .8f + .2f * Mathf.Sin(age * 47f);
+                    part.localScale = new Vector3(pulse, 1f, .65f + pulse * .45f);
+                    part.localPosition = Vector3.back * (.04f + .12f * (1f - pulse));
+                    break;
+                case WeaponKind.PoolNoodle:
+                    part.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(age * 15f) * 3f);
+                    break;
+                case WeaponKind.DecoyBox:
+                    part.parent.localPosition = Vector3.up * (.36f + Mathf.Sin(age * 3f) * .08f);
+                    part.parent.localRotation = Quaternion.Euler(0f, age * CombatTuning.DecoySpinSpeed, 0f);
+                    part.localRotation = Quaternion.Euler(0f, Mathf.Sin(age * 4.7f) * 1.3f, 0f);
+                    break;
+            }
+        }
 
         public static void ShowSpinnerRotation(Transform rotor, float age)
         {
@@ -131,6 +187,29 @@ namespace Weapons
 
         public void BuildBurst(Transform parent, WeaponKind kind)
         {
+            if (kind is WeaponKind.BatteryPack or WeaponKind.PoolNoodle or WeaponKind.DecoyBox)
+            {
+                string mesh = kind switch
+                {
+                    WeaponKind.BatteryPack => "BatterySpark",
+                    WeaponKind.PoolNoodle => "NoodleFleck",
+                    _ => "CardboardScrap"
+                };
+                Material material = kind switch
+                {
+                    WeaponKind.BatteryPack => batteryCharge,
+                    WeaponKind.PoolNoodle => noodleFoam,
+                    _ => guideWood
+                };
+                for (int i = 0; i < 3; i++)
+                {
+                    Quaternion turn = Quaternion.Euler(0f, i * 120f, 0f);
+                    Part(parent, mesh, mesh, turn * new Vector3(0f, .17f + i * .06f, .42f),
+                        new Vector3(.38f, .31f, .57f), material).localRotation = turn * Quaternion.Euler(-28f, 0f, 16f);
+                }
+                return;
+            }
+
             if (kind == WeaponKind.Spinner)
             {
                 for (int i = 0; i < 3; i++)

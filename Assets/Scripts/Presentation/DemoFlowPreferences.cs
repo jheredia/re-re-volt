@@ -50,6 +50,13 @@ namespace Presentation
             public int cameraMotion;
             public int vehicleMotion;
             public bool hasPresentationResponseSettings;
+            public int controllerVibration;
+            public bool hasControllerVibration;
+            public bool hasAudioMix;
+            public int masterVolume;
+            public int musicVolume;
+            public int effectsVolume;
+            public int ambienceVolume;
             public int vfxDensity;
             public bool hasVfxDensitySetting;
             public string trackId;
@@ -72,7 +79,12 @@ namespace Presentation
         public VisualStyleMode VisualStyle { get; private set; }
         public PresentationResponseLevel CameraMotion { get; private set; }
         public PresentationResponseLevel VehicleMotion { get; private set; }
+        public PresentationResponseLevel ControllerVibration { get; private set; }
         public VfxDensityLevel VfxDensity { get; private set; }
+        public int MasterVolume { get; private set; }
+        public int MusicVolume { get; private set; }
+        public int EffectsVolume { get; private set; }
+        public int AmbienceVolume { get; private set; }
         public string TrackId { get; private set; }
         public string RecoveryMessage { get; private set; } = string.Empty;
 
@@ -146,6 +158,21 @@ namespace Presentation
             else if (payload.version >= 2)
                 repaired = true;
 
+            if (payload.hasControllerVibration)
+            {
+                if (IsPresentationLevel(payload.controllerVibration))
+                    ControllerVibration = (PresentationResponseLevel)payload.controllerVibration;
+                else repaired = true;
+            }
+
+            if (payload.hasAudioMix)
+            {
+                MasterVolume = Mathf.Clamp(payload.masterVolume, 0, 100);
+                MusicVolume = Mathf.Clamp(payload.musicVolume, 0, 100);
+                EffectsVolume = Mathf.Clamp(payload.effectsVolume, 0, 100);
+                AmbienceVolume = Mathf.Clamp(payload.ambienceVolume, 0, 100);
+            }
+
             if (payload.version >= 3 && payload.hasVfxDensitySetting)
             {
                 if (IsVfxDensity(payload.vfxDensity)) VfxDensity = (VfxDensityLevel)payload.vfxDensity;
@@ -210,6 +237,31 @@ namespace Presentation
             return Save();
         }
 
+        public bool SetAudioMix(int master, int music, int effects, int ambience)
+        {
+            master = Mathf.Clamp(master, 0, 100);
+            music = Mathf.Clamp(music, 0, 100);
+            effects = Mathf.Clamp(effects, 0, 100);
+            ambience = Mathf.Clamp(ambience, 0, 100);
+            if (MasterVolume == master && MusicVolume == music && EffectsVolume == effects &&
+                AmbienceVolume == ambience) return !dirty || Save();
+            MasterVolume = master;
+            MusicVolume = music;
+            EffectsVolume = effects;
+            AmbienceVolume = ambience;
+            dirty = true;
+            return Save();
+        }
+
+        public bool SetControllerVibration(PresentationResponseLevel level)
+        {
+            if (!IsPresentationLevel((int)level)) throw new ArgumentOutOfRangeException(nameof(level));
+            if (ControllerVibration == level) return !dirty || Save();
+            ControllerVibration = level;
+            dirty = true;
+            return Save();
+        }
+
         public bool SetVisualStyle(VisualStyleMode mode)
         {
             if (!Enum.IsDefined(typeof(VisualStyleMode), mode))
@@ -266,6 +318,13 @@ namespace Presentation
                 cameraMotion = (int)CameraMotion,
                 vehicleMotion = (int)VehicleMotion,
                 hasPresentationResponseSettings = true,
+                controllerVibration = (int)ControllerVibration,
+                hasControllerVibration = true,
+                hasAudioMix = true,
+                masterVolume = MasterVolume,
+                musicVolume = MusicVolume,
+                effectsVolume = EffectsVolume,
+                ambienceVolume = AmbienceVolume,
                 vfxDensity = (int)VfxDensity,
                 hasVfxDensitySetting = true,
                 trackId = TrackId
@@ -296,7 +355,10 @@ namespace Presentation
             VisualStyle = VisualStyleMode.FullInk;
             CameraMotion = PresentationResponseLevel.Full;
             VehicleMotion = PresentationResponseLevel.Full;
+            ControllerVibration = PresentationResponseLevel.Full;
             VfxDensity = VfxDensityLevel.Full;
+            MasterVolume = EffectsVolume = AmbienceVolume = 100;
+            MusicVolume = 50;
             TrackId = TrackCatalog.SelectableDefault.Id;
             for (int i = 0; i < LocalPlayerRules.MaximumPlayers; i++)
             {

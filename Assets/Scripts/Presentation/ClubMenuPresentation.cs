@@ -358,18 +358,38 @@ namespace Presentation
         private void DrawOptions()
         {
             view.ScreenPage("options", "OPTIONS", "AFTER HOURS RC CLUB");
-            view.Card(new Rect(151, 80, 498, 302), Cream);
-            view.Tape(new Rect(176, 73, 83, 14));
-            view.Text(new Rect(176, 91, 450, 40), "VISUAL FEEDBACK", 25, Ink, true);
-            view.Button("camera", new Rect(176, 144, 448, 43), "Camera Motion  ·  " + Local.CameraMotionSetting, () =>
+            DemoFlowPreferences settings = game.DemoPreferences;
+            view.Card(new Rect(54, 80, 692, 302), Cream);
+            view.Tape(new Rect(78, 73, 83, 14));
+            view.Text(new Rect(78, 91, 308, 38), "RACE FEEDBACK", 24, Ink, true);
+            view.Text(new Rect(414, 91, 308, 38), "AUDIO MIX", 24, Ink, true);
+            view.Button("camera", new Rect(78, 136, 308, 37), "Camera Motion  ·  " + Local.CameraMotionSetting, () =>
                 Local.SetPresentationResponseSettings(Next(Local.CameraMotionSetting), Local.VehicleMotionSetting));
-            view.Button("vehicle", new Rect(176, 199, 448, 43), "Vehicle Motion  ·  " + Local.VehicleMotionSetting, () =>
+            view.Button("vehicle", new Rect(78, 181, 308, 37), "Vehicle Motion  ·  " + Local.VehicleMotionSetting, () =>
                 Local.SetPresentationResponseSettings(Local.CameraMotionSetting, Next(Local.VehicleMotionSetting)));
-            view.Button("vfx", new Rect(176, 254, 448, 43), "VFX Density  ·  " + Local.VfxDensitySetting, () =>
+            view.Button("vfx", new Rect(78, 226, 308, 37), "VFX Density  ·  " + Local.VfxDensitySetting, () =>
                 Local.SetVfxDensitySetting((VfxDensityLevel)(((int)Local.VfxDensitySetting + 1) % 3)));
-            view.Button("back", new Rect(176, 323, 448, 37), "Back", Back);
+            view.Button("vibration", new Rect(78, 271, 308, 37), "Controller Vibration  ·  " + Local.ControllerVibrationSetting, () =>
+                Local.SetControllerVibrationSetting(Next(Local.ControllerVibrationSetting)));
+            view.Button("master", new Rect(414, 136, 308, 37), $"Master  ·  {settings.MasterVolume}%", () =>
+                SetMix(NextVolume(settings.MasterVolume), settings.MusicVolume, settings.EffectsVolume, settings.AmbienceVolume));
+            view.Button("music", new Rect(414, 181, 308, 37), $"Music  ·  {settings.MusicVolume}%", () =>
+                SetMix(settings.MasterVolume, NextVolume(settings.MusicVolume), settings.EffectsVolume, settings.AmbienceVolume));
+            view.Button("effects", new Rect(414, 226, 308, 37), $"Effects  ·  {settings.EffectsVolume}%", () =>
+                SetMix(settings.MasterVolume, settings.MusicVolume, NextVolume(settings.EffectsVolume), settings.AmbienceVolume));
+            view.Button("ambience", new Rect(414, 271, 308, 37), $"Ambience  ·  {settings.AmbienceVolume}%", () =>
+                SetMix(settings.MasterVolume, settings.MusicVolume, settings.EffectsVolume, NextVolume(settings.AmbienceVolume)));
+            view.Button("back", new Rect(78, 323, 644, 37), "Back", Back);
             view.Footer("Change setting");
         }
+
+        private void SetMix(int master, int music, int effects, int ambience)
+        {
+            game.DemoPreferences.SetAudioMix(master, music, effects, ambience);
+            game.ApplyAudioMix();
+        }
+
+        private static int NextVolume(int volume) => volume >= 100 ? 0 : Mathf.Min(100, (volume / 25 + 1) * 25);
 
         private static PresentationResponseLevel Next(PresentationResponseLevel level) =>
             (PresentationResponseLevel)(((int)level + 1) % 3);

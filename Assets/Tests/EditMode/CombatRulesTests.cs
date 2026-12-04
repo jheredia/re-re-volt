@@ -45,6 +45,20 @@ namespace Tests.EditMode
             Assert.That(inventory.TryFire(0, .35, out _), Is.False);
         }
 
+        [TestCase(4, "BATTERY PACK")]
+        [TestCase(5, "POOL NOODLE")]
+        [TestCase(6, "DECOY BOX")]
+        public void UtilityPickupsUseTheNormalInventory(int kindId, string label)
+        {
+            var kind = (WeaponKind)kindId;
+            var inventory = new CombatInventory();
+            var pickup = new PickupCycle(0, 5, _ => kind);
+            Assert.That(pickup.TryCollect(inventory, 0), Is.True);
+            Assert.That(CombatLabels.Name(inventory.Held), Is.EqualTo(label));
+            Assert.That(inventory.TryFire(0, CombatTuning.FireCooldown, out WeaponKind fired), Is.True);
+            Assert.That(fired, Is.EqualTo(kind));
+        }
+
         [Test]
         public void FireCooldownUsesOnlySuppliedSimulationTimeAndResetClearsIt()
         {

@@ -1,4 +1,3 @@
-using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,6 +12,8 @@ namespace Presentation
         public const float MaximumEngineRpm = 9000f;
         private const int SegmentCount = 10;
         private static readonly Vector2 TopLeft = new(0, 1);
+        private static readonly Color ShiftLamp = new Color32(243, 194, 106, 255);
+        private static readonly Color LimitLamp = new Color32(250, 125, 103, 255);
 
         private readonly Image[] rpmSegments = new Image[SegmentCount];
         private readonly TextMeshProUGUI speedValue;
@@ -59,19 +60,22 @@ namespace Presentation
             if (segments != lastLit)
             {
                 for (int i = 0; i < rpmSegments.Length; i++)
-                    rpmSegments[i].color = i < segments ? lit : unlit;
+                {
+                    Color lamp = i >= 9 ? LimitLamp : i >= 7 ? ShiftLamp : lit;
+                    rpmSegments[i].color = i < segments ? lamp : unlit;
+                }
                 lastLit = segments;
             }
             int speedRounded = Mathf.RoundToInt(speed);
             if (speedRounded != lastSpeed)
             {
-                speedValue.text = speedRounded.ToString(CultureInfo.InvariantCulture);
+                speedValue.SetText("{0:0}", speedRounded);
                 lastSpeed = speedRounded;
             }
             if (engineValue == null) return;
-            int rpmRounded = Mathf.RoundToInt(rpm);
+            int rpmRounded = Mathf.RoundToInt(rpm / 50f) * 50;
             if (rpmRounded == lastEngineRpm) return;
-            engineValue.text = rpmRounded.ToString("N0", CultureInfo.InvariantCulture) + " RPM";
+            engineValue.SetText("{0:0} RPM", rpmRounded);
             lastEngineRpm = rpmRounded;
         }
 

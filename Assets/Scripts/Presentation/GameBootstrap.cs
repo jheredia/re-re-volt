@@ -33,6 +33,9 @@ namespace Presentation
         private string activeTrackId;
         private string activeTrackRevision;
         private bool initialized;
+        private RaceLighting raceLighting;
+        private TracksideClubDetails tracksideDetails;
+        private float nextTracksideSample;
         private bool trackLoadPending;
         private CancellationTokenSource trackLoadCancellation;
 
@@ -82,6 +85,8 @@ namespace Presentation
             VisualStyle = existingStyles.Length == 1
                 ? existingStyles[0]
                 : gameObject.AddComponent<VisualStyleController>();
+            VisualStyle.SetMode(VisualStyleMode.FullInk);
+            raceLighting = new RaceLighting(gameObject.scene);
             Time.timeScale = 1f;
             DisableLegacyPrototypeObjects();
             RaceManager = FindAnyObjectByType<RaceManager>();
@@ -140,6 +145,7 @@ namespace Presentation
             WeaponManager.Configure(RaceManager, VehicleManager, Presentation, circuit.DrivableMask, VisualStyle,
                 AIManager);
             WeaponManager.TryReconfigureTrack(circuit.DrivableMask, circuit.PickupPositions);
+            WeaponManager.WeaponPresentationResolved += OnCameraWeaponHit;
             VfxPresentation = gameObject.AddComponent<LocalRaceVfxPresentation>();
             VfxPresentation.Configure(RaceManager, VehicleManager, AIManager, WeaponManager, VisualStyle,
                 DemoPreferences.VfxDensity);
@@ -147,6 +153,8 @@ namespace Presentation
             AudioPresentation = gameObject.AddComponent<RcAudioPresentation>();
             AudioPresentation.Configure(RaceManager, VehicleManager, WeaponManager, Presentation,
                 circuit.DrivableMask);
+            AudioPresentation.EnableClubMusic();
+            ApplyAudioMix();
             HandlingBakeOff = gameObject.AddComponent<HandlingBakeOffCoordinator>();
             HandlingBakeOff.Configure(RaceManager, VehicleManager);
             gameObject.AddComponent<PlaytestDiagnostics>().Configure(this);
@@ -267,6 +275,7 @@ namespace Presentation
                 candidate = null;
                 activeTrackId = selected.Id;
                 activeTrackRevision = selected.ContentRevision;
+                ApplyTrackAtmosphere(circuit.Root);
                 DemoPreferences.SetTrackId(selected.Id);
                 committed = true;
                 ReleaseTrackRuntime(previousRuntime);
@@ -441,9 +450,57 @@ namespace Presentation
             manager.ReturnToMainMenu();
         }
 
+        public void ApplyAudioMix()
+        {
+            AudioPresentation?.SetMix(DemoPreferences.MasterVolume / 100f, DemoPreferences.MusicVolume / 100f,
+                DemoPreferences.EffectsVolume / 100f, DemoPreferences.AmbienceVolume / 100f);
+        }
+
+        public void ApplyTrackAtmosphere(GameObject trackRoot)
+        {
+            tracksideDetails = trackRoot != null ? trackRoot.GetComponent<TracksideClubDetails>() : null;
+            if (tracksideDetails != null)
+            {
+                tracksideDetails.Activate();
+                tracksideDetails.SetDensity(DemoPreferences?.VfxDensity ?? VfxDensityLevel.Full);
+            }
+
+            TrackAtmosphere atmosphere = trackRoot != null ? trackRoot.GetComponent<TrackAtmosphere>() : null;
+            raceLighting?.Apply(atmosphere);
+            AudioPresentation?.SetVenueAmbience(atmosphere != null ? atmosphere.ambience : VenueAmbience.Workshop);
+        }
+
+        private void LateUpdate()
+        {
+            if (tracksideDetails == null || DemoPreferences == null) return;
+            tracksideDetails.SetDensity(DemoPreferences.VfxDensity);
+            if (tracksideDetails.gameObject != CircuitRoot || !RaceManager.RaceRunning || Time.timeScale <= 0f ||
+                Time.unscaledTime < nextTracksideSample) return;
+            nextTracksideSample = Time.unscaledTime + .08f;
+            foreach (VehicleController car in VehicleManager.AllVehicles)
+                if (car != null) tracksideDetails.ObserveRacer(car.transform.position, car.CurrentSpeed);
+            foreach (AIDriverController driver in AIManager.Drivers)
+                if (driver != null && driver.TryGetComponent(out VehicleController car))
+                    tracksideDetails.ObserveRacer(car.transform.position, car.CurrentSpeed);
+        }
+
+        public void ObserveOnlineTracksideRacer(Vector3 position, float speedKph)
+        {
+            if (tracksideDetails != null && tracksideDetails.gameObject != CircuitRoot)
+                tracksideDetails.ObserveRacer(position, speedKph);
+        }
+
+        private void OnCameraWeaponHit(WeaponResolvedPresentationPayload hit)
+        {
+            if (hit.AcceptedHit && hit.Target != null)
+                hit.Target.PresentationResponse?.PresentWeaponHit(hit.Point);
+        }
+
         private void OnDestroy()
         {
             trackLoadCancellation?.Cancel();
+            raceLighting?.Apply(null);
+            if (WeaponManager != null) WeaponManager.WeaponPresentationResolved -= OnCameraWeaponHit;
             if (VehicleManager != null)
             {
                 VehicleManager.PlayerJoined -= ConfigureJoinedPlayer;

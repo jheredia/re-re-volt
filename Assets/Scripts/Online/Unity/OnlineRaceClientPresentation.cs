@@ -31,6 +31,10 @@ namespace ReReVolt.Online.Unity
             public float BlendSeconds;
             public uint RecoveryRevision;
             public bool HasState;
+            public bool Snapped;
+            public bool Recovered;
+            public float ScrubSpeed;
+            public Vector3 Velocity;
         }
 
         private sealed class LocalView
@@ -40,6 +44,8 @@ namespace ReReVolt.Online.Unity
             public ChaseCamera Chase;
             public uint PreferredTargetId;
             public uint WatchedTargetId;
+            public RacerRumble Rumble;
+            public float NextScrubRumble;
         }
 
         private readonly Dictionary<uint, Proxy> proxies = new Dictionary<uint, Proxy>(4);
@@ -48,11 +54,14 @@ namespace ReReVolt.Online.Unity
         private OnlineRaceMessageRouting routing;
         private VisualStyleController visualStyle;
         private ITrackRuntime visualTrack;
+        private CameraObstacleMap cameraObstacles;
         private GameObject content;
         private LobbySnapshot roster;
         private DrivingWorldSnapshot latestSnapshot;
         private bool initialized;
+        private uint lastCameraCombatEvent;
 
+        internal GameObject TrackPresentationRoot => visualTrack?.Root;
         public bool IsInitialized => initialized;
         public int ProxyCount => proxies.Count;
         public int LocalCameraCount => localViews.Count;
@@ -63,7 +72,7 @@ namespace ReReVolt.Online.Unity
         /// roster and its own authenticated peer id; no state in this class is authoritative.
         /// </summary>
         public void Initialize(LobbySnapshot lockedRoster, string localPeer, VisualStyleController style = null,
-            SceneAuthoredTrackPreload preload = null)
+            SceneAuthoredTrackPreload preload = null, PresentationResponseLevel cameraMotion = PresentationResponseLevel.Full)
         {
             if (initialized || content != null) throw new InvalidOperationException("This client presentation already owns a round.");
             if (lockedRoster == null || lockedRoster.Phase == OnlinePhase.Lobby ||
@@ -106,10 +115,12 @@ namespace ReReVolt.Online.Unity
                         .Bind(definition.Id, null, visualStyle, SceneTrackMode.VisualOnly)
                     : new TrackSession(TrackCatalog.Entries, roster.TrackId)
                         .BuildSelected(visualRules, content.transform, visualStyle);
+                cameraObstacles = visualTrack is SceneAuthoredTrackRuntime authored
+                    ? authored.CameraObstacles : CameraObstacleMap.Capture(visualTrack.Root.transform);
                 foreach (Collider collider in visualTrack.Root.GetComponentsInChildren<Collider>(true))
                     collider.enabled = false;
                 foreach (LobbyRacer racer in roster.Racers) CreateProxy(racer);
-                for (int i = 0; i < localHumans.Count; i++) CreateLocalView(localHumans[i], i);
+                for (int i = 0; i < localHumans.Count; i++) CreateLocalView(localHumans[i], i, cameraMotion);
                 RefreshViewports();
                 initialized = true;
             }
@@ -167,10 +178,63 @@ namespace ReReVolt.Online.Unity
                         MinimumBlendSeconds, MaximumBlendSeconds);
                 }
                 proxy.ReceivedAt = proxy.PreviousReceivedAt = now;
+                proxy.Recovered = proxy.HasState && proxy.RecoveryRevision != state.RecoveryRevision;
                 proxy.RecoveryRevision = state.RecoveryRevision;
+                proxy.ScrubSpeed = state.TireScrubDepth > 0 && state.FinishPosition == 0 ? state.SpeedKph : 0f;
+                proxy.Snapped = snap;
+                proxy.Velocity = Vector(state.Velocity);
                 proxy.HasState = true;
             }
             RefreshSpectatorViews(snapshot);
+            foreach (LocalView view in localViews)
+            {
+                uint targetId = view.WatchedTargetId != 0 ? view.WatchedTargetId : view.RacerId;
+                if (!proxies.TryGetValue(targetId, out Proxy proxy) || !proxy.HasState) continue;
+                if (proxy.Snapped) view.Chase.SnapToTarget();
+                view.Chase.SetDynamicFraming(snapshot.Phase == DrivingPhase.Racing);
+                view.Chase.SetGridCountdown(snapshot.Phase == DrivingPhase.Countdown ? snapshot.Countdown : 0);
+                view.Chase.SetRemoteMotion(proxy.Velocity);
+                if (snapshot.Phase != DrivingPhase.Racing) view.Rumble?.Reset();
+                if (targetId != view.RacerId || snapshot.Phase != DrivingPhase.Racing) continue;
+                if (proxy.Recovered)
+                {
+                    view.Chase.AddImpulse(Vector3.up * .038f);
+                    view.Rumble?.Pulse(.18f, .11f, .11f);
+                }
+                if (view.Rumble != null && proxy.ScrubSpeed > 0f && Time.unscaledTime >= view.NextScrubRumble)
+                {
+                    view.Rumble.Pulse(.07f, Mathf.Lerp(.12f, .26f, Mathf.InverseLerp(6f, 90f, proxy.ScrubSpeed)), .09f);
+                    view.NextScrubRumble = Time.unscaledTime + .18f;
+                }
+            }
+            if (snapshot.CombatEvents == null) return;
+            foreach (DrivingCombatEvent hit in snapshot.CombatEvents)
+            {
+                if (hit.Id <= lastCameraCombatEvent) continue;
+                foreach (LocalView view in localViews)
+                {
+                    if (view.WatchedTargetId != 0 || snapshot.Phase != DrivingPhase.Racing) continue;
+                    if (hit.Kind == DrivingCombatEventKind.Hit && view.RacerId == hit.TargetId)
+                    {
+                        view.Chase.AddContactImpulse(Vector(hit.Position), .12f);
+                        view.Rumble?.Pulse(.36f, .44f, .13f);
+                    }
+                    if (hit.Kind == DrivingCombatEventKind.WallGrind && view.RacerId == hit.ShooterId)
+                        view.Rumble?.Pulse(.05f, .31f, .09f);
+                }
+                lastCameraCombatEvent = hit.Id;
+            }
+        }
+
+        internal void BindControllerRumble(OnlineLocalInputSender input, PresentationResponseLevel level)
+        {
+            foreach (LocalView view in localViews)
+                if (input.TryGetPairedUser(view.RacerId, out var user)) view.Rumble = new RacerRumble(user, level);
+        }
+
+        internal void SetRumbleSuspended(bool suspended)
+        {
+            foreach (LocalView view in localViews) view.Rumble?.SetSuspended(suspended);
         }
 
         private void RefreshSpectatorViews(DrivingWorldSnapshot snapshot)
@@ -203,7 +267,11 @@ namespace ReReVolt.Online.Unity
                 if (view.PreferredTargetId != 0 && view.PreferredTargetId != targetId)
                     view.PreferredTargetId = 0;
                 view.WatchedTargetId = targetId;
-                if (target != null && view.Chase.FollowTarget != target) view.Chase.Initialize(target);
+                if (target != null && view.Chase.FollowTarget != target)
+                {
+                    view.Chase.Initialize(target);
+                    view.Chase.GetComponent<NearCameraPresentationOcclusion>().Initialize(target);
+                }
             }
         }
 
@@ -254,6 +322,7 @@ namespace ReReVolt.Online.Unity
         private void LateUpdate()
         {
             if (!initialized) return;
+            foreach (LocalView view in localViews) view.Rumble?.Tick();
             double now = Time.realtimeSinceStartupAsDouble;
             foreach (Proxy proxy in proxies.Values) AdvanceProxy(proxy, now);
         }
@@ -314,7 +383,7 @@ namespace ReReVolt.Online.Unity
             }
         }
 
-        private void CreateLocalView(LobbyRacer racer, int displayIndex)
+        private void CreateLocalView(LobbyRacer racer, int displayIndex, PresentationResponseLevel cameraMotion)
         {
             if (!proxies.TryGetValue(racer.Id, out Proxy proxy) || proxy.Car == null)
                 throw new InvalidOperationException("A local player camera requires a presentation proxy.");
@@ -326,7 +395,10 @@ namespace ReReVolt.Online.Unity
             camera.fieldOfView = 65f;
             camera.depth = 10 + displayIndex;
             ChaseCamera chase = cameraObject.AddComponent<ChaseCamera>();
+            chase.SetMotionLevel(cameraMotion);
+            chase.SetObstacleMap(cameraObstacles);
             chase.Initialize(proxy.Car.transform);
+            cameraObject.AddComponent<NearCameraPresentationOcclusion>().Initialize(proxy.Car.transform);
             localViews.Add(new LocalView { RacerId = racer.Id, Camera = camera, Chase = chase });
         }
 
@@ -343,14 +415,17 @@ namespace ReReVolt.Online.Unity
         {
             if (routing != null) routing.SnapshotAccepted -= ApplyAcceptedSnapshot;
             routing = null;
+            lastCameraCombatEvent = 0;
             foreach (Proxy proxy in proxies.Values)
                 if (visualStyle != null && proxy.Renderers != null)
                     for (int i = 0; i < proxy.Renderers.Length; i++) visualStyle.UnregisterRenderer(proxy.Renderers[i]);
             proxies.Clear();
+            foreach (LocalView view in localViews) view.Rumble?.Reset();
             localViews.Clear();
             localHumans.Clear();
             visualTrack?.Dispose();
             visualTrack = null;
+            cameraObstacles = null;
             if (content != null)
             {
                 content.SetActive(false);

@@ -19,7 +19,7 @@ namespace ReReVolt.Online.Unity
             internal VehicleController Vehicle;
             internal Rigidbody Body;
             internal RacerState Progress;
-            internal double ImpactUntil, OilUntil, SafeUntil;
+            internal double ImpactUntil, OilUntil, SpinnerSlipUntil, SafeUntil;
             internal Action<Vector3, Vector3> WallGrind;
         }
 
@@ -31,6 +31,7 @@ namespace ReReVolt.Online.Unity
             internal Vector3 Position, Direction;
             internal float Age;
             internal TrackProjectileFlight Flight;
+            internal UtilityCombatWeapon Utility;
         }
 
         private readonly OnlineCombatInventoryAuthority inventory;
@@ -72,28 +73,19 @@ namespace ReReVolt.Online.Unity
             Racer shooter = Find(shooterId);
             if (shooter == null || shooter.Progress.IsFinished || shooter.Vehicle == null ||
                 !shooter.Vehicle.isActiveAndEnabled) return false;
-            Transform car = shooter.Vehicle.transform;
-            Vector3 forward = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
-            if (forward.sqrMagnitude < .5f) return false;
             WeaponKind kind = inventory.HeldWeapon(shooterId);
-            Vector3 position;
-            Vector3 direction;
-            TrackProjectileFlight flight = null;
-            if (kind != WeaponKind.Oil)
+            if (WeaponCatalog.AttachesToCar(kind))
+                foreach (LiveWeapon active in weapons)
+                    if (active.Kind == kind && active.ShooterId == shooterId) return false;
+
+            if (!CombatWeaponPlacement.TryPrepare(shooter.Vehicle, kind, drivableMask, out CombatWeaponLaunch launch) ||
+                !inventory.TryFire(shooterId, race.ElapsedTime, out kind)) return false;
+            weapons.Add(new LiveWeapon
             {
-                flight = kind == WeaponKind.Spinner
-                    ? TrackProjectileFlight.CreateSpinner(car, forward, drivableMask)
-                    : new TrackProjectileFlight(car, forward, drivableMask, CombatTuning.BoltRadius,
-                        CombatTuning.BoltSpeed, CombatTuning.BoltLifetime);
-                position = flight.Position;
-                direction = flight.Direction;
-            }
-            else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, CombatTuning.OilRadius,
-                out position, out direction))
-                return false;
-            if (!inventory.TryFire(shooterId, race.ElapsedTime, out kind)) return false;
-            weapons.Add(new LiveWeapon { Id = ++nextWeaponId, ShooterId = shooterId, Kind = kind,
-                Position = position, Direction = direction, Flight = flight });
+                Id = ++nextWeaponId, ShooterId = shooterId, Kind = kind,
+                Position = launch.Position, Direction = launch.Direction, Flight = launch.Flight, Utility = launch.Utility
+            });
+            launch.Utility?.SetActive(true);
             return true;
         }
 
@@ -121,7 +113,7 @@ namespace ReReVolt.Online.Unity
             if (!CanSimulate || delta <= 0f) return;
             SimulationTime += delta;
             for (int i = weapons.Count - 1; i >= 0; i--)
-                if (!StepWeapon(weapons[i], delta)) weapons.RemoveAt(i);
+                if (!StepWeapon(weapons[i], delta)) RemoveWeapon(i);
             for (int i = 0; i < racers.Count; i++) ApplyModifiers(racers[i]);
         }
 
@@ -129,19 +121,21 @@ namespace ReReVolt.Online.Unity
         {
             Racer racer = Find(racerId);
             if (racer == null) return;
-            racer.ImpactUntil = racer.OilUntil = 0;
+            racer.ImpactUntil = racer.OilUntil = racer.SpinnerSlipUntil = 0;
             racer.SafeUntil = SimulationTime + CombatTuning.RecoveryGrace;
             if (racer.Vehicle != null) racer.Vehicle.ClearCombatModifiers();
+            for (int i = weapons.Count - 1; i >= 0; i--)
+                if (weapons[i].ShooterId == racerId && weapons[i].Utility?.IsAttachment == true) RemoveWeapon(i);
         }
 
         public void Finish(uint racerId)
         {
             Racer racer = Find(racerId);
             if (racer == null) return;
-            racer.ImpactUntil = racer.OilUntil = racer.SafeUntil = 0;
+            racer.ImpactUntil = racer.OilUntil = racer.SpinnerSlipUntil = racer.SafeUntil = 0;
             if (racer.Vehicle != null) racer.Vehicle.ClearCombatModifiers();
             for (int i = weapons.Count - 1; i >= 0; i--)
-                if (weapons[i].ShooterId == racerId) weapons.RemoveAt(i);
+                if (weapons[i].ShooterId == racerId) RemoveWeapon(i);
             inventory.ClearRacer(racerId);
         }
 
@@ -155,15 +149,30 @@ namespace ReReVolt.Online.Unity
                 racer.Vehicle.ClearCombatModifiers();
             }
             racers.Clear();
-            weapons.Clear();
+            for (int i = weapons.Count - 1; i >= 0; i--) RemoveWeapon(i);
             SimulationTime = 0;
             HitCount = 0;
             nextWeaponId = nextEventId = 0;
             events.Clear();
         }
 
+        private void RemoveWeapon(int index)
+        {
+            weapons[index].Utility?.SetActive(false);
+            weapons.RemoveAt(index);
+        }
+
         private bool StepWeapon(LiveWeapon weapon, float delta)
         {
+            if (weapon.Utility != null)
+            {
+                if (!weapon.Utility.Step(delta)) return false;
+                weapon.Position = weapon.Utility.Position;
+                weapon.Direction = weapon.Utility.Direction;
+                weapon.Age = weapon.Utility.Age;
+                return StepUtility(weapon);
+            }
+
             if (weapon.Flight == null)
             {
                 weapon.Age += delta;
@@ -177,11 +186,29 @@ namespace ReReVolt.Online.Unity
             if (flying && contact == null) return true;
 
             Racer target = contact != null ? Find(contact.attachedRigidbody) : null;
-            bool accepted = target != null && (weapon.Kind != WeaponKind.Spinner || flying) && TryHit(weapon, target);
+            bool accepted = target != null && TryHit(weapon, target);
             DrivingCombatEventKind kind = contact == null ? DrivingCombatEventKind.FuseExpired :
                 accepted ? DrivingCombatEventKind.Hit : DrivingCombatEventKind.WorldImpact;
             Record(weapon, accepted ? target.Id : 0, point, kind);
             return flying;
+        }
+
+        private bool StepUtility(LiveWeapon weapon)
+        {
+            int count = weapon.Utility.QueryContacts(overlaps);
+            if (count == 0 || count == overlaps.Length) return true;
+            foreach (Racer racer in racers)
+                for (int i = 0; i < count; i++)
+                {
+                    Collider contact = overlaps[i];
+                    if (contact == null || contact.attachedRigidbody != racer.Body || !CanHit(racer) ||
+                        !weapon.Utility.TryBump(contact)) continue;
+                    HitCount++;
+                    Record(weapon, racer.Id, contact.ClosestPoint(weapon.Position), DrivingCombatEventKind.Hit);
+                    if (weapon.Utility.ConsumesOnHit) return false;
+                    break;
+                }
+            return true;
         }
 
         private bool StepOil(LiveWeapon weapon)
@@ -233,9 +260,12 @@ namespace ReReVolt.Online.Unity
                 Kind = DrivingCombatEventKind.WallGrind, Position = new WorldVector(point.x, point.y, point.z) });
         }
 
+        private bool CanHit(Racer target) => !target.Progress.IsFinished && target.Vehicle != null &&
+            target.Vehicle.isActiveAndEnabled && SimulationTime >= target.SafeUntil;
+
         private bool TryHit(LiveWeapon weapon, Racer target)
         {
-            if (target.Progress.IsFinished || target.Vehicle == null || SimulationTime < target.SafeUntil) return false;
+            if (!CanHit(target)) return false;
             if (weapon.Kind == WeaponKind.Bolt)
             {
                 target.ImpactUntil = SimulationTime + BoltImpactResponse.DisruptionSeconds;
@@ -244,9 +274,8 @@ namespace ReReVolt.Online.Unity
             }
             else if (weapon.Kind == WeaponKind.Spinner)
             {
-                if (!weapon.Flight.TryDisrupt(target.Body)) return false;
-                target.Body.linearVelocity = BoltImpactResponse.VelocityAfterHit(target.Body.linearVelocity,
-                    CombatTuning.SpinnerSpeedLoss);
+                if (!weapon.Flight.TryBump(target.Body)) return false;
+                target.SpinnerSlipUntil = SimulationTime + CombatTuning.SpinnerGripDuration;
             }
             else target.OilUntil = SimulationTime + CombatTuning.OilDuration;
             ApplyModifiers(target);
@@ -259,7 +288,10 @@ namespace ReReVolt.Online.Unity
             if (racer.Vehicle == null) return;
             bool oil = SimulationTime < racer.OilUntil;
             bool impact = SimulationTime < racer.ImpactUntil;
-            racer.Vehicle.SetCombatModifiers(oil ? CombatTuning.OilGripMultiplier : 1f,
+            bool spinnerSlip = SimulationTime < racer.SpinnerSlipUntil;
+            float grip = Mathf.Min(oil ? CombatTuning.OilGripMultiplier : 1f,
+                spinnerSlip ? CombatTuning.SpinnerGripMultiplier : 1f);
+            racer.Vehicle.SetCombatModifiers(grip,
                 impact ? BoltImpactResponse.MotorMultiplier : oil ? CombatTuning.OilMotorMultiplier : 1f,
                 Mathf.Min(impact ? CombatTuning.BoltSteeringMultiplier : 1f, oil ? CombatTuning.OilSteeringMultiplier : 1f));
         }

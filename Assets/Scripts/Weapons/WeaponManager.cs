@@ -45,7 +45,7 @@ namespace Weapons
             internal VehicleRecovery Recovery;
             internal RacerState Racer;
             internal int Slot;
-            internal double ImpactUntil, OilUntil, SafeUntil;
+            internal double ImpactUntil, OilUntil, SpinnerSlipUntil, SafeUntil;
             internal Action OnRecovered;
             internal GameObject Feedback;
         }
@@ -306,38 +306,35 @@ namespace Weapons
             PlayerCombat state = players[player.PlayerIndex];
             if (state == null || state.Player != player || !CanParticipate(state) ||
                 !state.Inventory.CanFire(SimulationTime) || liveWeapons.Count >= maximumLiveWeapons) return;
-            Transform car = player.Vehicle.transform;
-            Vector3 forward = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
-            if (forward.sqrMagnitude < .5f) return;
             WeaponKind kind = state.Inventory.Held;
-            Vector3 position;
-            Vector3 direction;
-            TrackProjectileFlight flight = null;
-            if (kind != WeaponKind.Oil)
-            {
-                flight = kind == WeaponKind.Spinner
-                    ? TrackProjectileFlight.CreateSpinner(car, forward, drivableMask)
-                    : new TrackProjectileFlight(car, forward, drivableMask, projectileRadius,
-                        projectileSpeed, projectileLifetime);
-                position = flight.Position;
-                direction = flight.Direction;
-            }
-            else if (!CombatWeaponPlacement.TryResolveOil(car, forward, drivableMask, oilRadius,
-                out position, out direction))
-                return;
+            if (WeaponCatalog.AttachesToCar(kind))
+                foreach (LiveCombatWeapon active in liveWeapons)
+                    if (active != null && active.Kind == kind && active.Shooter == player) return;
+
+            if (!CombatWeaponPlacement.TryPrepare(player.Vehicle, kind, drivableMask, out CombatWeaponLaunch launch,
+                projectileRadius, projectileSpeed, projectileLifetime, oilRadius)) return;
             if (!state.Inventory.TryFire(SimulationTime, fireCooldown, out kind)) return;
-            GameObject weaponObject = new GameObject(kind == WeaponKind.Spinner ? "Live Spinner" : kind == WeaponKind.Bolt ? "Live Firework" : "Live Oil");
+
+            string label = kind switch
+            {
+                WeaponKind.Bolt => "Firework",
+                WeaponKind.Oil => "Oil",
+                WeaponKind.Spinner => "Spinner",
+                _ => CombatLabels.Name(kind)
+            };
+            GameObject weaponObject = new GameObject("Live " + label);
             weaponObject.transform.SetParent(combatRoot.transform, false);
-            weaponObject.transform.SetPositionAndRotation(position, CombatWeaponArt.LiveRotation(kind, direction));
+            weaponObject.transform.SetPositionAndRotation(launch.Position,
+                CombatWeaponArt.LiveRotation(kind, launch.Direction));
             LiveCombatWeapon weapon = weaponObject.AddComponent<LiveCombatWeapon>();
-            weapon.Initialize(this, player, kind, direction, flight, oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
+            weapon.Initialize(this, player, kind, launch, oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
             liveWeapons.Add(weapon);
             weapon.SetMotionPart(Art.BuildLive(weapon.transform, kind, oilRadius));
-            if (flight != null)
+            if (launch.Flight != null || weapon.IsAttachment)
                 weaponObject.AddComponent<NearCameraPresentationOccludable>()
                     .Configure(NearCameraOcclusionKind.CombatOrPickup, player.Vehicle.transform);
             PublishSlot(state);
-            PublishWeaponSpawned(new WeaponSpawnedPresentationPayload(weapon, player, kind, position, direction));
+            PublishWeaponSpawned(new WeaponSpawnedPresentationPayload(weapon, player, kind, launch.Position, launch.Direction));
             WeaponFired?.Invoke(player, kind);
         }
 
@@ -373,14 +370,14 @@ namespace Weapons
 
         private void StepDisruption(RacerCombat state, float delta)
         {
-            if (state?.Vehicle == null || (state.ImpactUntil == 0 && state.OilUntil == 0)) return;
+            if (state?.Vehicle == null ||
+                (state.ImpactUntil == 0 && state.OilUntil == 0 && state.SpinnerSlipUntil == 0)) return;
             if (SimulationTime >= state.OilUntil && SimulationTime >= state.ImpactUntil)
             {
                 state.ImpactUntil = state.OilUntil = 0;
-                state.Vehicle.ClearCombatModifiers();
                 ReleaseDisruptionFeedback(state);
-                return;
             }
+            if (SimulationTime >= state.SpinnerSlipUntil) state.SpinnerSlipUntil = 0;
             ApplyCombatModifiers(state);
             if (state.Feedback != null) state.Feedback.transform.Rotate(Vector3.up, 180f * delta);
         }
@@ -395,8 +392,14 @@ namespace Weapons
             Rigidbody body = collider.attachedRigidbody;
             if (source.Kind == WeaponKind.Spinner)
             {
-                if (!source.TryDisrupt(body)) return false;
-                body.linearVelocity = BoltImpactResponse.VelocityAfterHit(body.linearVelocity, CombatTuning.SpinnerSpeedLoss);
+                if (!source.TryBump(body)) return false;
+                state.SpinnerSlipUntil = SimulationTime + CombatTuning.SpinnerGripDuration;
+                ApplyCombatModifiers(state);
+            }
+            else if (source.Kind == WeaponKind.PoolNoodle || source.Kind == WeaponKind.DecoyBox)
+            {
+                if (!source.TryUtilityBump(collider)) return false;
+                ShowBurst(collider.ClosestPoint(source.Position), source.Kind);
             }
             else
             {
@@ -430,7 +433,9 @@ namespace Weapons
         {
             bool oil = SimulationTime < state.OilUntil;
             bool impact = SimulationTime < state.ImpactUntil;
-            state.Vehicle.SetCombatModifiers(oil ? oilGripMultiplier : 1f,
+            bool spinnerSlip = SimulationTime < state.SpinnerSlipUntil;
+            float grip = Mathf.Min(oil ? oilGripMultiplier : 1f, spinnerSlip ? CombatTuning.SpinnerGripMultiplier : 1f);
+            state.Vehicle.SetCombatModifiers(grip,
                 impact ? impactMotorMultiplier : oil ? oilMotorMultiplier : 1f,
                 Mathf.Min(impact ? impactSteeringMultiplier : 1f, oil ? oilSteeringMultiplier : 1f));
         }
@@ -467,11 +472,15 @@ namespace Weapons
         {
             ClearDisruption(state);
             state.SafeUntil = SimulationTime + recoveryGrace;
+            if (state is PlayerCombat player)
+                for (int i = liveWeapons.Count - 1; i >= 0; i--)
+                    if (liveWeapons[i] != null && liveWeapons[i].IsAttachment && liveWeapons[i].Shooter == player.Player)
+                        RemoveWeapon(i);
         }
 
         private void ClearDisruption(RacerCombat state)
         {
-            state.ImpactUntil = state.OilUntil = state.SafeUntil = 0;
+            state.ImpactUntil = state.OilUntil = state.SpinnerSlipUntil = state.SafeUntil = 0;
             if (state.Vehicle != null) state.Vehicle.ClearCombatModifiers();
             ReleaseDisruptionFeedback(state);
         }
@@ -501,6 +510,7 @@ namespace Weapons
             LiveCombatWeapon weapon = liveWeapons[index];
             if (weapon != null)
             {
+                weapon.Release();
                 PublishWeaponRemoved(weapon);
                 UnregisterVisualTree(weapon.gameObject);
                 weapon.gameObject.SetActive(false);

@@ -131,6 +131,48 @@ namespace Tests.PlayMode
         }
 
         [Test]
+        public void BatteryLaunchUsesABoundedDashPoolAndDecoyPlacementStaysQuiet()
+        {
+            WeaponSpawnedPresentationPayload decoy = new(null, null, WeaponKind.DecoyBox,
+                Vector3.zero, Vector3.forward);
+            Assert.That(vfx.TryPresentWeaponSpawned(decoy), Is.False);
+            Assert.That(vfx.GetPoolMetrics(RaceVfxFamily.DecoyImpact).Requests, Is.Zero);
+
+            WeaponSpawnedPresentationPayload battery = new(null, null, WeaponKind.BatteryPack,
+                Vector3.zero, Vector3.forward);
+            var dash = RaceVfxFamily.BatteryDash;
+            int cap = vfx.GetPoolMetrics(dash).HardActiveCap;
+            for (int i = 0; i < cap; i++)
+                Assert.That(vfx.TryPresentWeaponSpawned(battery), Is.True);
+            Assert.That(vfx.TryPresentWeaponSpawned(battery), Is.False);
+            Assert.That(vfx.GetPoolMetrics(dash).Active, Is.EqualTo(cap));
+
+            vfx.SetDensity(VfxDensityLevel.Reduced);
+            style.SetMode(VisualStyleMode.FullInk);
+            Assert.That(vfx.TryPresentWeaponSpawned(battery), Is.True);
+            Assert.That(vfx.GetActiveElementCount(dash), Is.EqualTo(1));
+            Transform effectRoot = root.transform.Find("LocalRace_PooledVfx");
+            Assert.That(effectRoot.GetComponentsInChildren<MeshRenderer>().Length, Is.EqualTo(2),
+                "The one visible spark retains its outline, and hidden sparks retain no outlines.");
+        }
+
+        [TestCase(WeaponKind.PoolNoodle, RaceVfxFamily.NoodleImpact)]
+        [TestCase(WeaponKind.DecoyBox, RaceVfxFamily.DecoyImpact)]
+        public void OnlyAcceptedContactsPresentWeaponFragments(WeaponKind weapon, RaceVfxFamily family)
+        {
+            WeaponResolvedPresentationPayload rejected = new(null, null, null, weapon,
+                Vector3.zero, Vector3.forward, null, false);
+            Assert.That(vfx.TryPresentWeaponResolved(rejected), Is.False);
+            Assert.That(vfx.GetPoolMetrics(family).Requests, Is.Zero);
+
+            WeaponResolvedPresentationPayload hit = new(null, null, null, weapon,
+                Vector3.zero, Vector3.forward, surfaceCollider, true);
+            Assert.That(vfx.TryPresentWeaponResolved(hit), Is.True);
+            Assert.That(vfx.GetPoolMetrics(family).Active, Is.EqualTo(1));
+            Assert.That(vfx.GetPoolMetrics(RaceVfxFamily.OilImpact).Requests, Is.Zero);
+        }
+
+        [Test]
         public void DisablingOwnerRestoresLegacyBurstsAndReenableReacquiresOwnership()
         {
             MethodInfo showBurst = typeof(WeaponManager).GetMethod("ShowBurst",
@@ -163,6 +205,9 @@ namespace Tests.PlayMode
                                       LocalRaceVfxPresentation.BoltImpactWarmCapacity +
                                       LocalRaceVfxPresentation.OilImpactWarmCapacity +
                                       LocalRaceVfxPresentation.SpinnerImpactCapacity +
+                                      LocalRaceVfxPresentation.BatteryDashCapacity +
+                                      LocalRaceVfxPresentation.NoodleImpactCapacity +
+                                      LocalRaceVfxPresentation.DecoyImpactCapacity +
                                       LocalRaceVfxPresentation.CueWarmCapacity;
             Assert.That(vfx.RegisteredSourceRendererCount,
                 Is.EqualTo(expectedWarmEntries * LocalRaceVfxPresentation.RenderersPerEntry));

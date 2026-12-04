@@ -4,7 +4,8 @@ using Weapons;
 
 namespace AudioPresentation
 {
-    public enum AudioRecipe { Engine, Tone, HarmonicTone, Noise, Weapon }
+    public enum AudioRecipe { Engine, Tone, HarmonicTone, Noise, Weapon, Ambience }
+    public enum VenueAmbience { Workshop, Rooftop, Market, Patio, Forest }
 
     /// <summary>Authored immutable recipe and mix bounds. All cues use the accepted central 2D policy.</summary>
     public readonly struct AudioCueDefinition
@@ -70,7 +71,19 @@ namespace AudioPresentation
             D(AudioRecipe.HarmonicTone, .32f, 340, 1020, .18f, .95f, .02f, .03f, .3f, 3, 25), // Recovery
             D(AudioRecipe.Noise, .32f, 135, 135, .08f, .18f, .08f, .1f, 8f, 0, 26), // ClubAmbience
             D(AudioRecipe.Weapon, .16f, 820, 1450, .22f, .85f, .045f, .035f, .08f, 2, 27), // SpinnerLaunch
-            D(AudioRecipe.Weapon, .11f, 1480, 660, .28f, .8f, .1f, .05f, .045f, 2, 28) // SpinnerBounce
+            D(AudioRecipe.Weapon, .11f, 1480, 660, .28f, .8f, .1f, .05f, .045f, 2, 28), // SpinnerBounce
+            D(AudioRecipe.Weapon, .30f, 245, 1920, .23f, .86f, .04f, .04f, .12f, 2, 29), // BatteryActivate
+            D(AudioRecipe.Weapon, .20f, 750, 240, .18f, .76f, .06f, .04f, .1f, 2, 30), // NoodleDeploy
+            D(AudioRecipe.Weapon, .16f, 270, 115, .26f, .84f, .05f, .04f, .09f, 2, 31), // NoodleHit
+            D(AudioRecipe.Weapon, .13f, 405, 210, .15f, .46f, .05f, .04f, .1f, 2, 32), // DecoyDrop
+            D(AudioRecipe.Weapon, .18f, 320, 135, .23f, .87f, .05f, .04f, .1f, 2, 33), // DecoyBurst
+            D(AudioRecipe.Noise, .18f, 95, 95, .21f, .62f, .07f, .06f, .18f, 2, 34), // Landing
+            D(AudioRecipe.Noise, .17f, 1260, 1260, .12f, .5f, .12f, .07f, .16f, 1, 35), // WallScrape
+            D(AudioRecipe.Ambience, .5f, 0, 0, .29f, .26f, .03f, .08f, 6f, 0, 36), // Rooftop wind and city rumble
+            D(AudioRecipe.Ambience, .5f, 0, 0, .28f, .24f, .02f, .07f, 6f, 0, 37), // Market refrigeration
+            D(AudioRecipe.Ambience, .5f, 0, 0, .29f, .27f, .05f, .09f, 6f, 0, 38), // Patio breeze and crockery
+            D(AudioRecipe.Ambience, .5f, 0, 0, .26f, .22f, .07f, .08f, 6f, 0, 39), // Forest wind and birds
+            D(AudioRecipe.HarmonicTone, .25f, 750, 1110, .16f, .7f, 0, 0, .2f, 3, 40) // FinalLap
         };
 
         private static AudioCueDefinition D(AudioRecipe recipe, float duration, float start, float end,
@@ -82,6 +95,9 @@ namespace AudioPresentation
         {
             WeaponKind.Bolt => AudioCueId.BoltLaunch,
             WeaponKind.Spinner => AudioCueId.SpinnerLaunch,
+            WeaponKind.BatteryPack => AudioCueId.BatteryActivate,
+            WeaponKind.PoolNoodle => AudioCueId.NoodleDeploy,
+            WeaponKind.DecoyBox => AudioCueId.DecoyDrop,
             _ => AudioCueId.OilDrop
         };
 
@@ -89,6 +105,9 @@ namespace AudioPresentation
         {
             WeaponKind.Bolt => AudioCueId.BoltHit,
             WeaponKind.Spinner => AudioCueId.SpinnerBounce,
+            WeaponKind.BatteryPack => AudioCueId.Count,
+            WeaponKind.PoolNoodle => AudioCueId.NoodleHit,
+            WeaponKind.DecoyBox => AudioCueId.DecoyBurst,
             _ => AudioCueId.OilHit
         };
 

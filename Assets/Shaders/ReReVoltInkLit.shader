@@ -38,6 +38,10 @@ Shader "ReReVolt/InkLit"
         TEXTURE2D(_EmissionMap);
         SAMPLER(sampler_EmissionMap);
 
+        float _VenueInkHasFill;
+        float4 _VenueInkFillPositions[5];
+        half4 _VenueInkFillColors[5];
+
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor;
@@ -83,6 +87,7 @@ Shader "ReReVolt/InkLit"
                 half3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
+                half3 fixtureFill : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -100,6 +105,18 @@ Shader "ReReVolt/InkLit"
                 output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.fogFactor = ComputeFogFactor(positionInputs.positionCS.z);
+                // The stylized fixture tint is diffuse and evaluated once per vertex.
+                if (_VenueInkHasFill > 0.5)
+                {
+                    [unroll] for (int i = 0; i < 5; i++)
+                    {
+                        float4 fixture = _VenueInkFillPositions[i];
+                        float3 delta = fixture.xyz - output.positionWS;
+                        half weight = saturate(1.0 - dot(delta, delta) * fixture.w);
+                        output.fixtureFill += _VenueInkFillColors[i].rgb * (weight * weight);
+                    }
+                    output.fixtureFill = min(output.fixtureFill, half3(.32h, .32h, .32h));
+                }
                 return output;
             }
 
@@ -112,7 +129,7 @@ Shader "ReReVolt/InkLit"
                 half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
-                half3 ambient = max(SampleSH(normalWS), _AmbientFloor.xxx);
+                half3 ambient = max(SampleSH(normalWS), _AmbientFloor.xxx) + input.fixtureFill;
                 if (_MenuStudioLight > 0.5h)
                 {
                     mainLight.direction = normalize(half3(0.36h, 0.84h, 0.42h));

@@ -173,6 +173,75 @@ namespace Tests.PlayMode
             Object.DestroyImmediate(other);
         }
 
+        [Test]
+        public void ProxyCameraRespectsAnAuthoredBoxWithClientPhysicsDisabled()
+        {
+            GameObject track = new("Visual Track");
+            GameObject wall = new("Back Wall");
+            GameObject proxy = new("Proxy Car");
+            GameObject rig = new("Chase Rig");
+            try
+            {
+                wall.transform.SetParent(track.transform);
+                wall.transform.position = new Vector3(0f, 1.5f, -2f);
+                BoxCollider blocker = wall.AddComponent<BoxCollider>();
+                blocker.size = new Vector3(5f, 3f, .4f);
+                CameraObstacleMap map = CameraObstacleMap.Capture(track.transform);
+                blocker.enabled = false;
+
+                rig.AddComponent<Camera>();
+                ChaseCamera chase = rig.AddComponent<ChaseCamera>();
+                chase.SetObstacleMap(map);
+                chase.Initialize(proxy.transform);
+
+                Assert.That(rig.transform.position.z, Is.InRange(-1.65f, -1.2f));
+                Assert.That(blocker.enabled, Is.False);
+                Assert.That(proxy.GetComponent<Rigidbody>(), Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(rig);
+                Object.DestroyImmediate(proxy);
+                Object.DestroyImmediate(track);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ProxyCameraSeparatesSpeedBandsAndRespectsMotionOff()
+        {
+            GameObject proxy = new("Camera Speed Sample");
+            GameObject rig = new("Speed Response Camera");
+            proxy.transform.position = Vector3.up * 1000f;
+            Camera camera = rig.AddComponent<Camera>();
+            camera.enabled = false;
+            ChaseCamera chase = rig.AddComponent<ChaseCamera>();
+            chase.Initialize(proxy.transform);
+            try
+            {
+                chase.SetRemoteMotion(Vector3.forward * (40f / 3.6f));
+                yield return new WaitForSecondsRealtime(.7f);
+                float slowFov = camera.fieldOfView;
+                chase.SetRemoteMotion(Vector3.forward * (80f / 3.6f));
+                yield return new WaitForSecondsRealtime(.7f);
+                float mediumFov = camera.fieldOfView;
+                chase.SetRemoteMotion(Vector3.forward * (120f / 3.6f));
+                yield return new WaitForSecondsRealtime(.7f);
+
+                Assert.That(slowFov, Is.GreaterThan(chase.BaselineFieldOfView));
+                Assert.That(mediumFov - slowFov, Is.GreaterThan(2f));
+                Assert.That(camera.fieldOfView - mediumFov, Is.GreaterThan(2f));
+                chase.SetMotionLevel(PresentationResponseLevel.Off);
+                yield return null;
+                Assert.That(camera.fieldOfView, Is.EqualTo(chase.BaselineFieldOfView));
+                Assert.That(proxy.transform.position, Is.EqualTo(Vector3.up * 1000f));
+            }
+            finally
+            {
+                Object.Destroy(rig);
+                Object.Destroy(proxy);
+            }
+        }
+
         [UnityTest]
         public IEnumerator PauseAndGridResetClearCameraCompositionWithoutWritingVehicleAuthority()
         {

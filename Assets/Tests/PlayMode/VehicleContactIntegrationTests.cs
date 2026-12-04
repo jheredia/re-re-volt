@@ -100,6 +100,54 @@ namespace Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator FastLandingSettlesWithoutLosingSteeringOrMomentum()
+        {
+            Vector3 road = Vector3.up * 100f;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = road - Vector3.up * .5f;
+            floor.transform.localScale = new Vector3(80f, 1f, 100f);
+            GameObject car = PrototypeVehicleFactory.Create(new Pose(road + Vector3.up * 1.8f, Quaternion.identity));
+            try
+            {
+                var vehicle = car.GetComponent<VehicleController>();
+                var body = car.GetComponent<Rigidbody>();
+                var wheels = car.GetComponentsInChildren<WheelCollider>();
+                vehicle.ThrottleInput = 1f;
+                body.linearVelocity = new Vector3(0f, -2f, 15f);
+                Physics.SyncTransforms();
+
+                float highestAfterContact = float.NegativeInfinity;
+                float contactHeight = 0f;
+                int landingSteps = 0;
+                for (int i = 0; i < 100 && landingSteps < 30; i++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    bool grounded = System.Array.Exists(wheels, wheel => wheel.isGrounded);
+                    if (landingSteps == 0 && !grounded) continue;
+                    if (landingSteps == 0)
+                    {
+                        contactHeight = body.position.y;
+                        vehicle.SteerInput = .5f;
+                    }
+                    landingSteps++;
+                    highestAfterContact = Mathf.Max(highestAfterContact, body.position.y);
+                }
+
+                Assert.That(landingSteps, Is.EqualTo(30), "The jump must reach the road.");
+                Assert.That(highestAfterContact - contactHeight, Is.LessThan(.25f), "Suspension rebound height.");
+                Assert.That(System.Array.FindAll(wheels, wheel => wheel.isGrounded).Length, Is.GreaterThanOrEqualTo(2));
+                Assert.That(Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up).magnitude, Is.GreaterThan(10f));
+                Assert.That(Vector3.SignedAngle(Vector3.forward,
+                    Vector3.ProjectOnPlane(car.transform.forward, Vector3.up), Vector3.up), Is.GreaterThan(5f));
+            }
+            finally
+            {
+                Object.Destroy(car);
+                Object.Destroy(floor);
+            }
+        }
+
         private static bool Overlaps(BoxCollider first, BoxCollider second, Vector3 offset)
         {
             return Physics.ComputePenetration(first, first.transform.position, first.transform.rotation,

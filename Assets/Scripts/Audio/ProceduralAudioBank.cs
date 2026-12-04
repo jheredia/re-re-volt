@@ -32,6 +32,18 @@ namespace AudioPresentation
         ClubAmbience,
         SpinnerLaunch,
         SpinnerBounce,
+        BatteryActivate,
+        NoodleDeploy,
+        NoodleHit,
+        DecoyDrop,
+        DecoyBurst,
+        Landing,
+        WallScrape,
+        RooftopAmbience,
+        MarketAmbience,
+        PatioAmbience,
+        ForestAmbience,
+        FinalLap,
         Count
     }
 
@@ -57,6 +69,7 @@ namespace AudioPresentation
                         AudioRecipe.Noise => CreateNoiseBurst(label, cue.Duration, cue.StartFrequency,
                             cue.Amplitude, cue.Seed),
                         AudioRecipe.Weapon => CreateWeaponCue((AudioCueId)i, label, cue),
+                        AudioRecipe.Ambience => CreateVenueCue((AudioCueId)i, label, cue),
                         _ => CreateTone(label, cue.Duration, cue.StartFrequency, cue.EndFrequency,
                             cue.Amplitude, cue.Recipe == AudioRecipe.HarmonicTone)
                     };
@@ -117,11 +130,43 @@ namespace AudioPresentation
             {
                 float time = (float)i / SampleRate;
                 float phase = time * 82f * Mathf.PI * 2f;
-                // A quiet harmonic pulse reads as a small electric motor without importing an asset.
-                samples[i] = (Mathf.Sin(phase) * .12f + Mathf.Sin(phase * 2f) * .045f +
-                              Mathf.Sin(phase * 4.01f) * .018f) * SeamlessLoopEnvelope(i, sampleCount);
+                // Integer harmonics close the loop exactly at 41 turns, including the higher gear-mesh tones.
+                float commutation = 1f + .09f * Mathf.Sin(time * 12f * Mathf.PI * 2f);
+                samples[i] = (Mathf.Sin(phase) * .075f + Mathf.Sin(phase * 3f) * .035f +
+                    Mathf.Sin(phase * 6f) * .025f + Mathf.Sin(phase * 9f) * .014f) * commutation;
             }
             return CreateClip("RC engine loop", samples);
+        }
+
+        private static AudioClip CreateVenueCue(AudioCueId kind, string name, AudioCueDefinition cue)
+        {
+            int length = Mathf.CeilToInt(SampleRate * cue.Duration);
+            float[] samples = new float[length];
+            float lowNoise = 0f;
+            uint seed = cue.Seed;
+            for (int i = 0; i < length; i++)
+            {
+                seed = seed * 1664525u + 1013904223u;
+                float noise = (seed >> 8) / 8388608f - 1f;
+                lowNoise = Mathf.Lerp(lowNoise, noise, kind == AudioCueId.MarketAmbience ? .03f : .09f);
+                float t = (float)i / SampleRate;
+                float progress = (float)i / length;
+                float cycle = Mathf.PI * 2f * t;
+                float flutter = Mathf.Sin(cycle * 1.7f) * .2f + .8f;
+                float sound = kind switch
+                {
+                    AudioCueId.MarketAmbience => Mathf.Sin(cycle * 59f) * .27f +
+                        Mathf.Sin(cycle * 118f) * .13f + lowNoise * .42f,
+                    AudioCueId.PatioAmbience => lowNoise * .36f +
+                        Mathf.Sin(cycle * 710f) * Mathf.Pow(Mathf.Max(0f, 1f - Mathf.Abs(progress - .45f) * 9f), 3f) * .13f,
+                    AudioCueId.ForestAmbience => lowNoise * .39f + Mathf.Sin(cycle * (960f - t * 75f)) *
+                        Mathf.Pow(Mathf.Max(0f, Mathf.Sin(cycle * 1.65f)), 6f) * .18f,
+                    _ => lowNoise * flutter * .77f + Mathf.Sin(cycle * 91f) * .075f
+                };
+                float envelope = Mathf.Sin(progress * Mathf.PI);
+                samples[i] = sound * envelope * envelope * cue.Amplitude;
+            }
+            return CreateClip(name, samples);
         }
 
         private static AudioClip CreateTone(string name, float duration, float startFrequency,
@@ -193,6 +238,18 @@ namespace AudioPresentation
                         (.58f + .42f * Mathf.Cos(time * 205f)),
                     AudioCueId.SpinnerBounce => .70f * click + (.32f * Mathf.Sin(phase) +
                         .17f * Mathf.Sin(phase * 2.69f)) * Mathf.Exp(-time * 39f),
+                    AudioCueId.BatteryActivate => (.43f * Mathf.Sin(phase + .48f * Mathf.Sin(phase * 2f)) +
+                        .22f * (noise - filteredNoise)) * Mathf.Lerp(.35f, 1f, sweep) *
+                        (.68f + .32f * Mathf.Sin(time * (95f + age * 114f))) + .36f * click,
+                    AudioCueId.NoodleDeploy => .63f * Mathf.Sin(phase + .62f * Mathf.Sin(phase * 1.8f)) *
+                        Mathf.Exp(-age * 2f) + .34f * filteredNoise * Mathf.Sin(age * Mathf.PI),
+                    AudioCueId.NoodleHit => (.72f * Mathf.Sin(phase) + .5f * filteredNoise +
+                        .18f * Mathf.Sin(phase * 2.15f)) * Mathf.Exp(-time * 26f),
+                    AudioCueId.DecoyDrop => (.54f * Mathf.Sin(phase) + .26f * Mathf.Sin(phase * 1.47f) +
+                        .53f * filteredNoise) * Mathf.Exp(-time * 42f) + .22f * click,
+                    AudioCueId.DecoyBurst => (.58f * Mathf.Sin(phase) + .32f * Mathf.Sin(phase * 1.63f)) *
+                        Mathf.Exp(-time * 31f) + .47f * click + .69f * filteredNoise *
+                        Mathf.Exp(-Mathf.Abs(time - .038f) * 75f),
                     _ => 0f
                 };
                 samples[i] = signal * cue.Amplitude * Mathf.Min(1f, time / .003f) *
@@ -221,14 +278,6 @@ namespace AudioPresentation
             float attack = Mathf.Clamp01(normalized / .08f);
             float release = Mathf.Clamp01((1f - normalized) / .28f);
             return attack * release;
-        }
-
-        private static float SeamlessLoopEnvelope(int index, int sampleCount)
-        {
-            const int edgeSamples = 96;
-            if (index < edgeSamples) return (float)index / edgeSamples;
-            int remaining = sampleCount - index - 1;
-            return remaining < edgeSamples ? (float)remaining / edgeSamples : 1f;
         }
     }
 }

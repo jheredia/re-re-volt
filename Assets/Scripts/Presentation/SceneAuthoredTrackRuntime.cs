@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Vehicle;
 
 namespace Presentation
 {
@@ -127,7 +128,7 @@ namespace Presentation
 
         private SceneAuthoredTrackRuntime(Scene loadedScene, TrackAuthoringRoot authoring,
             Transform[] gridAnchors, RaceCheckpoint[] orderedCheckpoints, Vector3[] pickups,
-            VisualStyleController style, Renderer[] registered)
+            VisualStyleController style, Renderer[] registered, CameraObstacleMap cameraObstacles)
         {
             scene = loadedScene;
             Root = authoring.gameObject;
@@ -137,6 +138,7 @@ namespace Presentation
             DrivableMask = authoring.DrivableMask;
             visualStyle = style;
             registeredRenderers = registered;
+            CameraObstacles = cameraObstacles;
         }
 
         public GameObject Root { get; private set; }
@@ -145,6 +147,7 @@ namespace Presentation
         public LayerMask DrivableMask { get; }
         public IReadOnlyList<Vector3> PickupPositions => pickupPositions;
         public AsyncOperation UnloadOperation { get; private set; }
+        public CameraObstacleMap CameraObstacles { get; }
 
         /// <summary>
         /// Loads a scene already included in the player build. Cancellation waits for Unity's
@@ -247,6 +250,8 @@ namespace Presentation
             var pickupPositions = new Vector3[pickup.Length];
             for (int index = 0; index < pickup.Length; index++) pickupPositions[index] = pickup[index].position;
 
+            CameraObstacleMap cameraObstacles = mode == SceneTrackMode.VisualOnly
+                ? CameraObstacleMap.Capture(authoring.transform) : null;
             var registered = new List<Renderer>();
             try
             {
@@ -272,7 +277,7 @@ namespace Presentation
                 }
 
                 return new SceneAuthoredTrackRuntime(loadedScene, authoring, grid, ordered,
-                    pickupPositions, style, registered.ToArray());
+                    pickupPositions, style, registered.ToArray(), cameraObstacles);
             }
             catch
             {

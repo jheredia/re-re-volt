@@ -30,6 +30,7 @@ Shader "ReReVolt/InkOutline"
             #pragma target 2.0
             #pragma vertex OutlineVertex
             #pragma fragment OutlineFragment
+            #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -50,6 +51,7 @@ Shader "ReReVolt/InkOutline"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
+                half fogFactor : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -65,6 +67,7 @@ Shader "ReReVolt/InkOutline"
                 float3 normalWS = normalize(TransformObjectToWorldNormal(extrusionOS));
                 positionWS += normalWS * _OutlineWidth;
                 output.positionCS = TransformWorldToHClip(positionWS);
+                output.fogFactor = ComputeFogFactor(output.positionCS.z);
                 return output;
             }
 
@@ -72,7 +75,7 @@ Shader "ReReVolt/InkOutline"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                return _OutlineColor;
+                return half4(MixFog(_OutlineColor.rgb, input.fogFactor), _OutlineColor.a);
             }
             ENDHLSL
         }

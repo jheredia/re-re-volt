@@ -426,7 +426,7 @@ namespace Tests.PlayMode
         public void Stage8ReadabilityDoesNotMutateStage4GameplayTuningOrPickupPoses()
         {
             AssertPrivateFloat(combat, "fireCooldown", .35f);
-            AssertPrivateFloat(combat, "projectileSpeed", 32f);
+            AssertPrivateFloat(combat, "projectileSpeed", CombatTuning.BoltSpeed);
             AssertPrivateFloat(combat, "projectileLifetime", 3f);
             AssertPrivateFloat(combat, "projectileRadius", .3f);
             AssertPrivateFloat(combat, "impactDuration", BoltImpactResponse.DisruptionSeconds);

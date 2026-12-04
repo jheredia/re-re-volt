@@ -35,6 +35,7 @@ namespace ReReVolt.Online.Unity
         private OnlineInputAuthority input;
         private LobbySnapshot roster;
         private ITrackRuntime track;
+        internal GameObject TrackPresentationRoot => track?.Root;
         private GameObject content;
         private ulong tick, snapshotSequence;
         private int countdown = 3;
