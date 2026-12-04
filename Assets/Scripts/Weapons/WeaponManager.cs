@@ -204,8 +204,11 @@ namespace Weapons
             if (players[player.PlayerIndex] != null) return;
             PlayerCombat state = new()
             {
-                Player = player, Vehicle = player.Vehicle, Racer = player.Racer,
-                Recovery = player.Recovery, Slot = player.PlayerIndex
+                Player = player,
+                Vehicle = player.Vehicle,
+                Racer = player.Racer,
+                Recovery = player.Recovery,
+                Slot = player.PlayerIndex
             };
             WatchRecovery(state);
             players[player.PlayerIndex] = state;
@@ -221,7 +224,10 @@ namespace Weapons
                 !race.TryGetRacer(vehicle.gameObject, out RacerState racer)) return;
             RacerCombat state = new()
             {
-                Vehicle = vehicle, Recovery = recovery, Racer = racer, Slot = players.Length + index
+                Vehicle = vehicle,
+                Recovery = recovery,
+                Racer = racer,
+                Slot = players.Length + index
             };
             bots[index] = state;
             WatchRecovery(state);
