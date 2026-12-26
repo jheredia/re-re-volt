@@ -1,0 +1,18 @@
+{
+  "name": "ReReVolt.Online.Unity",
+  "references": [
+    "ReReVolt.Runtime",
+    "Unity.InputSystem",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI",
+    "Unity.Netcode.Runtime",
+    "Unity.Networking.Transport",
+    "Unity.Services.Core",
+    "Unity.Services.Authentication",
+    "Unity.Services.Multiplayer",
+    "ReReVolt.Online.Contracts",
+    "ReReVolt.RaceRules",
+    "Unity.Collections"
+  ],
+  "autoReferenced": true
+}

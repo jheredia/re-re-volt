@@ -1,0 +1,252 @@
+PATIO_OPENING TrackLab branch-81 fork shortcut piece=100 startKph=18.0 midKph=19.1 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-81 fork shortcut piece=100 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.76 recovery=False
+PATIO_OPENING TrackLab branch-81 fork shortcut piece=100 startKph=85.0 midKph=85.7 farthest=60/61 wallContact=0 lineError=1.23 recovery=False
+PATIO_OPENING TrackLab branch-81 fork shortcut piece=100 startKph=100.0 midKph=100.5 farthest=60/61 wallContact=0 lineError=2.29 recovery=False
+PATIO_OPENING TrackLab branch-81 fork main piece=5 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-81 fork main piece=5 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-81 fork main piece=5 startKph=85.0 midKph=85.7 farthest=52/53 wallContact=0 lineError=0.59 recovery=False
+PATIO_OPENING TrackLab branch-81 fork main piece=5 startKph=100.0 midKph=100.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-81 merge shortcut piece=106 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.51 recovery=False
+PATIO_OPENING TrackLab branch-81 merge shortcut piece=106 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.78 recovery=False
+PATIO_OPENING TrackLab branch-81 merge shortcut piece=106 startKph=85.0 midKph=85.6 farthest=60/61 wallContact=0 lineError=1.59 recovery=False
+PATIO_OPENING TrackLab branch-81 merge shortcut piece=106 startKph=100.0 midKph=100.5 farthest=60/61 wallContact=0 lineError=2.56 recovery=False
+PATIO_OPENING TrackLab branch-81 merge main piece=16 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-81 merge main piece=16 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-81 merge main piece=16 startKph=85.0 midKph=85.7 farthest=52/53 wallContact=0 lineError=0.59 recovery=False
+PATIO_OPENING TrackLab branch-81 merge main piece=16 startKph=100.0 midKph=100.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-88 fork shortcut piece=107 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-88 fork shortcut piece=107 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.76 recovery=False
+PATIO_OPENING TrackLab branch-88 fork shortcut piece=107 startKph=85.0 midKph=85.7 farthest=60/61 wallContact=0 lineError=1.30 recovery=False
+PATIO_OPENING TrackLab branch-88 fork shortcut piece=107 startKph=100.0 midKph=100.5 farthest=60/61 wallContact=0 lineError=2.29 recovery=False
+PATIO_OPENING TrackLab branch-88 fork main piece=23 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-88 fork main piece=23 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-88 fork main piece=23 startKph=85.0 midKph=85.7 farthest=52/53 wallContact=0 lineError=0.59 recovery=False
+PATIO_OPENING TrackLab branch-88 fork main piece=23 startKph=100.0 midKph=100.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-88 merge shortcut piece=114 startKph=18.0 midKph=19.1 farthest=60/61 wallContact=0 lineError=0.52 recovery=False
+PATIO_OPENING TrackLab branch-88 merge shortcut piece=114 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.84 recovery=False
+PATIO_OPENING TrackLab branch-88 merge shortcut piece=114 startKph=85.0 midKph=85.7 farthest=60/61 wallContact=0 lineError=1.68 recovery=False
+PATIO_OPENING TrackLab branch-88 merge shortcut piece=114 startKph=100.0 midKph=100.7 farthest=60/61 wallContact=0 lineError=2.30 recovery=False
+PATIO_OPENING TrackLab branch-88 merge main piece=34 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.93 recovery=False
+PATIO_OPENING TrackLab branch-88 merge main piece=34 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.91 recovery=False
+PATIO_OPENING TrackLab branch-88 merge main piece=34 startKph=85.0 midKph=85.8 farthest=52/53 wallContact=0 lineError=0.94 recovery=False
+PATIO_OPENING TrackLab branch-88 merge main piece=34 startKph=100.0 midKph=100.7 farthest=53/53 wallContact=0 lineError=0.90 recovery=False
+PATIO_OPENING TrackLab branch-96 fork shortcut piece=115 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-96 fork shortcut piece=115 startKph=70.0 midKph=70.9 farthest=60/61 wallContact=0 lineError=1.45 recovery=False
+PATIO_OPENING TrackLab branch-96 fork shortcut piece=115 startKph=85.0 midKph=85.7 farthest=60/61 wallContact=0 lineError=2.22 recovery=False
+PATIO_OPENING TrackLab branch-96 fork shortcut piece=115 startKph=100.0 midKph=100.4 farthest=60/61 wallContact=0 lineError=3.30 recovery=False
+PATIO_OPENING TrackLab branch-96 fork main piece=43 startKph=18.0 midKph=18.9 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-96 fork main piece=43 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-96 fork main piece=43 startKph=85.0 midKph=85.7 farthest=52/53 wallContact=0 lineError=0.59 recovery=False
+PATIO_OPENING TrackLab branch-96 fork main piece=43 startKph=100.0 midKph=100.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-96 merge shortcut piece=122 startKph=18.0 midKph=18.9 farthest=60/61 wallContact=0 lineError=0.50 recovery=False
+PATIO_OPENING TrackLab branch-96 merge shortcut piece=122 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.99 recovery=False
+PATIO_OPENING TrackLab branch-96 merge shortcut piece=122 startKph=85.0 midKph=85.6 farthest=60/61 wallContact=0 lineError=1.92 recovery=False
+PATIO_OPENING TrackLab branch-96 merge shortcut piece=122 startKph=100.0 midKph=100.5 farthest=60/61 wallContact=0 lineError=3.55 recovery=False
+PATIO_OPENING TrackLab branch-96 merge main piece=55 startKph=18.0 midKph=18.9 farthest=52/53 wallContact=0 lineError=0.93 recovery=False
+PATIO_OPENING TrackLab branch-96 merge main piece=55 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.91 recovery=False
+PATIO_OPENING TrackLab branch-96 merge main piece=55 startKph=85.0 midKph=85.8 farthest=52/53 wallContact=0 lineError=0.94 recovery=False
+PATIO_OPENING TrackLab branch-96 merge main piece=55 startKph=100.0 midKph=100.7 farthest=53/53 wallContact=0 lineError=0.90 recovery=False
+PATIO_SEAM TrackLab 1/2 start-straight/straight-32m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=22 tilt=5.9 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 1/2 start-straight/straight-32m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 1/2 start-straight/straight-32m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 1/2 start-straight/straight-32m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 1/2 start-straight/straight-32m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=22 tilt=5.9 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 1/2 start-straight/straight-32m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 3/4 straight-24m/straight-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 3/4 straight-24m/straight-24m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 3/4 straight-24m/straight-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 3/4 straight-24m/straight-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 3/4 straight-24m/straight-24m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=6.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 3/4 straight-24m/straight-24m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 5/6 straight-24m/corner-left-boulevard level=0 side=-1 startKph=18.0 seamKph=31.7 minKph=24.3 contactFrames=6 tilt=2.7 up=0.0 advance=2.2 result=outside
+PATIO_SEAM TrackLab 5/6 straight-24m/corner-left-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=0.1 contactFrames=37 tilt=0.8 up=0.1 advance=1.9 result=contained
+PATIO_SEAM TrackLab 5/6 straight-24m/corner-left-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 5/6 straight-24m/corner-left-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 5/6 straight-24m/corner-left-boulevard level=0 side=1 startKph=18.0 seamKph=27.2 minKph=24.3 contactFrames=8 tilt=5.9 up=0.1 advance=2.4 result=contained
+PATIO_SEAM TrackLab 5/6 straight-24m/corner-left-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 9/10 straight-24m/straight-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 9/10 straight-24m/straight-24m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 9/10 straight-24m/straight-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 9/10 straight-24m/straight-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 9/10 straight-24m/straight-24m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=6.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 9/10 straight-24m/straight-24m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 18/19 corner-right-boulevard/timber-hump level=0 side=-1 startKph=18.0 seamKph=23.9 minKph=17.3 contactFrames=0 tilt=2.6 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 18/19 corner-right-boulevard/timber-hump level=0 side=-1 startKph=85.0 seamKph=84.1 minKph=83.7 contactFrames=0 tilt=0.8 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 18/19 corner-right-boulevard/timber-hump level=0 side=0 startKph=18.0 seamKph=34.8 minKph=27.4 contactFrames=0 tilt=2.9 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 18/19 corner-right-boulevard/timber-hump level=0 side=0 startKph=85.0 seamKph=85.6 minKph=84.1 contactFrames=0 tilt=0.7 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 18/19 corner-right-boulevard/timber-hump level=0 side=1 startKph=18.0 seamKph=25.3 minKph=25.3 contactFrames=51 tilt=4.7 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 18/19 corner-right-boulevard/timber-hump level=0 side=1 startKph=85.0 seamKph=76.6 minKph=76.6 contactFrames=19 tilt=7.7 up=0.6 advance=2.6 result=contained
+PATIO_SEAM TrackLab 19/20 timber-hump/straight-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 19/20 timber-hump/straight-24m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 19/20 timber-hump/straight-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 19/20 timber-hump/straight-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 19/20 timber-hump/straight-24m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 19/20 timber-hump/straight-24m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 28/29 straight-24m/straight-12m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 28/29 straight-24m/straight-12m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 28/29 straight-24m/straight-12m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 28/29 straight-24m/straight-12m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 28/29 straight-24m/straight-12m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=6.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 28/29 straight-24m/straight-12m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 35/36 straight-12m/corner-right-boulevard level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=8 tilt=6.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 35/36 straight-12m/corner-right-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM TrackLab 35/36 straight-12m/corner-right-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 35/36 straight-12m/corner-right-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 35/36 straight-12m/corner-right-boulevard level=0 side=1 startKph=18.0 seamKph=25.3 minKph=24.8 contactFrames=24 tilt=5.9 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 35/36 straight-12m/corner-right-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 42/43 straight-24m/straight-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 42/43 straight-24m/straight-24m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 42/43 straight-24m/straight-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 42/43 straight-24m/straight-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 42/43 straight-24m/straight-24m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 42/43 straight-24m/straight-24m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 49/50 straight-long/taper level=0 side=-1 startKph=18.0 seamKph=25.3 minKph=24.3 contactFrames=21 tilt=6.3 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 49/50 straight-long/taper level=0 side=-1 startKph=85.0 seamKph=81.1 minKph=81.1 contactFrames=6 tilt=2.0 up=0.0 advance=2.4 result=contained
+PATIO_SEAM TrackLab 49/50 straight-long/taper level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 49/50 straight-long/taper level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 49/50 straight-long/taper level=0 side=1 startKph=18.0 seamKph=24.2 minKph=23.7 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 49/50 straight-long/taper level=0 side=1 startKph=85.0 seamKph=81.1 minKph=81.1 contactFrames=6 tilt=2.1 up=0.0 advance=2.4 result=contained
+PATIO_SEAM TrackLab 60/61 straight-36m/corner-right-boulevard level=0 side=-1 startKph=18.0 seamKph=26.9 minKph=24.3 contactFrames=8 tilt=5.7 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 60/61 straight-36m/corner-right-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 60/61 straight-36m/corner-right-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 60/61 straight-36m/corner-right-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 60/61 straight-36m/corner-right-boulevard level=0 side=1 startKph=18.0 seamKph=25.3 minKph=24.3 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 60/61 straight-36m/corner-right-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.6 result=contained
+PATIO_SEAM TrackLab 62/63 straight-12m/ramp-up-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=23 tilt=6.0 up=0.4 advance=2.3 result=contained
+PATIO_SEAM TrackLab 62/63 straight-12m/ramp-up-24m level=0 side=-1 startKph=85.0 seamKph=84.9 minKph=83.9 contactFrames=0 tilt=1.1 up=0.4 advance=2.7 result=no-wall-contact
+PATIO_SEAM TrackLab 62/63 straight-12m/ramp-up-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=4.9 up=0.4 advance=2.2 result=contained
+PATIO_SEAM TrackLab 62/63 straight-12m/ramp-up-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=1.2 up=0.4 advance=2.2 result=contained
+PATIO_SEAM TrackLab 62/63 straight-12m/ramp-up-24m level=0 side=1 startKph=18.0 seamKph=26.7 minKph=24.8 contactFrames=23 tilt=5.9 up=0.5 advance=2.3 result=contained
+PATIO_SEAM TrackLab 62/63 straight-12m/ramp-up-24m level=0 side=1 startKph=85.0 seamKph=84.9 minKph=83.9 contactFrames=0 tilt=1.1 up=0.4 advance=2.7 result=no-wall-contact
+PATIO_SEAM TrackLab 63/64 ramp-up-24m/straight-36m level=1 side=-1 startKph=18.0 seamKph=26.4 minKph=22.5 contactFrames=19 tilt=7.1 up=0.4 advance=2.2 result=contained
+PATIO_SEAM TrackLab 63/64 ramp-up-24m/straight-36m level=1 side=-1 startKph=85.0 seamKph=81.8 minKph=81.0 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=no-wall-contact
+PATIO_SEAM TrackLab 63/64 ramp-up-24m/straight-36m level=1 side=0 startKph=18.0 seamKph=27.8 minKph=22.9 contactFrames=0 tilt=6.1 up=0.4 advance=2.2 result=contained
+PATIO_SEAM TrackLab 63/64 ramp-up-24m/straight-36m level=1 side=0 startKph=85.0 seamKph=81.9 minKph=81.1 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=contained
+PATIO_SEAM TrackLab 63/64 ramp-up-24m/straight-36m level=1 side=1 startKph=18.0 seamKph=25.6 minKph=22.5 contactFrames=22 tilt=7.4 up=0.4 advance=2.3 result=contained
+PATIO_SEAM TrackLab 63/64 ramp-up-24m/straight-36m level=1 side=1 startKph=85.0 seamKph=81.8 minKph=81.0 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=no-wall-contact
+PATIO_SEAM TrackLab 64/65 straight-36m/gap-jump-canal level=1 side=-1 startKph=18.0 seamKph=27.0 minKph=24.7 contactFrames=22 tilt=6.4 up=0.4 advance=2.3 result=contained
+PATIO_SEAM TrackLab 64/65 straight-36m/gap-jump-canal level=1 side=-1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=1.5 up=0.5 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 64/65 straight-36m/gap-jump-canal level=1 side=0 startKph=18.0 seamKph=32.6 minKph=25.1 contactFrames=0 tilt=5.0 up=0.4 advance=2.4 result=contained
+PATIO_SEAM TrackLab 64/65 straight-36m/gap-jump-canal level=1 side=0 startKph=85.0 seamKph=85.6 minKph=83.9 contactFrames=0 tilt=1.5 up=0.5 advance=2.3 result=contained
+PATIO_SEAM TrackLab 64/65 straight-36m/gap-jump-canal level=1 side=1 startKph=18.0 seamKph=26.4 minKph=24.7 contactFrames=23 tilt=5.6 up=0.3 advance=2.2 result=contained
+PATIO_SEAM TrackLab 64/65 straight-36m/gap-jump-canal level=1 side=1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=1.5 up=0.5 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 66/67 straight-24m/straight-12m level=1 side=-1 startKph=18.0 seamKph=26.9 minKph=24.7 contactFrames=22 tilt=6.3 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 66/67 straight-24m/straight-12m level=1 side=-1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 66/67 straight-24m/straight-12m level=1 side=0 startKph=18.0 seamKph=32.6 minKph=25.1 contactFrames=0 tilt=2.8 up=0.0 advance=2.4 result=contained
+PATIO_SEAM TrackLab 66/67 straight-24m/straight-12m level=1 side=0 startKph=85.0 seamKph=85.6 minKph=83.9 contactFrames=0 tilt=0.6 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 66/67 straight-24m/straight-12m level=1 side=1 startKph=18.0 seamKph=26.6 minKph=24.7 contactFrames=23 tilt=6.2 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 66/67 straight-24m/straight-12m level=1 side=1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 69/70 straight-36m/ramp-down-right-boulevard level=1 side=-1 startKph=18.0 seamKph=26.2 minKph=24.3 contactFrames=22 tilt=5.9 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 69/70 straight-36m/ramp-down-right-boulevard level=1 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.6 result=contained
+PATIO_SEAM TrackLab 69/70 straight-36m/ramp-down-right-boulevard level=1 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.6 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 69/70 straight-36m/ramp-down-right-boulevard level=1 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 69/70 straight-36m/ramp-down-right-boulevard level=1 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=14 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 69/70 straight-36m/ramp-down-right-boulevard level=1 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 74/75 straight-24m/ramp-up-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=22 tilt=5.9 up=0.5 advance=2.2 result=contained
+PATIO_SEAM TrackLab 74/75 straight-24m/ramp-up-24m level=0 side=-1 startKph=85.0 seamKph=84.9 minKph=83.9 contactFrames=0 tilt=1.2 up=0.5 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 74/75 straight-24m/ramp-up-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=5.0 up=0.5 advance=2.3 result=contained
+PATIO_SEAM TrackLab 74/75 straight-24m/ramp-up-24m level=0 side=0 startKph=85.0 seamKph=85.0 minKph=84.0 contactFrames=0 tilt=1.2 up=0.5 advance=2.3 result=contained
+PATIO_SEAM TrackLab 74/75 straight-24m/ramp-up-24m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=22 tilt=6.0 up=0.5 advance=2.2 result=contained
+PATIO_SEAM TrackLab 74/75 straight-24m/ramp-up-24m level=0 side=1 startKph=85.0 seamKph=84.9 minKph=83.9 contactFrames=0 tilt=1.2 up=0.5 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 76/77 straight-36m/gap-jump-lock level=1 side=-1 startKph=18.0 seamKph=27.0 minKph=24.7 contactFrames=22 tilt=6.4 up=0.4 advance=2.3 result=contained
+PATIO_SEAM TrackLab 76/77 straight-36m/gap-jump-lock level=1 side=-1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=1.7 up=0.7 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 76/77 straight-36m/gap-jump-lock level=1 side=0 startKph=18.0 seamKph=32.6 minKph=25.1 contactFrames=0 tilt=5.5 up=0.5 advance=2.4 result=contained
+PATIO_SEAM TrackLab 76/77 straight-36m/gap-jump-lock level=1 side=0 startKph=85.0 seamKph=85.6 minKph=83.9 contactFrames=0 tilt=1.7 up=0.7 advance=2.3 result=contained
+PATIO_SEAM TrackLab 76/77 straight-36m/gap-jump-lock level=1 side=1 startKph=18.0 seamKph=26.4 minKph=24.7 contactFrames=23 tilt=5.6 up=0.4 advance=2.2 result=contained
+PATIO_SEAM TrackLab 76/77 straight-36m/gap-jump-lock level=1 side=1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=1.7 up=0.7 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 78/79 straight-36m/ramp-down-24m level=1 side=-1 startKph=18.0 seamKph=27.0 minKph=24.7 contactFrames=22 tilt=6.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 78/79 straight-36m/ramp-down-24m level=1 side=-1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 78/79 straight-36m/ramp-down-24m level=1 side=0 startKph=18.0 seamKph=32.6 minKph=25.1 contactFrames=0 tilt=2.7 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 78/79 straight-36m/ramp-down-24m level=1 side=0 startKph=85.0 seamKph=85.7 minKph=83.9 contactFrames=0 tilt=0.5 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 78/79 straight-36m/ramp-down-24m level=1 side=1 startKph=18.0 seamKph=26.4 minKph=24.7 contactFrames=23 tilt=5.6 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 78/79 straight-36m/ramp-down-24m level=1 side=1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 80/81 straight-12m/corner-right-boulevard level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=8 tilt=5.9 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 80/81 straight-12m/corner-right-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM TrackLab 80/81 straight-12m/corner-right-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 80/81 straight-12m/corner-right-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 80/81 straight-12m/corner-right-boulevard level=0 side=1 startKph=18.0 seamKph=25.3 minKph=24.8 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 80/81 straight-12m/corner-right-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 83/84 straight-24m/corner-left-boulevard level=0 side=-1 startKph=18.0 seamKph=25.7 minKph=24.3 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 83/84 straight-24m/corner-left-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 83/84 straight-24m/corner-left-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 83/84 straight-24m/corner-left-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 83/84 straight-24m/corner-left-boulevard level=0 side=1 startKph=18.0 seamKph=27.2 minKph=24.3 contactFrames=8 tilt=5.9 up=0.1 advance=2.4 result=contained
+PATIO_SEAM TrackLab 83/84 straight-24m/corner-left-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 91/92 corner-right-boulevard/ramp-up-24m level=0 side=-1 startKph=18.0 seamKph=23.8 minKph=17.3 contactFrames=0 tilt=5.2 up=0.5 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 91/92 corner-right-boulevard/ramp-up-24m level=0 side=-1 startKph=85.0 seamKph=84.0 minKph=83.7 contactFrames=0 tilt=0.8 up=0.6 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 91/92 corner-right-boulevard/ramp-up-24m level=0 side=0 startKph=18.0 seamKph=34.8 minKph=27.4 contactFrames=0 tilt=5.0 up=0.5 advance=2.2 result=contained
+PATIO_SEAM TrackLab 91/92 corner-right-boulevard/ramp-up-24m level=0 side=0 startKph=85.0 seamKph=85.6 minKph=84.1 contactFrames=0 tilt=1.5 up=0.4 advance=2.5 result=contained
+PATIO_SEAM TrackLab 91/92 corner-right-boulevard/ramp-up-24m level=0 side=1 startKph=18.0 seamKph=25.3 minKph=25.3 contactFrames=51 tilt=4.8 up=0.5 advance=2.3 result=contained
+PATIO_SEAM TrackLab 91/92 corner-right-boulevard/ramp-up-24m level=0 side=1 startKph=85.0 seamKph=76.6 minKph=76.6 contactFrames=19 tilt=7.7 up=0.6 advance=2.6 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up-24m/corner-left-boulevard level=1 side=-1 startKph=18.0 seamKph=25.4 minKph=22.5 contactFrames=22 tilt=7.1 up=0.4 advance=2.2 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up-24m/corner-left-boulevard level=1 side=-1 startKph=85.0 seamKph=81.8 minKph=78.7 contactFrames=2 tilt=5.6 up=2.5 advance=2.4 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up-24m/corner-left-boulevard level=1 side=0 startKph=18.0 seamKph=27.8 minKph=22.9 contactFrames=0 tilt=6.1 up=0.4 advance=2.2 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up-24m/corner-left-boulevard level=1 side=0 startKph=85.0 seamKph=81.9 minKph=81.2 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up-24m/corner-left-boulevard level=1 side=1 startKph=18.0 seamKph=26.0 minKph=22.5 contactFrames=11 tilt=7.4 up=0.4 advance=2.3 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up-24m/corner-left-boulevard level=1 side=1 startKph=85.0 seamKph=81.8 minKph=81.1 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=no-wall-contact
+PATIO_SEAM TrackLab 94/95 taper/corner-left-boulevard level=1 side=-1 startKph=18.0 seamKph=27.5 minKph=23.1 contactFrames=25 tilt=6.2 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-boulevard level=1 side=-1 startKph=85.0 seamKph=82.8 minKph=82.7 contactFrames=4 tilt=5.2 up=0.1 advance=2.5 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-boulevard level=1 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-boulevard level=1 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-boulevard level=1 side=1 startKph=18.0 seamKph=28.0 minKph=23.0 contactFrames=13 tilt=6.0 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-boulevard level=1 side=1 startKph=85.0 seamKph=82.9 minKph=82.7 contactFrames=2 tilt=5.5 up=0.1 advance=2.5 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-boulevard/ramp-down-24m level=1 side=-1 startKph=18.0 seamKph=22.7 minKph=22.7 contactFrames=59 tilt=3.1 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-boulevard/ramp-down-24m level=1 side=-1 startKph=85.0 seamKph=77.3 minKph=77.3 contactFrames=16 tilt=9.2 up=0.6 advance=2.3 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-boulevard/ramp-down-24m level=1 side=0 startKph=18.0 seamKph=34.9 minKph=27.4 contactFrames=0 tilt=2.7 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-boulevard/ramp-down-24m level=1 side=0 startKph=85.0 seamKph=85.6 minKph=84.1 contactFrames=0 tilt=0.6 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-boulevard/ramp-down-24m level=1 side=1 startKph=18.0 seamKph=25.3 minKph=18.0 contactFrames=0 tilt=2.0 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 95/96 corner-left-boulevard/ramp-down-24m level=1 side=1 startKph=85.0 seamKph=83.9 minKph=83.7 contactFrames=0 tilt=1.7 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 96/97 ramp-down-24m/corner-right-boulevard level=0 side=-1 startKph=18.0 seamKph=28.5 minKph=25.2 contactFrames=10 tilt=6.4 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 96/97 ramp-down-24m/corner-right-boulevard level=0 side=-1 startKph=85.0 seamKph=82.3 minKph=81.1 contactFrames=0 tilt=11.6 up=0.1 advance=2.6 result=no-wall-contact
+PATIO_SEAM TrackLab 96/97 ramp-down-24m/corner-right-boulevard level=0 side=0 startKph=18.0 seamKph=32.7 minKph=25.0 contactFrames=0 tilt=4.3 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 96/97 ramp-down-24m/corner-right-boulevard level=0 side=0 startKph=85.0 seamKph=82.4 minKph=81.1 contactFrames=0 tilt=11.6 up=0.1 advance=2.7 result=contained
+PATIO_SEAM TrackLab 96/97 ramp-down-24m/corner-right-boulevard level=0 side=1 startKph=18.0 seamKph=26.6 minKph=25.2 contactFrames=22 tilt=6.7 up=0.2 advance=2.3 result=contained
+PATIO_SEAM TrackLab 96/97 ramp-down-24m/corner-right-boulevard level=0 side=1 startKph=85.0 seamKph=82.3 minKph=81.1 contactFrames=2 tilt=11.6 up=0.1 advance=2.5 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=-1 startKph=18.0 seamKph=27.8 minKph=24.3 contactFrames=15 tilt=4.7 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=1 startKph=18.0 seamKph=27.8 minKph=24.3 contactFrames=15 tilt=4.7 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 101/102 straight-12m/s-bend-left-long level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=8 tilt=6.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 101/102 straight-12m/s-bend-left-long level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM TrackLab 101/102 straight-12m/s-bend-left-long level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 101/102 straight-12m/s-bend-left-long level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 101/102 straight-12m/s-bend-left-long level=0 side=1 startKph=18.0 seamKph=25.3 minKph=24.8 contactFrames=25 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 101/102 straight-12m/s-bend-left-long level=0 side=1 startKph=85.0 seamKph=85.0 minKph=82.5 contactFrames=3 tilt=2.1 up=0.0 advance=2.4 result=contained
+PATIO_SEAM TrackLab 103/104 table-passage/s-bend-right-long level=0 side=-1 startKph=18.0 seamKph=25.7 minKph=24.3 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 103/104 table-passage/s-bend-right-long level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=82.6 contactFrames=3 tilt=4.0 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 103/104 table-passage/s-bend-right-long level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 103/104 table-passage/s-bend-right-long level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 103/104 table-passage/s-bend-right-long level=0 side=1 startKph=18.0 seamKph=27.2 minKph=24.3 contactFrames=8 tilt=5.9 up=0.1 advance=2.4 result=contained
+PATIO_SEAM TrackLab 103/104 table-passage/s-bend-right-long level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 108/109 ramp-up/straight-36m level=1 side=-1 startKph=18.0 seamKph=20.8 minKph=19.2 contactFrames=30 tilt=14.6 up=1.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 108/109 ramp-up/straight-36m level=1 side=-1 startKph=85.0 seamKph=80.2 minKph=80.0 contactFrames=0 tilt=13.0 up=5.3 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 108/109 ramp-up/straight-36m level=1 side=0 startKph=18.0 seamKph=24.7 minKph=20.5 contactFrames=0 tilt=13.9 up=1.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 108/109 ramp-up/straight-36m level=1 side=0 startKph=85.0 seamKph=80.3 minKph=80.1 contactFrames=0 tilt=13.0 up=5.3 advance=2.4 result=kick
+PATIO_SEAM TrackLab 108/109 ramp-up/straight-36m level=1 side=1 startKph=18.0 seamKph=20.5 minKph=18.9 contactFrames=34 tilt=13.3 up=1.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 108/109 ramp-up/straight-36m level=1 side=1 startKph=85.0 seamKph=80.2 minKph=80.0 contactFrames=0 tilt=13.0 up=5.3 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 109/110 straight-36m/ramp-down level=1 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 109/110 straight-36m/ramp-down level=1 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=2.1 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 109/110 straight-36m/ramp-down level=1 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=4.0 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 109/110 straight-36m/ramp-down level=1 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=2.1 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 109/110 straight-36m/ramp-down level=1 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 109/110 straight-36m/ramp-down level=1 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=2.1 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 112/113 straight-12m/straight-short level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=21 tilt=6.0 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 112/113 straight-12m/straight-short level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM TrackLab 112/113 straight-12m/straight-short level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 112/113 straight-12m/straight-short level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 112/113 straight-12m/straight-short level=0 side=1 startKph=18.0 seamKph=26.7 minKph=24.8 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 112/113 straight-12m/straight-short level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM TrackLab 116/117 ramp-down-24m/straight-24m level=-1 side=-1 startKph=18.0 seamKph=27.4 minKph=24.5 contactFrames=12 tilt=7.1 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 116/117 ramp-down-24m/straight-24m level=-1 side=-1 startKph=85.0 seamKph=82.1 minKph=81.8 contactFrames=0 tilt=11.4 up=0.1 advance=2.6 result=no-wall-contact
+PATIO_SEAM TrackLab 116/117 ramp-down-24m/straight-24m level=-1 side=0 startKph=18.0 seamKph=30.1 minKph=24.8 contactFrames=0 tilt=3.2 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 116/117 ramp-down-24m/straight-24m level=-1 side=0 startKph=85.0 seamKph=82.2 minKph=81.9 contactFrames=0 tilt=11.4 up=0.1 advance=2.2 result=contained
+PATIO_SEAM TrackLab 116/117 ramp-down-24m/straight-24m level=-1 side=1 startKph=18.0 seamKph=26.5 minKph=24.5 contactFrames=17 tilt=3.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 116/117 ramp-down-24m/straight-24m level=-1 side=1 startKph=85.0 seamKph=82.1 minKph=81.8 contactFrames=0 tilt=11.4 up=0.1 advance=2.6 result=no-wall-contact
+PATIO_SEAM TrackLab 118/119 straight-24m/ramp-up-24m level=-1 side=-1 startKph=18.0 seamKph=25.6 minKph=23.5 contactFrames=18 tilt=5.5 up=0.5 advance=2.2 result=contained
+PATIO_SEAM TrackLab 118/119 straight-24m/ramp-up-24m level=-1 side=-1 startKph=85.0 seamKph=84.1 minKph=84.1 contactFrames=0 tilt=0.7 up=0.5 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 118/119 straight-24m/ramp-up-24m level=-1 side=0 startKph=18.0 seamKph=27.4 minKph=23.5 contactFrames=0 tilt=3.5 up=0.5 advance=2.3 result=contained
+PATIO_SEAM TrackLab 118/119 straight-24m/ramp-up-24m level=-1 side=0 startKph=85.0 seamKph=84.2 minKph=84.1 contactFrames=0 tilt=0.8 up=0.5 advance=2.3 result=contained
+PATIO_SEAM TrackLab 118/119 straight-24m/ramp-up-24m level=-1 side=1 startKph=18.0 seamKph=25.6 minKph=23.5 contactFrames=18 tilt=5.5 up=0.5 advance=2.2 result=contained
+PATIO_SEAM TrackLab 118/119 straight-24m/ramp-up-24m level=-1 side=1 startKph=85.0 seamKph=84.1 minKph=84.1 contactFrames=0 tilt=0.7 up=0.5 advance=2.2 result=no-wall-contact

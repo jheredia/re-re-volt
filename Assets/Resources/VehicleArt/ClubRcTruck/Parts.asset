@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c3c4c7ebd45f47119b774bfb183489f, type: 3}
+  m_Name: Parts
+  m_EditorClassIdentifier: ReReVolt.Runtime::Vehicle.VehicleArtDefinition
+  parts:
+  - Mesh: {fileID: 4300000, guid: a4858eefeeb3042449d7c91fe4867df8, type: 2}
+    Color: {r: 0.86, g: 0.53, b: 0.13, a: 1}
+    TintWithDriver: 1
+  - Mesh: {fileID: 4300000, guid: 73fae80074a404c7faf63a03210cdde6, type: 2}
+    Color: {r: 0.86, g: 0.53, b: 0.13, a: 1}
+    TintWithDriver: 1
+  - Mesh: {fileID: 4300000, guid: c8f0f4494e8d5478b980ad413131a231, type: 2}
+    Color: {r: 0.86, g: 0.53, b: 0.13, a: 1}
+    TintWithDriver: 1
+  - Mesh: {fileID: 4300000, guid: fcd0f8afe84c04f13a7c5be500423214, type: 2}
+    Color: {r: 0.86, g: 0.53, b: 0.13, a: 1}
+    TintWithDriver: 1
+  - Mesh: {fileID: 4300000, guid: 88cea8792653040e8be632e0de94b025, type: 2}
+    Color: {r: 0.86, g: 0.53, b: 0.13, a: 1}
+    TintWithDriver: 1
+  - Mesh: {fileID: 4300000, guid: 68502f5f3225d4f5690e33312941bd43, type: 2}
+    Color: {r: 0.075, g: 0.122, b: 0.137, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: 271949dd8ef8744a78c9fd8bad5df3ee, type: 2}
+    Color: {r: 0.94, g: 0.88, b: 0.71, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: a91eb1ec842034304a85e14e06098403, type: 2}
+    Color: {r: 0.051, g: 0.061, b: 0.06, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: 8f9909eedffa44a5995dc4cd8f76b0d0, type: 2}
+    Color: {r: 0.1, g: 0.12, b: 0.13, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: a898fbd434a94bd39fb48ed2cbc33041, type: 2}
+    Color: {r: 0.56, g: 0.57, b: 0.5, a: 1}
+    TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: f9e3d783638a44239e7b5c627bceaffb, type: 2}
+    Color: {r: 0.53, g: 0.077, b: 0.055, a: 1}
+    TintWithDriver: 0

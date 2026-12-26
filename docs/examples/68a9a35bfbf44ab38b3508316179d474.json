@@ -1,0 +1,156 @@
+{
+    "schemaVersion": 5,
+    "kitVersion": "kit-3",
+    "localId": "68a9a35bfbf44ab38b3508316179d474",
+    "name": "Workshop Loop Trial",
+    "themeId": "workshop",
+    "roadWidth": 7.0,
+    "raceFormat": 1,
+    "legacyCheckpoints": false,
+    "finishPieceId": 7,
+    "activeBranchId": "",
+    "branches": [
+        {
+            "id": "main",
+            "splitPieceId": 0,
+            "mergePieceId": 0
+        }
+    ],
+    "route": [
+        {
+            "id": "start-straight",
+            "x": 0,
+            "z": 0,
+            "level": 1,
+            "heading": 0,
+            "surface": 0,
+            "pieceId": 1,
+            "branchId": "main",
+            "offsetX": 0.0,
+            "offsetZ": 0.0,
+            "entryWidth": 0.0,
+            "exitWidth": 0.0,
+            "alignment": 0,
+            "checkpoint": false
+        },
+        {
+            "id": "straight-long",
+            "x": 8,
+            "z": 0,
+            "level": 1,
+            "heading": 0,
+            "surface": 0,
+            "pieceId": 2,
+            "branchId": "main",
+            "offsetX": 0.0,
+            "offsetZ": 0.0,
+            "entryWidth": 0.0,
+            "exitWidth": 0.0,
+            "alignment": 0,
+            "checkpoint": true
+        },
+        {
+            "id": "straight-long",
+            "x": 16,
+            "z": 0,
+            "level": 1,
+            "heading": 0,
+            "surface": 0,
+            "pieceId": 3,
+            "branchId": "main",
+            "offsetX": 0.0,
+            "offsetZ": 0.0,
+            "entryWidth": 0.0,
+            "exitWidth": 0.0,
+            "alignment": 0,
+            "checkpoint": false
+        },
+        {
+            "id": "straight-long",
+            "x": 24,
+            "z": 0,
+            "level": 1,
+            "heading": 0,
+            "surface": 0,
+            "pieceId": 4,
+            "branchId": "main",
+            "offsetX": 0.0,
+            "offsetZ": 0.0,
+            "entryWidth": 0.0,
+            "exitWidth": 0.0,
+            "alignment": 0,
+            "checkpoint": false
+        },
+        {
+            "id": "vertical-loop",
+            "x": 32,
+            "z": 0,
+            "level": 1,
+            "heading": 0,
+            "surface": 0,
+            "pieceId": 5,
+            "branchId": "main",
+            "offsetX": 0.0,
+            "offsetZ": 0.0,
+            "entryWidth": 0.0,
+            "exitWidth": 0.0,
+            "alignment": 0,
+            "checkpoint": true
+        },
+        {
+            "id": "straight-long",
+            "x": 38,
+            "z": 7,
+            "level": 1,
+            "heading": 0,
+            "surface": 0,
+            "pieceId": 6,
+            "branchId": "main",
+            "offsetX": 0.0,
+            "offsetZ": 0.0,
+            "entryWidth": 0.0,
+            "exitWidth": 0.0,
+            "alignment": 0,
+            "checkpoint": false
+        },
+        {
+            "id": "straight-short",
+            "x": 46,
+            "z": 7,
+            "level": 1,
+            "heading": 0,
+            "surface": 0,
+            "pieceId": 7,
+            "branchId": "main",
+            "offsetX": 0.0,
+            "offsetZ": 0.0,
+            "entryWidth": 0.0,
+            "exitWidth": 0.0,
+            "alignment": 0,
+            "checkpoint": false
+        }
+    ],
+    "timingSplitPieceId": 6,
+    "roadWalls": [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0
+    ],
+    "conveyorSpeeds": [
+        0.0
+    ],
+    "props": [
+        {
+            "id": "direction-sign-straight",
+            "routePiece": 0,
+            "pieceId": 4,
+            "u": 0.5,
+            "v": -0.92,
+            "yaw": 0.0
+        }
+    ]
+}

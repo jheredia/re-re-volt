@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 705f57852e4d4d8ba937ee985262b1f3, type: 3}
+  m_Name: CameraFeedbackTuning
+  m_EditorClassIdentifier: ReReVolt.Runtime::Vehicle.CameraFeedbackTuning
+  follow:
+    offset: {x: 0, y: 3, z: -5}
+    raceFieldOfView: 65
+    aimHeight: 0.4
+    planarSharpness: 9
+    yawSharpness: 6
+    groundHeightSharpness: 11
+    maximumFocusLag: 0.7
+    reducedMotionScale: 0.45
+  speed:
+    fullResponseAtKph: 120
+    fieldOfViewGain: 11
+    pullback: 1.05
+    heightGain: 0.2
+    forwardAim: 1.15
+    responseSharpness: 3.8
+    fullLoadAtAcceleration: 15
+    accelerationAndBrakingTravel: 0.24
+    loadSharpness: 4
+  cornering:
+    previewDistance: {x: 3.5, y: 12}
+    minimumForwardSpeed: 3
+    maximumRouteDeviation: 6
+    minimumAlignment: 0.25
+    fullDriftAtSideSpeed: 11
+    steeringLead: 0.58
+    driftLead: 0.42
+    routeLead: {x: 1.3, y: 0.45}
+    aimSharpness: 5
+  airborne:
+    heightGain: 0.22
+    heightSharpness: 6
+    aimFocusBlend: 0.3
+    transitionSharpness: 5
+    landingSpeed: {x: 2, y: 9}
+    localLandingDip: {x: 0.025, y: 0.10}
+    remoteLandingDip: {x: 0.025, y: 0.085}
+  impacts:
+    maximumDisplacement: 0.18
+    decaySharpness: 12
+    localCollisionImpulse: {x: 0.75, y: 16}
+    localCollisionDisplacement: 0.18
+    localCollisionLift: 0.045
+    remoteCollisionDisplacement: {x: 0.05, y: 0.13}
+    weaponHitDisplacement: 0.12
+    contactLiftRatio: 0.32
+  shots:
+    lookBackOffset: {x: 0, y: 0, z: 0}
+    lookBackFieldOfViewOffset: 0
+    respawnSettleSeconds: 0.38
+    respawnOffset: {x: 0, y: 0.2, z: 0.62}
+    respawnFieldOfViewReduction: 3.5
+    wideGridOffset: {x: 0.82, y: 0.69, z: -0.58}
+    closeGridOffset: {x: 0.54, y: -0.58, z: 1.05}
+    wideGridFieldOfViewOffset: 4
+    closeGridFieldOfViewOffset: -3
+    gridTransitionSharpness: 5
+  occlusion:
+    boomRadius: 0.23
+    obstaclePadding: 0.08
+    boomReturnSharpness: 7
+    decorationDistance: 5
+    decorationHoldSeconds: 0.10
+    combatAndPickupDistance: 7
+    foregroundDepthAllowance: 0.25
+    minimumForegroundArea: 0.022
+    minimumForegroundSize: {x: 0.14, y: 0.16}
+    forwardRoadCorridor:
+      serializedVersion: 2
+      x: 0.16
+      y: 0.04
+      width: 0.68
+      height: 0.76
+  finish:
+    pointToPointHoldSeconds: 1.15
+    fieldOfView: 46
+    yaw: 137
+    pitch: 17
+    distance: 4.2
+    aimHeight: 0.36
+    replaySpeed: 0.7
+    replayEndHoldSeconds: 0.7857143
+    replayMaximumDistance: 13

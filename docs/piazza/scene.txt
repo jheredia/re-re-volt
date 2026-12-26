@@ -1,0 +1,426 @@
+ATTACK draft=False path=4-16 target=70 peak=74.3 mid=70.4 progress=285/287 piece=16 complete=True hits=0 deviation=0.78 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=4-16 target=85 peak=89.5 mid=85.8 progress=285/287 piece=16 complete=True hits=0 deviation=2.01 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=4-16 target=100 peak=105.6 mid=102.8 progress=285/287 piece=16 complete=True hits=0 deviation=3.38 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=22-34 target=70 peak=74.3 mid=71.4 progress=317/319 piece=34 complete=True hits=0 deviation=0.74 air=0.04 driftTicks=0 reset=False
+ATTACK draft=False path=22-34 target=85 peak=90.4 mid=83.1 progress=317/319 piece=34 complete=True hits=0 deviation=2.01 air=0.94 driftTicks=0 reset=False
+ATTACK draft=False path=22-34 target=100 peak=107.3 mid=106.9 progress=317/319 piece=34 complete=True hits=0 deviation=3.38 air=0.60 driftTicks=0 reset=False
+ATTACK draft=False path=42-55 target=70 peak=74.3 mid=72.9 progress=317/319 piece=55 complete=True hits=0 deviation=0.96 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=42-55 target=85 peak=90.9 mid=86.7 progress=317/319 piece=55 complete=True hits=0 deviation=2.01 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=42-55 target=100 peak=106.1 mid=46.0 progress=317/319 piece=55 complete=True hits=44 deviation=4.25 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=17-22 target=70 peak=74.3 mid=71.0 progress=189/191 piece=22 complete=True hits=0 deviation=1.75 air=0.08 driftTicks=0 reset=False
+ATTACK draft=False path=17-22 target=85 peak=89.9 mid=83.2 progress=189/191 piece=22 complete=True hits=0 deviation=4.75 air=0.58 driftTicks=0 reset=False
+ATTACK draft=False path=17-22 target=100 peak=104.9 mid=88.4 progress=189/191 piece=22 complete=True hits=6 deviation=7.44 air=0.62 driftTicks=0 reset=False
+ATTACK draft=False path=43-51 target=70 peak=74.3 mid=57.1 progress=285/287 piece=51 complete=True hits=0 deviation=2.87 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=43-51 target=85 peak=89.9 mid=70.4 progress=285/287 piece=51 complete=True hits=0 deviation=4.74 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=43-51 target=100 peak=104.9 mid=72.8 progress=285/287 piece=51 complete=True hits=6 deviation=7.44 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=58-61 target=70 peak=74.3 mid=73.6 progress=125/127 piece=61 complete=True hits=0 deviation=2.93 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=58-61 target=85 peak=89.4 mid=88.7 progress=125/127 piece=61 complete=True hits=0 deviation=4.78 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=58-61 target=100 peak=104.5 mid=102.1 progress=125/127 piece=61 complete=True hits=8 deviation=7.44 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=63-69 target=70 peak=74.4 mid=73.7 progress=221/223 piece=69 complete=True hits=0 deviation=0.76 air=0.98 driftTicks=0 reset=False
+ATTACK draft=False path=63-69 target=85 peak=89.6 mid=87.5 progress=221/223 piece=69 complete=True hits=0 deviation=2.01 air=1.12 driftTicks=0 reset=False
+ATTACK draft=False path=63-69 target=100 peak=105.1 mid=102.9 progress=221/223 piece=69 complete=True hits=0 deviation=2.03 air=1.26 driftTicks=0 reset=False
+ATTACK draft=False path=75-80 target=70 peak=74.4 mid=72.3 progress=189/191 piece=80 complete=True hits=0 deviation=0.80 air=1.12 driftTicks=0 reset=False
+ATTACK draft=False path=75-80 target=85 peak=89.6 mid=84.6 progress=189/191 piece=80 complete=True hits=0 deviation=2.01 air=1.28 driftTicks=0 reset=False
+ATTACK draft=False path=75-80 target=100 peak=104.5 mid=98.8 progress=189/191 piece=80 complete=True hits=0 deviation=2.03 air=1.48 driftTicks=0 reset=False
+ATTACK draft=False path=91-98 target=70 peak=70.5 mid=62.1 progress=253/255 piece=98 complete=True hits=0 deviation=4.14 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=91-98 target=85 peak=85.0 mid=79.2 progress=253/255 piece=98 complete=True hits=0 deviation=6.62 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=91-98 target=100 peak=100.0 mid=70.5 progress=253/255 piece=98 complete=True hits=11 deviation=7.43 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=19-22 target=70 peak=74.7 mid=70.8 progress=125/127 piece=22 complete=True hits=0 deviation=0.57 air=0.36 driftTicks=0 reset=False
+ATTACK draft=False path=19-22 target=85 peak=89.4 mid=87.7 progress=125/127 piece=22 complete=True hits=0 deviation=2.05 air=0.62 driftTicks=0 reset=False
+ATTACK draft=False path=19-22 target=100 peak=104.7 mid=100.2 progress=125/127 piece=22 complete=True hits=0 deviation=2.07 air=0.70 driftTicks=0 reset=False
+ATTACK draft=False path=4-9 target=70 peak=74.3 mid=49.3 progress=189/191 piece=9 complete=True hits=0 deviation=1.80 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=4-9 target=85 peak=89.2 mid=48.1 progress=189/191 piece=9 complete=True hits=0 deviation=5.54 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=4-9 target=100 peak=104.4 mid=47.1 progress=189/191 piece=9 complete=True hits=8 deviation=7.47 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=34-38 target=70 peak=74.3 mid=53.5 progress=157/159 piece=38 complete=True hits=0 deviation=1.66 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=34-38 target=85 peak=89.2 mid=72.5 progress=157/159 piece=38 complete=True hits=0 deviation=6.08 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=34-38 target=100 peak=104.4 mid=76.8 progress=157/159 piece=38 complete=True hits=7 deviation=7.44 air=0.00 driftTicks=0 reset=False
+ATTACK draft=False path=1-99 target=85 peak=91.7 mid=85.2 progress=3165/3167 piece=99 complete=True hits=209 deviation=9.68 air=2.98 driftTicks=658 reset=False
+PATIO_OPENING Unity branch-81 fork shortcut piece=100 startKph=18.0 midKph=19.1 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-81 fork shortcut piece=100 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.76 recovery=False
+PATIO_OPENING Unity branch-81 fork shortcut piece=100 startKph=85.0 midKph=85.7 farthest=60/61 wallContact=0 lineError=1.23 recovery=False
+PATIO_OPENING Unity branch-81 fork shortcut piece=100 startKph=100.0 midKph=100.5 farthest=60/61 wallContact=0 lineError=2.29 recovery=False
+PATIO_OPENING Unity branch-81 fork main piece=5 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-81 fork main piece=5 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-81 fork main piece=5 startKph=85.0 midKph=85.7 farthest=52/53 wallContact=0 lineError=0.59 recovery=False
+PATIO_OPENING Unity branch-81 fork main piece=5 startKph=100.0 midKph=100.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-81 merge shortcut piece=106 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.51 recovery=False
+PATIO_OPENING Unity branch-81 merge shortcut piece=106 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.78 recovery=False
+PATIO_OPENING Unity branch-81 merge shortcut piece=106 startKph=85.0 midKph=85.6 farthest=60/61 wallContact=0 lineError=1.59 recovery=False
+PATIO_OPENING Unity branch-81 merge shortcut piece=106 startKph=100.0 midKph=100.5 farthest=60/61 wallContact=0 lineError=2.56 recovery=False
+PATIO_OPENING Unity branch-81 merge main piece=16 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-81 merge main piece=16 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-81 merge main piece=16 startKph=85.0 midKph=85.7 farthest=52/53 wallContact=0 lineError=0.59 recovery=False
+PATIO_OPENING Unity branch-81 merge main piece=16 startKph=100.0 midKph=100.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-88 fork shortcut piece=107 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-88 fork shortcut piece=107 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.76 recovery=False
+PATIO_OPENING Unity branch-88 fork shortcut piece=107 startKph=85.0 midKph=85.7 farthest=60/61 wallContact=0 lineError=1.30 recovery=False
+PATIO_OPENING Unity branch-88 fork shortcut piece=107 startKph=100.0 midKph=100.5 farthest=60/61 wallContact=0 lineError=2.29 recovery=False
+PATIO_OPENING Unity branch-88 fork main piece=23 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-88 fork main piece=23 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-88 fork main piece=23 startKph=85.0 midKph=85.7 farthest=52/53 wallContact=0 lineError=0.59 recovery=False
+PATIO_OPENING Unity branch-88 fork main piece=23 startKph=100.0 midKph=100.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-88 merge shortcut piece=114 startKph=18.0 midKph=19.1 farthest=60/61 wallContact=0 lineError=0.52 recovery=False
+PATIO_OPENING Unity branch-88 merge shortcut piece=114 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.84 recovery=False
+PATIO_OPENING Unity branch-88 merge shortcut piece=114 startKph=85.0 midKph=85.7 farthest=60/61 wallContact=0 lineError=1.68 recovery=False
+PATIO_OPENING Unity branch-88 merge shortcut piece=114 startKph=100.0 midKph=100.7 farthest=60/61 wallContact=0 lineError=2.30 recovery=False
+PATIO_OPENING Unity branch-88 merge main piece=34 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.93 recovery=False
+PATIO_OPENING Unity branch-88 merge main piece=34 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.91 recovery=False
+PATIO_OPENING Unity branch-88 merge main piece=34 startKph=85.0 midKph=85.8 farthest=52/53 wallContact=0 lineError=0.94 recovery=False
+PATIO_OPENING Unity branch-88 merge main piece=34 startKph=100.0 midKph=100.7 farthest=53/53 wallContact=0 lineError=0.90 recovery=False
+PATIO_OPENING Unity branch-96 fork shortcut piece=115 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-96 fork shortcut piece=115 startKph=70.0 midKph=70.9 farthest=60/61 wallContact=0 lineError=1.45 recovery=False
+PATIO_OPENING Unity branch-96 fork shortcut piece=115 startKph=85.0 midKph=85.7 farthest=60/61 wallContact=0 lineError=2.22 recovery=False
+PATIO_OPENING Unity branch-96 fork shortcut piece=115 startKph=100.0 midKph=100.4 farthest=60/61 wallContact=0 lineError=3.30 recovery=False
+PATIO_OPENING Unity branch-96 fork main piece=43 startKph=18.0 midKph=18.9 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-96 fork main piece=43 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-96 fork main piece=43 startKph=85.0 midKph=85.7 farthest=52/53 wallContact=0 lineError=0.59 recovery=False
+PATIO_OPENING Unity branch-96 fork main piece=43 startKph=100.0 midKph=100.8 farthest=52/53 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-96 merge shortcut piece=122 startKph=18.0 midKph=18.9 farthest=60/61 wallContact=0 lineError=0.50 recovery=False
+PATIO_OPENING Unity branch-96 merge shortcut piece=122 startKph=70.0 midKph=71.0 farthest=60/61 wallContact=0 lineError=0.99 recovery=False
+PATIO_OPENING Unity branch-96 merge shortcut piece=122 startKph=85.0 midKph=85.6 farthest=60/61 wallContact=0 lineError=1.92 recovery=False
+PATIO_OPENING Unity branch-96 merge shortcut piece=122 startKph=100.0 midKph=100.5 farthest=60/61 wallContact=0 lineError=3.55 recovery=False
+PATIO_OPENING Unity branch-96 merge main piece=55 startKph=18.0 midKph=18.9 farthest=52/53 wallContact=0 lineError=0.93 recovery=False
+PATIO_OPENING Unity branch-96 merge main piece=55 startKph=70.0 midKph=70.8 farthest=52/53 wallContact=0 lineError=0.91 recovery=False
+PATIO_OPENING Unity branch-96 merge main piece=55 startKph=85.0 midKph=85.8 farthest=52/53 wallContact=0 lineError=0.94 recovery=False
+PATIO_OPENING Unity branch-96 merge main piece=55 startKph=100.0 midKph=100.7 farthest=53/53 wallContact=0 lineError=0.90 recovery=False
+PATIO_SEAM Unity 1/2 start-straight/straight-32m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=18 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 1/2 start-straight/straight-32m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 1/2 start-straight/straight-32m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 1/2 start-straight/straight-32m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 1/2 start-straight/straight-32m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=6.1 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 1/2 start-straight/straight-32m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 3/4 straight-24m/straight-24m level=0 side=-1 startKph=18.0 seamKph=26.5 minKph=24.3 contactFrames=21 tilt=5.5 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 3/4 straight-24m/straight-24m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 3/4 straight-24m/straight-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 3/4 straight-24m/straight-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 3/4 straight-24m/straight-24m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=22 tilt=6.1 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 3/4 straight-24m/straight-24m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_EDGE (122.20, 0.65, 9.06) fork t=0.68 offset=3.563894 half=5
+PATIO_SEAM Unity 5/6 straight-24m/corner-left-boulevard level=0 side=-1 startKph=18.0 seamKph=31.7 minKph=24.3 contactFrames=6 tilt=2.7 up=0.0 advance=2.2 result=outside
+PATIO_EDGE (121.88, 0.65, 7.36) fork t=0.65 offset=4.85291 half=5
+PATIO_SEAM Unity 5/6 straight-24m/corner-left-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=0.1 contactFrames=37 tilt=0.8 up=0.1 advance=1.9 result=contained
+PATIO_SEAM Unity 5/6 straight-24m/corner-left-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 5/6 straight-24m/corner-left-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 5/6 straight-24m/corner-left-boulevard level=0 side=1 startKph=18.0 seamKph=27.2 minKph=24.3 contactFrames=8 tilt=5.9 up=0.1 advance=2.4 result=contained
+PATIO_SEAM Unity 5/6 straight-24m/corner-left-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 9/10 straight-24m/straight-24m level=0 side=-1 startKph=18.0 seamKph=28.1 minKph=24.3 contactFrames=7 tilt=8.5 up=0.1 advance=2.4 result=contained
+PATIO_SEAM Unity 9/10 straight-24m/straight-24m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 9/10 straight-24m/straight-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 9/10 straight-24m/straight-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 9/10 straight-24m/straight-24m level=0 side=1 startKph=18.0 seamKph=28.1 minKph=24.3 contactFrames=19 tilt=7.7 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 9/10 straight-24m/straight-24m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 18/19 corner-right-boulevard/timber-hump level=0 side=-1 startKph=18.0 seamKph=23.9 minKph=17.3 contactFrames=0 tilt=2.6 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 18/19 corner-right-boulevard/timber-hump level=0 side=-1 startKph=85.0 seamKph=84.1 minKph=83.7 contactFrames=0 tilt=0.8 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 18/19 corner-right-boulevard/timber-hump level=0 side=0 startKph=18.0 seamKph=34.8 minKph=27.4 contactFrames=0 tilt=2.9 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 18/19 corner-right-boulevard/timber-hump level=0 side=0 startKph=85.0 seamKph=85.6 minKph=84.1 contactFrames=0 tilt=0.7 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 18/19 corner-right-boulevard/timber-hump level=0 side=1 startKph=18.0 seamKph=25.3 minKph=25.3 contactFrames=51 tilt=4.7 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 18/19 corner-right-boulevard/timber-hump level=0 side=1 startKph=85.0 seamKph=76.6 minKph=76.6 contactFrames=19 tilt=7.7 up=0.6 advance=2.6 result=contained
+PATIO_SEAM Unity 19/20 timber-hump/straight-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 19/20 timber-hump/straight-24m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 19/20 timber-hump/straight-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 19/20 timber-hump/straight-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 19/20 timber-hump/straight-24m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 19/20 timber-hump/straight-24m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 28/29 straight-24m/straight-12m level=0 side=-1 startKph=18.0 seamKph=28.1 minKph=24.3 contactFrames=6 tilt=7.7 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 28/29 straight-24m/straight-12m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 28/29 straight-24m/straight-12m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 28/29 straight-24m/straight-12m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 28/29 straight-24m/straight-12m level=0 side=1 startKph=18.0 seamKph=29.5 minKph=24.3 contactFrames=9 tilt=8.6 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 28/29 straight-24m/straight-12m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 35/36 straight-12m/corner-right-boulevard level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=8 tilt=6.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 35/36 straight-12m/corner-right-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM Unity 35/36 straight-12m/corner-right-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 35/36 straight-12m/corner-right-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 35/36 straight-12m/corner-right-boulevard level=0 side=1 startKph=18.0 seamKph=25.3 minKph=24.8 contactFrames=24 tilt=5.9 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 35/36 straight-12m/corner-right-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 42/43 straight-24m/straight-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 42/43 straight-24m/straight-24m level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 42/43 straight-24m/straight-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 42/43 straight-24m/straight-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 42/43 straight-24m/straight-24m level=0 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 42/43 straight-24m/straight-24m level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 49/50 straight-long/taper level=0 side=-1 startKph=18.0 seamKph=24.1 minKph=23.6 contactFrames=19 tilt=5.6 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 49/50 straight-long/taper level=0 side=-1 startKph=85.0 seamKph=81.1 minKph=81.1 contactFrames=6 tilt=2.0 up=0.0 advance=2.4 result=contained
+PATIO_SEAM Unity 49/50 straight-long/taper level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 49/50 straight-long/taper level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 49/50 straight-long/taper level=0 side=1 startKph=18.0 seamKph=24.1 minKph=23.6 contactFrames=19 tilt=5.6 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 49/50 straight-long/taper level=0 side=1 startKph=85.0 seamKph=81.1 minKph=81.1 contactFrames=6 tilt=2.1 up=0.0 advance=2.4 result=contained
+PATIO_SEAM Unity 60/61 straight-36m/corner-right-boulevard level=0 side=-1 startKph=18.0 seamKph=26.9 minKph=24.3 contactFrames=8 tilt=5.7 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 60/61 straight-36m/corner-right-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 60/61 straight-36m/corner-right-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 60/61 straight-36m/corner-right-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 60/61 straight-36m/corner-right-boulevard level=0 side=1 startKph=18.0 seamKph=25.3 minKph=24.3 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 60/61 straight-36m/corner-right-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.6 result=contained
+PATIO_SEAM Unity 62/63 straight-12m/ramp-up-24m level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=23 tilt=6.0 up=0.4 advance=2.3 result=contained
+PATIO_SEAM Unity 62/63 straight-12m/ramp-up-24m level=0 side=-1 startKph=85.0 seamKph=84.9 minKph=83.9 contactFrames=0 tilt=1.1 up=0.4 advance=2.7 result=no-wall-contact
+PATIO_SEAM Unity 62/63 straight-12m/ramp-up-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=4.9 up=0.5 advance=2.2 result=contained
+PATIO_SEAM Unity 62/63 straight-12m/ramp-up-24m level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=1.2 up=0.4 advance=2.2 result=contained
+PATIO_SEAM Unity 62/63 straight-12m/ramp-up-24m level=0 side=1 startKph=18.0 seamKph=26.7 minKph=24.8 contactFrames=23 tilt=5.9 up=0.5 advance=2.3 result=contained
+PATIO_SEAM Unity 62/63 straight-12m/ramp-up-24m level=0 side=1 startKph=85.0 seamKph=84.9 minKph=83.9 contactFrames=0 tilt=1.1 up=0.4 advance=2.7 result=no-wall-contact
+PATIO_SEAM Unity 63/64 ramp-up-24m/straight-36m level=1 side=-1 startKph=18.0 seamKph=26.4 minKph=22.5 contactFrames=19 tilt=7.1 up=0.4 advance=2.2 result=contained
+PATIO_SEAM Unity 63/64 ramp-up-24m/straight-36m level=1 side=-1 startKph=85.0 seamKph=81.8 minKph=81.0 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=no-wall-contact
+PATIO_SEAM Unity 63/64 ramp-up-24m/straight-36m level=1 side=0 startKph=18.0 seamKph=27.8 minKph=22.9 contactFrames=0 tilt=6.1 up=0.4 advance=2.2 result=contained
+PATIO_SEAM Unity 63/64 ramp-up-24m/straight-36m level=1 side=0 startKph=85.0 seamKph=81.9 minKph=81.1 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=contained
+PATIO_SEAM Unity 63/64 ramp-up-24m/straight-36m level=1 side=1 startKph=18.0 seamKph=25.6 minKph=22.5 contactFrames=22 tilt=7.4 up=0.4 advance=2.3 result=contained
+PATIO_SEAM Unity 63/64 ramp-up-24m/straight-36m level=1 side=1 startKph=85.0 seamKph=81.8 minKph=81.0 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=no-wall-contact
+PATIO_SEAM Unity 64/65 straight-36m/gap-jump-canal level=1 side=-1 startKph=18.0 seamKph=27.0 minKph=24.7 contactFrames=22 tilt=6.4 up=0.4 advance=2.3 result=contained
+PATIO_SEAM Unity 64/65 straight-36m/gap-jump-canal level=1 side=-1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=1.5 up=0.5 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 64/65 straight-36m/gap-jump-canal level=1 side=0 startKph=18.0 seamKph=32.6 minKph=25.1 contactFrames=0 tilt=5.0 up=0.4 advance=2.4 result=contained
+PATIO_SEAM Unity 64/65 straight-36m/gap-jump-canal level=1 side=0 startKph=85.0 seamKph=85.6 minKph=83.9 contactFrames=0 tilt=1.5 up=0.5 advance=2.3 result=contained
+PATIO_SEAM Unity 64/65 straight-36m/gap-jump-canal level=1 side=1 startKph=18.0 seamKph=26.4 minKph=24.7 contactFrames=23 tilt=5.6 up=0.3 advance=2.2 result=contained
+PATIO_SEAM Unity 64/65 straight-36m/gap-jump-canal level=1 side=1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=1.5 up=0.5 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 66/67 straight-24m/straight-12m level=1 side=-1 startKph=18.0 seamKph=26.9 minKph=24.7 contactFrames=22 tilt=6.3 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 66/67 straight-24m/straight-12m level=1 side=-1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 66/67 straight-24m/straight-12m level=1 side=0 startKph=18.0 seamKph=32.6 minKph=25.1 contactFrames=0 tilt=2.8 up=0.0 advance=2.4 result=contained
+PATIO_SEAM Unity 66/67 straight-24m/straight-12m level=1 side=0 startKph=85.0 seamKph=85.6 minKph=83.9 contactFrames=0 tilt=0.6 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 66/67 straight-24m/straight-12m level=1 side=1 startKph=18.0 seamKph=26.6 minKph=24.7 contactFrames=23 tilt=6.2 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 66/67 straight-24m/straight-12m level=1 side=1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 69/70 straight-36m/ramp-down-right-boulevard level=1 side=-1 startKph=18.0 seamKph=26.2 minKph=24.3 contactFrames=22 tilt=5.9 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 69/70 straight-36m/ramp-down-right-boulevard level=1 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.6 result=contained
+PATIO_SEAM Unity 69/70 straight-36m/ramp-down-right-boulevard level=1 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.6 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 69/70 straight-36m/ramp-down-right-boulevard level=1 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 69/70 straight-36m/ramp-down-right-boulevard level=1 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=14 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 69/70 straight-36m/ramp-down-right-boulevard level=1 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 74/75 straight-24m/ramp-up-24m level=0 side=-1 startKph=18.0 seamKph=26.1 minKph=24.3 contactFrames=25 tilt=7.6 up=0.4 advance=2.3 result=contained
+PATIO_SEAM Unity 74/75 straight-24m/ramp-up-24m level=0 side=-1 startKph=85.0 seamKph=84.9 minKph=83.9 contactFrames=0 tilt=1.2 up=0.5 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 74/75 straight-24m/ramp-up-24m level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=5.0 up=0.5 advance=2.3 result=contained
+PATIO_SEAM Unity 74/75 straight-24m/ramp-up-24m level=0 side=0 startKph=85.0 seamKph=85.0 minKph=84.0 contactFrames=0 tilt=1.2 up=0.5 advance=2.3 result=contained
+PATIO_SEAM Unity 74/75 straight-24m/ramp-up-24m level=0 side=1 startKph=18.0 seamKph=26.1 minKph=24.3 contactFrames=25 tilt=7.6 up=0.4 advance=2.3 result=contained
+PATIO_SEAM Unity 74/75 straight-24m/ramp-up-24m level=0 side=1 startKph=85.0 seamKph=84.9 minKph=83.9 contactFrames=0 tilt=1.2 up=0.5 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 76/77 straight-36m/gap-jump-lock level=1 side=-1 startKph=18.0 seamKph=27.0 minKph=24.7 contactFrames=22 tilt=6.4 up=0.4 advance=2.3 result=contained
+PATIO_SEAM Unity 76/77 straight-36m/gap-jump-lock level=1 side=-1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=1.7 up=0.7 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 76/77 straight-36m/gap-jump-lock level=1 side=0 startKph=18.0 seamKph=32.6 minKph=25.1 contactFrames=0 tilt=5.5 up=0.5 advance=2.4 result=contained
+PATIO_SEAM Unity 76/77 straight-36m/gap-jump-lock level=1 side=0 startKph=85.0 seamKph=85.6 minKph=83.9 contactFrames=0 tilt=1.7 up=0.7 advance=2.3 result=contained
+PATIO_SEAM Unity 76/77 straight-36m/gap-jump-lock level=1 side=1 startKph=18.0 seamKph=26.4 minKph=24.7 contactFrames=23 tilt=5.6 up=0.4 advance=2.2 result=contained
+PATIO_SEAM Unity 76/77 straight-36m/gap-jump-lock level=1 side=1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=1.7 up=0.7 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 78/79 straight-36m/ramp-down-24m level=1 side=-1 startKph=18.0 seamKph=27.0 minKph=24.7 contactFrames=22 tilt=6.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 78/79 straight-36m/ramp-down-24m level=1 side=-1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 78/79 straight-36m/ramp-down-24m level=1 side=0 startKph=18.0 seamKph=32.6 minKph=25.1 contactFrames=0 tilt=2.7 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 78/79 straight-36m/ramp-down-24m level=1 side=0 startKph=85.0 seamKph=85.7 minKph=83.9 contactFrames=0 tilt=0.5 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 78/79 straight-36m/ramp-down-24m level=1 side=1 startKph=18.0 seamKph=26.4 minKph=24.7 contactFrames=23 tilt=5.6 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 78/79 straight-36m/ramp-down-24m level=1 side=1 startKph=85.0 seamKph=85.5 minKph=83.8 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 80/81 straight-12m/corner-right-boulevard level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=8 tilt=5.9 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 80/81 straight-12m/corner-right-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM Unity 80/81 straight-12m/corner-right-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 80/81 straight-12m/corner-right-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 80/81 straight-12m/corner-right-boulevard level=0 side=1 startKph=18.0 seamKph=25.3 minKph=24.8 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 80/81 straight-12m/corner-right-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 83/84 straight-24m/corner-left-boulevard level=0 side=-1 startKph=18.0 seamKph=25.7 minKph=24.3 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 83/84 straight-24m/corner-left-boulevard level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=2 tilt=0.8 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 83/84 straight-24m/corner-left-boulevard level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 83/84 straight-24m/corner-left-boulevard level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 83/84 straight-24m/corner-left-boulevard level=0 side=1 startKph=18.0 seamKph=27.2 minKph=24.3 contactFrames=8 tilt=5.9 up=0.1 advance=2.4 result=contained
+PATIO_SEAM Unity 83/84 straight-24m/corner-left-boulevard level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 91/92 corner-right-boulevard/ramp-up-24m level=0 side=-1 startKph=18.0 seamKph=23.8 minKph=17.3 contactFrames=0 tilt=5.2 up=0.5 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 91/92 corner-right-boulevard/ramp-up-24m level=0 side=-1 startKph=85.0 seamKph=84.0 minKph=83.7 contactFrames=0 tilt=0.8 up=0.6 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 91/92 corner-right-boulevard/ramp-up-24m level=0 side=0 startKph=18.0 seamKph=34.8 minKph=27.4 contactFrames=0 tilt=5.0 up=0.5 advance=2.2 result=contained
+PATIO_SEAM Unity 91/92 corner-right-boulevard/ramp-up-24m level=0 side=0 startKph=85.0 seamKph=85.6 minKph=84.1 contactFrames=0 tilt=1.5 up=0.4 advance=2.5 result=contained
+PATIO_SEAM Unity 91/92 corner-right-boulevard/ramp-up-24m level=0 side=1 startKph=18.0 seamKph=25.3 minKph=25.3 contactFrames=51 tilt=4.8 up=0.5 advance=2.3 result=contained
+PATIO_SEAM Unity 91/92 corner-right-boulevard/ramp-up-24m level=0 side=1 startKph=85.0 seamKph=76.6 minKph=76.6 contactFrames=19 tilt=7.7 up=0.6 advance=2.6 result=contained
+PATIO_SEAM Unity 92/93 ramp-up-24m/corner-left-boulevard level=1 side=-1 startKph=18.0 seamKph=25.4 minKph=22.5 contactFrames=22 tilt=7.1 up=0.4 advance=2.2 result=contained
+PATIO_SEAM Unity 92/93 ramp-up-24m/corner-left-boulevard level=1 side=-1 startKph=85.0 seamKph=81.8 minKph=78.7 contactFrames=2 tilt=5.6 up=2.5 advance=2.4 result=contained
+PATIO_SEAM Unity 92/93 ramp-up-24m/corner-left-boulevard level=1 side=0 startKph=18.0 seamKph=27.8 minKph=22.9 contactFrames=0 tilt=6.1 up=0.4 advance=2.2 result=contained
+PATIO_SEAM Unity 92/93 ramp-up-24m/corner-left-boulevard level=1 side=0 startKph=85.0 seamKph=81.9 minKph=81.2 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=contained
+PATIO_SEAM Unity 92/93 ramp-up-24m/corner-left-boulevard level=1 side=1 startKph=18.0 seamKph=26.0 minKph=22.5 contactFrames=11 tilt=7.4 up=0.4 advance=2.3 result=contained
+PATIO_SEAM Unity 92/93 ramp-up-24m/corner-left-boulevard level=1 side=1 startKph=85.0 seamKph=81.8 minKph=81.1 contactFrames=0 tilt=5.6 up=2.5 advance=2.5 result=no-wall-contact
+PATIO_SEAM Unity 94/95 taper/corner-left-boulevard level=1 side=-1 startKph=18.0 seamKph=27.5 minKph=23.1 contactFrames=25 tilt=6.2 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-boulevard level=1 side=-1 startKph=85.0 seamKph=82.8 minKph=82.7 contactFrames=4 tilt=5.2 up=0.1 advance=2.5 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-boulevard level=1 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-boulevard level=1 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-boulevard level=1 side=1 startKph=18.0 seamKph=28.0 minKph=23.0 contactFrames=13 tilt=6.0 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-boulevard level=1 side=1 startKph=85.0 seamKph=82.9 minKph=82.7 contactFrames=2 tilt=5.5 up=0.1 advance=2.5 result=contained
+PATIO_SEAM Unity 95/96 corner-left-boulevard/ramp-down-24m level=1 side=-1 startKph=18.0 seamKph=22.7 minKph=22.7 contactFrames=59 tilt=3.1 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 95/96 corner-left-boulevard/ramp-down-24m level=1 side=-1 startKph=85.0 seamKph=77.3 minKph=77.3 contactFrames=16 tilt=9.2 up=0.6 advance=2.3 result=contained
+PATIO_SEAM Unity 95/96 corner-left-boulevard/ramp-down-24m level=1 side=0 startKph=18.0 seamKph=34.9 minKph=27.4 contactFrames=0 tilt=2.7 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 95/96 corner-left-boulevard/ramp-down-24m level=1 side=0 startKph=85.0 seamKph=85.6 minKph=84.1 contactFrames=0 tilt=0.6 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 95/96 corner-left-boulevard/ramp-down-24m level=1 side=1 startKph=18.0 seamKph=25.3 minKph=18.0 contactFrames=0 tilt=2.0 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 95/96 corner-left-boulevard/ramp-down-24m level=1 side=1 startKph=85.0 seamKph=83.9 minKph=83.7 contactFrames=0 tilt=1.7 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 96/97 ramp-down-24m/corner-right-boulevard level=0 side=-1 startKph=18.0 seamKph=28.5 minKph=25.2 contactFrames=10 tilt=6.4 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 96/97 ramp-down-24m/corner-right-boulevard level=0 side=-1 startKph=85.0 seamKph=82.3 minKph=81.1 contactFrames=0 tilt=11.6 up=0.1 advance=2.6 result=no-wall-contact
+PATIO_SEAM Unity 96/97 ramp-down-24m/corner-right-boulevard level=0 side=0 startKph=18.0 seamKph=32.7 minKph=25.0 contactFrames=0 tilt=4.3 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 96/97 ramp-down-24m/corner-right-boulevard level=0 side=0 startKph=85.0 seamKph=82.4 minKph=81.1 contactFrames=0 tilt=11.6 up=0.1 advance=2.7 result=contained
+PATIO_SEAM Unity 96/97 ramp-down-24m/corner-right-boulevard level=0 side=1 startKph=18.0 seamKph=26.6 minKph=25.2 contactFrames=22 tilt=6.7 up=0.2 advance=2.3 result=contained
+PATIO_SEAM Unity 96/97 ramp-down-24m/corner-right-boulevard level=0 side=1 startKph=85.0 seamKph=82.3 minKph=81.1 contactFrames=2 tilt=11.6 up=0.1 advance=2.5 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=-1 startKph=18.0 seamKph=27.8 minKph=24.3 contactFrames=15 tilt=4.7 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=1 startKph=18.0 seamKph=27.8 minKph=24.3 contactFrames=15 tilt=4.7 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 101/102 straight-12m/s-bend-left-long level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=8 tilt=6.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 101/102 straight-12m/s-bend-left-long level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM Unity 101/102 straight-12m/s-bend-left-long level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 101/102 straight-12m/s-bend-left-long level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 101/102 straight-12m/s-bend-left-long level=0 side=1 startKph=18.0 seamKph=25.3 minKph=24.8 contactFrames=25 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 101/102 straight-12m/s-bend-left-long level=0 side=1 startKph=85.0 seamKph=85.0 minKph=82.5 contactFrames=3 tilt=2.1 up=0.0 advance=2.4 result=contained
+PATIO_SEAM Unity 103/104 table-passage/s-bend-right-long level=0 side=-1 startKph=18.0 seamKph=25.7 minKph=24.3 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 103/104 table-passage/s-bend-right-long level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=82.6 contactFrames=3 tilt=4.0 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 103/104 table-passage/s-bend-right-long level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 103/104 table-passage/s-bend-right-long level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 103/104 table-passage/s-bend-right-long level=0 side=1 startKph=18.0 seamKph=27.2 minKph=24.3 contactFrames=8 tilt=5.9 up=0.1 advance=2.4 result=contained
+PATIO_SEAM Unity 103/104 table-passage/s-bend-right-long level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 108/109 ramp-up/straight-36m level=1 side=-1 startKph=18.0 seamKph=20.8 minKph=19.2 contactFrames=30 tilt=14.6 up=1.0 advance=2.3 result=contained
+PATIO_SEAM Unity 108/109 ramp-up/straight-36m level=1 side=-1 startKph=85.0 seamKph=80.2 minKph=80.0 contactFrames=0 tilt=13.0 up=5.3 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 108/109 ramp-up/straight-36m level=1 side=0 startKph=18.0 seamKph=24.7 minKph=20.5 contactFrames=0 tilt=13.9 up=1.0 advance=2.3 result=contained
+PATIO_SEAM Unity 108/109 ramp-up/straight-36m level=1 side=0 startKph=85.0 seamKph=80.3 minKph=80.1 contactFrames=0 tilt=13.0 up=5.3 advance=2.4 result=kick
+PATIO_SEAM Unity 108/109 ramp-up/straight-36m level=1 side=1 startKph=18.0 seamKph=20.5 minKph=18.9 contactFrames=34 tilt=13.3 up=1.0 advance=2.3 result=contained
+PATIO_SEAM Unity 108/109 ramp-up/straight-36m level=1 side=1 startKph=85.0 seamKph=80.2 minKph=80.0 contactFrames=0 tilt=13.0 up=5.3 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 109/110 straight-36m/ramp-down level=1 side=-1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 109/110 straight-36m/ramp-down level=1 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=2.1 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 109/110 straight-36m/ramp-down level=1 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=4.0 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 109/110 straight-36m/ramp-down level=1 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=2.1 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 109/110 straight-36m/ramp-down level=1 side=1 startKph=18.0 seamKph=26.8 minKph=24.3 contactFrames=21 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 109/110 straight-36m/ramp-down level=1 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=2.1 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 112/113 straight-12m/straight-short level=0 side=-1 startKph=18.0 seamKph=26.8 minKph=24.8 contactFrames=21 tilt=6.0 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 112/113 straight-12m/straight-short level=0 side=-1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM Unity 112/113 straight-12m/straight-short level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 112/113 straight-12m/straight-short level=0 side=0 startKph=85.0 seamKph=85.1 minKph=84.0 contactFrames=0 tilt=0.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 112/113 straight-12m/straight-short level=0 side=1 startKph=18.0 seamKph=26.7 minKph=24.8 contactFrames=23 tilt=5.9 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 112/113 straight-12m/straight-short level=0 side=1 startKph=85.0 seamKph=85.0 minKph=83.9 contactFrames=0 tilt=0.8 up=0.0 advance=2.7 result=no-wall-contact
+PATIO_SEAM Unity 116/117 ramp-down-24m/straight-24m level=-1 side=-1 startKph=18.0 seamKph=27.4 minKph=24.5 contactFrames=12 tilt=7.1 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 116/117 ramp-down-24m/straight-24m level=-1 side=-1 startKph=85.0 seamKph=82.1 minKph=81.8 contactFrames=0 tilt=11.4 up=0.1 advance=2.6 result=no-wall-contact
+PATIO_SEAM Unity 116/117 ramp-down-24m/straight-24m level=-1 side=0 startKph=18.0 seamKph=30.1 minKph=24.8 contactFrames=0 tilt=3.2 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 116/117 ramp-down-24m/straight-24m level=-1 side=0 startKph=85.0 seamKph=82.2 minKph=81.9 contactFrames=0 tilt=11.4 up=0.1 advance=2.2 result=contained
+PATIO_SEAM Unity 116/117 ramp-down-24m/straight-24m level=-1 side=1 startKph=18.0 seamKph=26.5 minKph=24.5 contactFrames=17 tilt=3.4 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 116/117 ramp-down-24m/straight-24m level=-1 side=1 startKph=85.0 seamKph=82.1 minKph=81.8 contactFrames=0 tilt=11.4 up=0.1 advance=2.6 result=no-wall-contact
+PATIO_SEAM Unity 118/119 straight-24m/ramp-up-24m level=-1 side=-1 startKph=18.0 seamKph=25.6 minKph=23.5 contactFrames=18 tilt=5.5 up=0.5 advance=2.2 result=contained
+PATIO_SEAM Unity 118/119 straight-24m/ramp-up-24m level=-1 side=-1 startKph=85.0 seamKph=84.1 minKph=84.1 contactFrames=0 tilt=0.7 up=0.5 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 118/119 straight-24m/ramp-up-24m level=-1 side=0 startKph=18.0 seamKph=27.4 minKph=23.5 contactFrames=0 tilt=3.5 up=0.5 advance=2.3 result=contained
+PATIO_SEAM Unity 118/119 straight-24m/ramp-up-24m level=-1 side=0 startKph=85.0 seamKph=84.2 minKph=84.1 contactFrames=0 tilt=0.8 up=0.5 advance=2.3 result=contained
+PATIO_SEAM Unity 118/119 straight-24m/ramp-up-24m level=-1 side=1 startKph=18.0 seamKph=25.6 minKph=23.5 contactFrames=18 tilt=5.5 up=0.5 advance=2.2 result=contained
+PATIO_SEAM Unity 118/119 straight-24m/ramp-up-24m level=-1 side=1 startKph=85.0 seamKph=84.1 minKph=84.1 contactFrames=0 tilt=0.7 up=0.5 advance=2.2 result=no-wall-contact
+SEATS total=50 clear=50 legs=50
+CURBS segments=5 hits=90
+BENCH Street furniture 002 travel=5.67
+BENCH Street furniture 002 travel=5.67
+BENCH Street furniture 009 travel=5.67
+BENCH Street furniture 009 travel=5.67
+FLIGHT draft=False id=65 initial=28 lateral=0 steer=0 boost=False bump=False contacts=0 launch=8.9 maxOffset=0.00 peak=1.91 touchdown=-1.00 end=16.23 low=-3.07 reset=False
+FLIGHT draft=False id=65 initial=45 lateral=0 steer=0 boost=False bump=False contacts=0 launch=59.6 maxOffset=0.01 peak=2.40 touchdown=27.45 end=39.10 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=35 lateral=0 steer=0 boost=False bump=False contacts=0 launch=51.8 maxOffset=0.00 peak=2.27 touchdown=24.23 end=39.08 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=60 lateral=0 steer=0 boost=False bump=False contacts=0 launch=72.4 maxOffset=0.00 peak=2.61 touchdown=32.71 end=39.08 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=70 lateral=0 steer=0 boost=False bump=False contacts=0 launch=81.5 maxOffset=0.00 peak=2.82 touchdown=37.14 end=39.38 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=85 lateral=0 steer=0 boost=False bump=False contacts=0 launch=95.0 maxOffset=0.00 peak=3.15 touchdown=44.34 end=44.34 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=100 lateral=0 steer=0 boost=False bump=False contacts=0 launch=107.8 maxOffset=0.00 peak=3.50 touchdown=52.19 end=52.19 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=78 lateral=0 steer=0 boost=True bump=False contacts=0 launch=114.2 maxOffset=0.00 peak=3.53 touchdown=54.88 end=54.88 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=62 lateral=-6.35 steer=-0.09 boost=False bump=False contacts=0 launch=66.6 maxOffset=7.46 peak=2.49 touchdown=30.00 end=39.30 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=62 lateral=6.35 steer=0.09 boost=False bump=False contacts=0 launch=66.6 maxOffset=7.46 peak=2.49 touchdown=29.99 end=39.31 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=75 lateral=-6.65 steer=-0.15 boost=True bump=False contacts=0 launch=106.0 maxOffset=7.49 peak=3.36 touchdown=50.16 end=50.16 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=75 lateral=6.65 steer=0.15 boost=True bump=False contacts=0 launch=106.0 maxOffset=7.49 peak=3.36 touchdown=50.16 end=50.16 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=65 lateral=2.6 steer=0 boost=False bump=True contacts=30 launch=75.2 maxOffset=2.99 peak=2.69 touchdown=33.96 end=39.32 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=65 lateral=-2.6 steer=0 boost=False bump=True contacts=30 launch=75.2 maxOffset=2.99 peak=2.69 touchdown=33.96 end=39.32 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=28 lateral=0 steer=0 boost=False bump=False contacts=0 launch=12.3 maxOffset=0.00 peak=2.16 touchdown=-1.00 end=11.39 low=-2.93 reset=False
+FLIGHT draft=False id=77 initial=45 lateral=0 steer=0 boost=False bump=False contacts=0 launch=59.3 maxOffset=0.02 peak=2.86 touchdown=29.18 end=39.34 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=35 lateral=0 steer=0 boost=False bump=False contacts=0 launch=51.6 maxOffset=0.02 peak=2.73 touchdown=25.74 end=39.02 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=60 lateral=0 steer=0 boost=False bump=False contacts=0 launch=72.4 maxOffset=0.00 peak=3.18 touchdown=35.68 end=39.21 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=70 lateral=0 steer=0 boost=False bump=False contacts=0 launch=81.5 maxOffset=0.00 peak=3.47 touchdown=40.96 end=40.96 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=85 lateral=0 steer=0 boost=False bump=False contacts=0 launch=94.8 maxOffset=0.00 peak=3.92 touchdown=49.13 end=49.13 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=100 lateral=0 steer=0 boost=False bump=False contacts=0 launch=107.3 maxOffset=0.02 peak=4.42 touchdown=58.07 end=58.07 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=78 lateral=0 steer=0 boost=True bump=False contacts=0 launch=114.3 maxOffset=0.00 peak=4.52 touchdown=62.06 end=62.06 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=62 lateral=-6.35 steer=-0.09 boost=False bump=False contacts=0 launch=68.8 maxOffset=7.47 peak=3.12 touchdown=33.85 end=39.12 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=62 lateral=6.35 steer=0.09 boost=False bump=False contacts=0 launch=68.8 maxOffset=7.48 peak=3.11 touchdown=33.86 end=39.13 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=75 lateral=-6.65 steer=-0.15 boost=True bump=False contacts=0 launch=106.0 maxOffset=7.48 peak=3.99 touchdown=54.55 end=54.55 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=75 lateral=6.65 steer=0.15 boost=True bump=False contacts=0 launch=106.0 maxOffset=7.48 peak=4.01 touchdown=54.55 end=54.55 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=65 lateral=2.6 steer=0 boost=False bump=True contacts=30 launch=75.2 maxOffset=2.99 peak=3.28 touchdown=37.06 end=39.12 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=65 lateral=-2.6 steer=0 boost=False bump=True contacts=30 launch=75.2 maxOffset=2.99 peak=3.28 touchdown=37.06 end=39.12 low=0.00 reset=False
+PATIO_AFTER_HOURS collision tested pavement, track perimeter, off-line vehicle drive, and checkpoint recovery.
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=1 next=2 at=(144.80, 0.65, 15.95) speed=50.3 branch=1
+PATIO_AFTER_HOURS merge driven CPU 2 lap=1 next=2 at=(217.00, 0.65, 15.97) speed=56.1 branch=1
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=1 next=5 at=(296.17, 4.26, 173.06) speed=62.7 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 1 lap=1 next=5 at=(296.25, 4.25, 172.80) speed=59.2 branch=2
+PATIO_AFTER_HOURS merge driven CPU 2 lap=1 next=5 at=(296.19, 0.65, 252.88) speed=50.5 branch=2
+PATIO_AFTER_HOURS merge driven CPU 1 lap=1 next=5 at=(296.19, 0.65, 252.85) speed=50.5 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=1 next=8 at=(122.91, -2.90, 351.94) speed=71.9 branch=3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=1 next=8 at=(19.22, 0.65, 351.76) speed=46.0 branch=3
+PATIO_AFTER_HOURS flight CPU 3 lap=1 next=10 at=(12.73, 5.66, 240.00) speed=47.9 jump=1 height=2.05
+PATIO_AFTER_HOURS flight CPU 2 lap=1 next=10 at=(12.60, 5.64, 240.00) speed=47.3 jump=1 height=2.03
+PATIO_AFTER_HOURS flight CPU 1 lap=1 next=10 at=(12.62, 5.64, 240.00) speed=47.3 jump=1 height=2.03
+PATIO_AFTER_HOURS flight CPU 3 lap=1 next=13 at=(33.36, 5.94, 168.00) speed=48.8 jump=2 height=2.33
+PATIO_AFTER_HOURS flight CPU 2 lap=1 next=13 at=(33.28, 5.96, 168.00) speed=50.7 jump=2 height=2.35
+PATIO_AFTER_HOURS flight CPU 1 lap=1 next=13 at=(33.30, 5.95, 168.00) speed=47.9 jump=2 height=2.34
+PATIO_AFTER_HOURS lap CPU 3 count=1 duration=136.82 elapsed=136.82
+PATIO_AFTER_HOURS lap CPU 2 count=1 duration=137.90 elapsed=137.90
+PATIO_AFTER_HOURS lap CPU 1 count=1 duration=138.08 elapsed=138.08
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=2 next=5 at=(296.20, 4.25, 172.81) speed=58.2 branch=2
+PATIO_AFTER_HOURS merge driven CPU 2 lap=2 next=5 at=(296.19, 0.65, 252.82) speed=49.9 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=2 next=8 at=(123.18, -2.91, 351.92) speed=72.9 branch=3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=2 next=8 at=(19.24, 0.65, 351.76) speed=46.0 branch=3
+PATIO_AFTER_HOURS flight CPU 3 lap=2 next=10 at=(12.53, 5.62, 240.00) speed=47.5 jump=1 height=2.01
+PATIO_AFTER_HOURS flight CPU 2 lap=2 next=10 at=(12.55, 5.63, 240.00) speed=47.8 jump=1 height=2.02
+PATIO_AFTER_HOURS flight CPU 1 lap=2 next=10 at=(12.54, 5.63, 240.00) speed=47.6 jump=1 height=2.02
+PATIO_AFTER_HOURS flight CPU 3 lap=2 next=13 at=(33.45, 5.92, 168.00) speed=48.8 jump=2 height=2.31
+PATIO_AFTER_HOURS flight CPU 2 lap=2 next=13 at=(33.43, 5.93, 168.00) speed=49.6 jump=2 height=2.32
+PATIO_AFTER_HOURS flight CPU 1 lap=2 next=13 at=(33.32, 5.95, 168.00) speed=49.1 jump=2 height=2.34
+PATIO_AFTER_HOURS lap CPU 3 count=2 duration=132.78 elapsed=269.60
+PATIO_AFTER_HOURS lap CPU 2 count=2 duration=135.50 elapsed=273.40
+PATIO_AFTER_HOURS lap CPU 1 count=2 duration=139.00 elapsed=277.08
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=3 next=5 at=(296.17, 4.27, 172.82) speed=62.5 branch=2
+PATIO_AFTER_HOURS merge driven CPU 2 lap=3 next=5 at=(296.20, 0.65, 252.92) speed=50.5 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=3 next=8 at=(122.83, -2.90, 351.93) speed=72.9 branch=3
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=3 next=8 at=(123.20, -2.91, 351.91) speed=72.7 branch=3
+PATIO_AFTER_HOURS merge driven CPU 2 lap=3 next=8 at=(19.32, 0.65, 351.77) speed=46.3 branch=3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=3 next=8 at=(19.15, 0.65, 351.74) speed=45.3 branch=3
+PATIO_AFTER_HOURS flight CPU 2 lap=3 next=10 at=(12.57, 5.63, 240.00) speed=47.7 jump=1 height=2.02
+PATIO_AFTER_HOURS flight CPU 3 lap=3 next=10 at=(12.68, 5.65, 240.00) speed=48.3 jump=1 height=2.04
+PATIO_AFTER_HOURS flight CPU 1 lap=3 next=10 at=(12.63, 5.64, 240.00) speed=47.7 jump=1 height=2.03
+PATIO_AFTER_HOURS flight CPU 2 lap=3 next=13 at=(33.49, 5.91, 168.00) speed=50.5 jump=2 height=2.30
+PATIO_AFTER_HOURS flight CPU 3 lap=3 next=13 at=(33.37, 5.94, 168.00) speed=49.9 jump=2 height=2.33
+PATIO_AFTER_HOURS flight CPU 1 lap=3 next=13 at=(33.50, 5.91, 168.00) speed=48.8 jump=2 height=2.30
+PATIO_AFTER_HOURS lap CPU 2 count=3 duration=130.46 elapsed=403.86
+PATIO_AFTER_HOURS lap CPU 3 count=3 duration=134.46 elapsed=404.06
+PATIO_AFTER_HOURS lap CPU 1 count=3 duration=138.01 elapsed=415.09
+PATIO_AFTER_HOURS result CPU 1 lap=3 next=0 at=(-0.47, 0.64, 0.01) speed=74.0 total=415.09 best=138.01 gates=48 recoveries=0
+PATIO_AFTER_HOURS result CPU 2 lap=3 next=0 at=(39.84, 0.67, -0.39) speed=0.0 total=403.86 best=130.46 gates=48 recoveries=0
+PATIO_AFTER_HOURS result CPU 3 lap=3 next=0 at=(38.76, 0.67, -0.35) speed=0.0 total=404.06 best=132.78 gates=48 recoveries=0
+UNDERSPEED draft=True id=65 reset=True end=(-5.99, 4.17, 240.00)
+UNDERSPEED draft=True id=77 reset=True end=(52.00, 4.37, 168.00)
+UNDERSPEED draft=False id=65 reset=True end=(-5.99, 4.17, 240.00)
+UNDERSPEED draft=False id=77 reset=True end=(52.00, 4.37, 168.00)
+PATIO_PERF 21 cull=False median=2.85 p95=8.97 draws=381 tris=860380 gpu=Apple M3 Pro
+PATIO_PERF 65 cull=False median=3.29 p95=9.18 draws=546 tris=908494 gpu=Apple M3 Pro
+PATIO_PERF 117 cull=False median=2.63 p95=5.90 draws=528 tris=531120 gpu=Apple M3 Pro
+PATIO_PERF 2 cull=False median=2.38 p95=4.82 draws=252 tris=709416 gpu=Apple M3 Pro
+PATIO_PERF 19 cull=False median=2.62 p95=4.50 draws=219 tris=730746 gpu=Apple M3 Pro
+PATIO_PERF 37 cull=False median=3.05 p95=5.46 draws=577 tris=565674 gpu=Apple M3 Pro
+PATIO_PERF 64 cull=False median=3.35 p95=5.77 draws=836 tris=856170 gpu=Apple M3 Pro
+PATIO_PERF 77 cull=False median=2.32 p95=5.26 draws=531 tris=520188 gpu=Apple M3 Pro
+PATIO_PERF 90 cull=False median=1.68 p95=8.18 draws=92 tris=202314 gpu=Apple M3 Pro
+PATIO_PERF 25 cull=False median=1.08 p95=3.93 draws=57 tris=150294 gpu=Apple M3 Pro
+PATIO_PERF 51 cull=False median=2.03 p95=5.65 draws=279 tris=383018 gpu=Apple M3 Pro
+PATIO_PERF 68 cull=False median=2.38 p95=4.45 draws=325 tris=835344 gpu=Apple M3 Pro
+PATIO_PERF 81 cull=False median=1.09 p95=4.16 draws=76 tris=198012 gpu=Apple M3 Pro
+PATIO_PERF 85 cull=False median=1.24 p95=5.90 draws=92 tris=214952 gpu=Apple M3 Pro
+PATIO_PERF 94 cull=False median=1.97 p95=4.24 draws=413 tris=776922 gpu=Apple M3 Pro
+PATIO_PERF 4 cull=False median=2.44 p95=6.32 draws=305 tris=789634 gpu=Apple M3 Pro
+PATIO_PERF 22 cull=False median=2.71 p95=5.53 draws=370 tris=781152 gpu=Apple M3 Pro
+PATIO_PERF 42 cull=False median=2.60 p95=3.82 draws=753 tris=746012 gpu=Apple M3 Pro
+PATIO_PERF 100 cull=False median=1.67 p95=6.24 draws=315 tris=821010 gpu=Apple M3 Pro
+PATIO_PERF 107 cull=False median=2.29 p95=5.05 draws=355 tris=720176 gpu=Apple M3 Pro
+PATIO_PERF 115 cull=False median=2.31 p95=4.94 draws=714 tris=673216 gpu=Apple M3 Pro
+PATIO_PERF 103 cull=False median=1.95 p95=4.81 draws=255 tris=821206 gpu=Apple M3 Pro
+PATIO_PERF 109 cull=False median=2.20 p95=7.32 draws=320 tris=585160 gpu=Apple M3 Pro
+PATIO_PERF 118 cull=False median=1.90 p95=4.89 draws=385 tris=533100 gpu=Apple M3 Pro
+PATIO_PERF 21 cull=True median=1.71 p95=4.38 draws=247 tris=646520 gpu=Apple M3 Pro
+PATIO_PERF 65 cull=True median=2.09 p95=6.81 draws=400 tris=689374 gpu=Apple M3 Pro
+PATIO_PERF 117 cull=True median=2.14 p95=7.15 draws=435 tris=519292 gpu=Apple M3 Pro
+PATIO_PERF 2 cull=True median=1.74 p95=2.85 draws=230 tris=647384 gpu=Apple M3 Pro
+PATIO_PERF 19 cull=True median=2.08 p95=5.53 draws=185 tris=626954 gpu=Apple M3 Pro
+PATIO_PERF 37 cull=True median=1.84 p95=9.14 draws=376 tris=443562 gpu=Apple M3 Pro
+PATIO_PERF 64 cull=True median=1.80 p95=7.30 draws=680 tris=648894 gpu=Apple M3 Pro
+PATIO_PERF 77 cull=True median=1.43 p95=6.94 draws=499 tris=509288 gpu=Apple M3 Pro
+PATIO_PERF 90 cull=True median=0.94 p95=5.27 draws=63 tris=201966 gpu=Apple M3 Pro
+PATIO_PERF 25 cull=True median=0.77 p95=3.47 draws=52 tris=149744 gpu=Apple M3 Pro
+PATIO_PERF 51 cull=True median=0.91 p95=1.37 draws=250 tris=304402 gpu=Apple M3 Pro
+PATIO_PERF 68 cull=True median=1.75 p95=3.96 draws=250 tris=638208 gpu=Apple M3 Pro
+PATIO_PERF 81 cull=True median=2.24 p95=7.93 draws=68 tris=197132 gpu=Apple M3 Pro
+PATIO_PERF 85 cull=True median=2.14 p95=6.37 draws=90 tris=214732 gpu=Apple M3 Pro
+PATIO_PERF 94 cull=True median=4.87 p95=8.77 draws=276 tris=560038 gpu=Apple M3 Pro
+PATIO_PERF 4 cull=True median=5.03 p95=11.92 draws=269 tris=718602 gpu=Apple M3 Pro
+PATIO_PERF 22 cull=True median=5.32 p95=12.22 draws=202 tris=597120 gpu=Apple M3 Pro
+PATIO_PERF 42 cull=True median=4.02 p95=8.80 draws=536 tris=638032 gpu=Apple M3 Pro
+PATIO_PERF 100 cull=True median=4.57 p95=9.43 draws=267 tris=655682 gpu=Apple M3 Pro
+PATIO_PERF 107 cull=True median=2.89 p95=8.39 draws=207 tris=612264 gpu=Apple M3 Pro
+PATIO_PERF 115 cull=True median=6.68 p95=14.67 draws=529 tris=635464 gpu=Apple M3 Pro
+PATIO_PERF 103 cull=True median=6.23 p95=12.29 draws=213 tris=662950 gpu=Apple M3 Pro
+PATIO_PERF 109 cull=True median=5.60 p95=8.69 draws=210 tris=548172 gpu=Apple M3 Pro
+PATIO_PERF 118 cull=True median=3.12 p95=8.60 draws=336 tris=521408 gpu=Apple M3 Pro
