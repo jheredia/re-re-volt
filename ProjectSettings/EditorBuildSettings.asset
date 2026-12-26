@@ -23,6 +23,33 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/CustomTracks/rio-claro-descent/Track_rio-claro-descent.unity
     guid: 3430c746b5f58463687db9d0a76262ba
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/upper-workshop-sprint/Track_upper-workshop-sprint.unity
+    guid: 2652cdf45456249bb91b833e56bedf42
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/club-proving-ground/Track_club-proving-ground.unity
+    guid: 56cb8341971d44c788aeb7df4e8650b0
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/conveyor-corner-sprint-banked-join/Track_conveyor-corner-sprint-banked-join.unity
+    guid: 89f8bb2902401423aad11be9f185a84e
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/sunset-patio-sweep-modular/Track_sunset-patio-sweep-modular.unity
+    guid: c88c99a03609c46c0b1b6596f25cea75
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/sunset-patio-sweep-after-hours/Track_sunset-patio-sweep-after-hours.unity
+    guid: 8459fb620e4344ee79deaedbf15629a5
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/sunset-patio-cortile/Track_sunset-patio-cortile.unity
+    guid: 7faed015de12e4095b6fad909ce25c78
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/sunset-patio-giardino/Track_sunset-patio-giardino.unity
+    guid: dafb3361bd4f84985b7e22a32f387fb4
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/sunset-patio-piazza/Track_sunset-patio-piazza.unity
+    guid: bf2f3c24c174749839ab9e6a60cd3a75
+  - enabled: 1
+    path: Assets/Scenes/CustomTracks/sunset-patio-loggia/Track_sunset-patio-loggia.unity
+    guid: 2f53aea6249a04b27b8961b253e9d3e1
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
