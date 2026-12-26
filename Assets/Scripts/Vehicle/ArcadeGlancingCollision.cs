@@ -43,8 +43,8 @@ namespace Vehicle
             Vector3 tangent = incomingTangent.normalized;
             Vector3 outgoing = Vector3.ProjectOnPlane(after, roadNormal);
             float retention = grinding
-                ? Mathf.Lerp(1f, .84f, Mathf.Clamp01(approach / GrindApproach))
-                : Mathf.Lerp(.84f, 0f, Mathf.InverseLerp(GrindApproach, SquareApproach, approach));
+                ? Mathf.Lerp(1f, .91f, Mathf.Clamp01(approach / GrindApproach))
+                : Mathf.Lerp(.91f, .36f, Mathf.InverseLerp(GrindApproach, SquareApproach, approach));
             float alongWall = Mathf.Max(Vector3.Dot(outgoing, tangent), incomingTangent.magnitude * retention);
             float separation = Mathf.Max(0f, Vector3.Dot(outgoing, normal));
             Vector3 corrected = Vector3.ClampMagnitude(tangent * alongWall + normal * separation, speed);
@@ -52,16 +52,14 @@ namespace Vehicle
             return grinding ? WallImpactKind.Grind : WallImpactKind.Pivot;
         }
 
-        /// <summary>Limits abrupt yaw from a grind while leaving room for steering each physics step.</summary>
-        public static Vector3 LimitGrindYaw(Vector3 before, Vector3 after) =>
-            LimitGrindYaw(before, after, Vector3.up);
-
-        public static Vector3 LimitGrindYaw(Vector3 before, Vector3 after, Vector3 roadNormal)
+        /// <summary>Turns the chassis toward the retained travel with bounded yaw acceleration.</summary>
+        public static Vector3 AlignWallYaw(Vector3 before, Vector3 after, Vector3 facing, Vector3 wallHeading,
+            Vector3 roadNormal, float deltaSeconds)
         {
-            float previousYaw = Vector3.Dot(before, roadNormal);
-            float yaw = Vector3.Dot(after, roadNormal);
-            return Vector3.ProjectOnPlane(after, roadNormal) +
-                roadNormal * Mathf.Clamp(yaw, previousYaw - .16f, previousYaw + .16f);
+            float error = Vector3.SignedAngle(Vector3.ProjectOnPlane(facing, roadNormal), wallHeading, roadNormal);
+            float targetYaw = Mathf.Clamp(error * Mathf.Deg2Rad * 6f, -3.6f, 3.6f);
+            float yaw = Mathf.MoveTowards(Vector3.Dot(before, roadNormal), targetYaw, 54f * deltaSeconds);
+            return Vector3.ProjectOnPlane(after, roadNormal) + roadNormal * yaw;
         }
 
         /// <summary>Limits only lift introduced by a grounded side impact, not existing jump velocity.</summary>

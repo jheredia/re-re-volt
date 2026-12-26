@@ -867,7 +867,7 @@ MonoBehaviour:
     - line: '|   webProgressiveAssetLoading: 0'
     - line: '|   scriptingDefineSymbols:'
     - line: '|     Standalone: APP_UI_EDITOR_ONLY;SENTIS_ANALYTICS_ENABLED'
-    - line: '|     WebGL: APP_UI_EDITOR_ONLY'
+    - line: '|     WebGL: APP_UI_EDITOR_ONLY;SENTIS_ANALYTICS_ENABLED'
     - line: '|   additionalCompilerArguments: {}'
     - line: '|   platformArchitecture: {}'
     - line: '|   scriptingBackend:'

@@ -11,10 +11,10 @@ ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "Assets/Art/Models/MarketFixtures"
 DEST.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-colors = dict(ink="233037", steel="78949a", enamel="e1d7b8", paper="fff1bf",
-              gold="ffb234", coral="db523b", teal="36847c", sage="81ab52",
-              blue="4d83a2", ice="bce8e9", plum="77507b", walnut="81502f",
-              slat="c88f53", orange="f27b25", green="4e8954", bottle="254c47")
+colors = dict(ink="263238", steel="829ca6", enamel="e4d8bd", paper="fff0cb",
+              gold="e7ad46", coral="c14e3a", teal="347d79", sage="91a75a",
+              blue="4b7599", ice="ceedef", plum="785178", walnut="795137",
+              slat="c49061", orange="e58332", green="538252", bottle="274942")
 # A single shared texture keeps hundreds of packages in one draw per fixture.
 def chunk(kind, data):
     return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
@@ -63,14 +63,14 @@ class Fixture:
                 faces.append((a,b,b+sides,a+sides))
         self.part(verts, faces, ink)
 
-    def label(self, x,y,z, message, size, ink):
+    def label(self, x,y,z, message, size, ink, side=-1):
         curve = bpy.data.curves.new('print', 'FONT')
         curve.body, curve.size, curve.align_x = message, size, 'CENTER'
         obj = bpy.data.objects.new('lettering', curve)
         bpy.context.collection.objects.link(obj)
         deps = bpy.context.evaluated_depsgraph_get()
         mesh = obj.evaluated_get(deps).to_mesh()
-        self.part([(x+v.co.x,y,z+v.co.y) for v in mesh.vertices],
+        self.part([(x-side*v.co.x,y,z+v.co.y) for v in mesh.vertices],
                   [tuple(p.vertices) for p in mesh.polygons], ink)
         bpy.data.objects.remove(obj, do_unlink=True)
 
@@ -100,23 +100,26 @@ def shelf():
             for i in range(12):
                 x = (i-5.5)*.635
                 color = ['coral','sage','gold','teal','plum','orange'][(i//3+row*2)%6]
-                if row == 1:
+                if row == 0:
+                    f.turned(x,side*.88,z+.075,[(0,.21),(.035,.24),(.58,.24),(.61,.21)],'steel',8)
+                    f.turned(x,side*.88,z+.075,[(.10,.245),(.49,.245)],color,8)
+                    f.turned(x,side*.88,z+.075,[(.25,.249),(.34,.249)],'paper',8)
+                elif row == 1:
                     f.turned(x,side*.88,z+.08,[(0,.20),(.08,.24),(.44,.24),(.53,.12),(.66,.1)],'bottle')
                     f.turned(x,side*.88,z+.08,[(.18,.245),(.39,.245)],color)
                     f.turned(x,side*.88,z+.735,[(0,.113),(.085,.113)],'gold')
                 else:
                     f.box(x,side*.88,z+.40,.55,.53,.66,color)
-                    f.box(x,side*1.151,z+.46,.39,.016,.13,'paper')
-                    f.box(x,side*1.151,z+.28,.22,.016,.04,'ink')
-                    if side < 0:
-                        word = ['OAT','FIG','RISO','ZEST'][(row+i//3)%4]
-                        f.label(x,-1.165,z+.432,word,.11,'ink')
-                    f.turned(x,side*.88,z+.732,[(0,.09),(.026,.09)],'enamel',8)
+                    f.box(x,side*1.151,z+.46,.43,.016,.16,'paper')
+                    f.box(x,side*1.151,z+.24,.42,.016,.15,'ink')
+                    word = ['OAT','FIG','RICE','TEA'][(i//3)%4]
+                    f.label(x,side*1.165,z+.421,word,.115,'ink',side)
+                    f.box(x,side*.88,z+.746,.075,.50,.026,'enamel')
                 if i%3==1:
                     f.box(x,side*1.332,z,.46,.02,.12,'paper')
     return f.finish()
 
-def produce(name,skin,accent,word):
+def produce(name,skin,accent,word,profile):
     f = Fixture(name)
     f.box(0,0,.42,3.9,2.1,.78,'walnut')
     for side in [-1,1]:
@@ -126,10 +129,14 @@ def produce(name,skin,accent,word):
             f.box(x,side*1.18,.64,.14,.1,1.25,'walnut')
     for i in range(7):
         for j in range(4):
-            x,y=(i-3)*.53,(j-1.5)*.48
-            f.turned(x,y,.96,[(0,.12),(.08,.23),(.26,.255),(.43,.17),(.45,.05)],
+            x = (i-3)*.53 + .033*sin(i*5+j*9)
+            y = (j-1.5)*.48 + .037*cos(i*7+j*3)
+            f.turned(x,y,.96,profile,
                      accent if (i+2*j)%5==0 else skin)
             f.turned(x,y,1.40,[(0,.026),(.08,.018)],'bottle',5)
+            if (i+j)%3==0:
+                f.part([(x,y,1.43),(x+.10,y-.05,1.44),(x+.19,y+.025,1.465),(x+.095,y+.06,1.45)],
+                       [(0,1,2,3),(0,3,2,1)],'green')
     f.box(0,-1.26,.69,1.95,.06,.52,'ink')
     f.label(0,-1.298,.59,word,.33,'paper')
     return f.finish()
@@ -142,13 +149,20 @@ def freezer():
         f.box(x,0,1.72,.13,1.75,2.99,'enamel')
     for row in range(3):
         z=.54+row*.76
-        f.box(0,0,z,4.38,1.63,.1,'ice')
+        f.box(0,0,z,4.38,1.63,.1,'steel')
+        f.box(0,-.81,z+.016,4.36,.032,.033,'ice')
         for i in range(7):
             x=(i-3)*.594
-            f.box(x,-.2,z+.24,.49,.64,.38,['ice','blue','sage','plum'][(row+i//3)%4])
-            f.box(x,-.53,z+.27,.31,.02,.10,'paper')
+            color = ['ice','blue','sage','plum'][(row+i//3)%4]
+            f.box(x,-.2,z+.24,.49,.64,.38,color)
+            f.box(x,-.527,z+.28,.36,.014,.12,'paper')
+            f.box(x,-.527,z+.16,.33,.014,.04,'ink')
+            if i == 3:
+                word = ['PEAS','BERRIES','FISH'][row]
+                f.label(x,-.536,z+.256,word,.076,'ink')
     f.box(0,0,3.04,4.53,1.8,.42,'teal')
     f.label(0,-.908,2.95,'POLAR   /   FROZEN',.26,'paper')
+    f.box(0,-.83,2.796,4.40,.055,.028,'ice')
     for i in range(20):
         f.box((i-9.5)*.19,-.87,.24,.11,.016,.14,'ink')
     # Framed sliding glass door parked at one end of the open case.
@@ -162,8 +176,10 @@ def freezer():
 def checkout():
     f=Fixture('CheckoutBelt')
     f.box(0,0,.18,5.7,2.65,.36,'ink')
-    f.box(0,0,1.05,5.95,2.82,1.6,'teal',.16)
-    f.box(0,0,1.83,6.15,2.96,.23,'enamel',.18)
+    f.box(0,0,1.05,5.95,2.82,1.6,'coral',.16)
+    f.box(0,0,1.83,6.15,2.96,.23,'steel',.18)
+    f.box(0,-1.411,1.51,5.55,.020,.092,'paper')
+    f.box(0,1.411,1.51,5.55,.020,.092,'paper')
     f.box(-.48,0,1.98,4.35,2.28,.14,'ink',.18)
     for x in [-2.46,-1.9,.72,1.4]:
         f.box(x,0,2.052,.045,2.11,.01,'steel')
@@ -173,6 +189,7 @@ def checkout():
     f.box(2.08,.22,2.9,1.17,.022,.67,'blue')
     f.label(2.08,.201,2.79,'08.95',.30,'ice')
     f.label(0,-1.424,.98,'AFTER HOURS   /   MARKET',.34,'paper')
+    f.label(0,1.424,.98,'MARKET',.34,'paper',1)
     return f.finish()
 
 def lamp():
@@ -269,8 +286,11 @@ def planter():
         f.part(verts,faces+[tuple(reversed(face)) for face in faces],['green','sage','bottle'][i%3])
     return f.finish()
 
-models=[shelf(),produce('CitrusBin','orange','gold','CITRUS'),produce('OrchardBin','sage','green','ORCHARD'),
-        produce('AppleBin','coral','orange','APPLES'),freezer(),checkout(),lamp(),pallet(),trolley(),bunting(),planter(),
+models=[shelf(),
+        produce('CitrusBin','orange','gold','CITRUS',[(0,.12),(.07,.19),(.21,.25),(.34,.22),(.45,.07)]),
+        produce('OrchardBin','sage','green','PEARS',[(0,.13),(.10,.24),(.23,.21),(.31,.13),(.45,.055)]),
+        produce('AppleBin','coral','orange','APPLES',[(0,.14),(.07,.21),(.28,.255),(.39,.22),(.45,.105)]),
+        freezer(),checkout(),lamp(),pallet(),trolley(),bunting(),planter(),
         department('HarvestBoard','HARVEST','ORCHARD   /   FRESH DAILY','green'),
         department('PolarBoard','POLAR','FROZEN GOODS   /   03','blue'),
         department('TillBoard','CHECKOUT','AFTER HOURS MARKET   /   01','teal')]

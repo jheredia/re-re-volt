@@ -128,7 +128,8 @@ internal sealed class MarketAisleDashAuthoring : VenueTrackDraft
             .Concat(AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Models/MarketDepartments/MarketDepartments.fbx"))
             .OfType<Mesh>().ToDictionary(mesh => mesh.name);
         var palette = AssetDatabase.LoadAssetAtPath<Material>(FixtureFolder + "/MarketPalette.mat");
-        if (palette == null) throw new InvalidOperationException("Missing supermarket print palette.");
+        var coldCases = AssetDatabase.LoadAssetAtPath<Material>(FixtureFolder + "/MarketColdCases.mat");
+        if (palette == null || coldCases == null) throw new InvalidOperationException("Missing supermarket fixture materials.");
         Transform fixtures = TrackRaceAuthoring.Node(parent, "Market fixtures", Vector3.zero, Quaternion.identity);
 
         // The four underlying slabs retain their distinct grip and drivable colliders.
@@ -157,7 +158,7 @@ internal sealed class MarketAisleDashAuthoring : VenueTrackDraft
             Vector3 foot = mesh.bounds.center - Vector3.up * bounds.y * .5f;
             item.transform.localPosition = at - item.transform.localRotation * Vector3.Scale(foot, item.transform.localScale);
             item.AddComponent<MeshFilter>().sharedMesh = mesh;
-            item.AddComponent<MeshRenderer>().sharedMaterial = palette;
+            item.AddComponent<MeshRenderer>().sharedMaterial = name == "PolarFreezer" ? coldCases : palette;
             item.AddComponent<TrackAuthoringVisual>().Configure(solid, width: .012f);
             if (solid)
             {
@@ -259,7 +260,7 @@ internal sealed class MarketAisleDashAuthoring : VenueTrackDraft
             const float width = 3.35f;
             Props.Ramp(root, "Checkout approach", P(320,y), P(339,y,1.15f), width);
             Box(root, "Checkout belt driving surface", P(369,y,1.05f),
-                new Vector3(60f * UnitsPerSketchUnit,.2f,width), shelf, drive: TrackSurfaceKind.WorkbenchWood);
+                new Vector3(60f * UnitsPerSketchUnit,.2f,width), DarkTape, drive: TrackSurfaceKind.WorkbenchWood);
             Box(root, "Checkout belt cabinet collider", P(369,y,.475f),
                 new Vector3(60f * UnitsPerSketchUnit,.95f,width), shelf, solid: true);
             Props.Ramp(root, "Checkout launch", P(399,y,1.15f), P(418,y,1.65f), width);
@@ -287,23 +288,23 @@ internal sealed class MarketAisleDashAuthoring : VenueTrackDraft
     private void BuildLighting()
     {
         Transform root = Group("Market section lighting");
-        foreach (var section in new[]
+        foreach (var (name, position, color, range, intensity) in new[]
         {
-            ("Checkout", P(310, 620, 7.3f), new Color(1f, .86f, .68f)),
-            ("Produce", P(805, 405, 7.3f), new Color(1f, .84f, .62f)),
-            ("Pantry", P(570, 300, 7.3f), new Color(1f, .94f, .79f)),
-            ("Toys", P(360, 205, 7.3f), new Color(1f, .91f, .76f)),
-            ("Freezers", P(130, 410, 7.3f), new Color(.72f, .87f, 1f))
+            ("Checkout", P(340, 616, 7.3f), new Color(1f, .85f, .71f), 24f, 1.72f),
+            ("Produce", P(826, 410, 7.3f), new Color(1f, .93f, .80f), 24f, 1.85f),
+            ("Pantry", P(570, 300, 7.3f), new Color(1f, .97f, .88f), 25f, 1.62f),
+            ("Toys", P(360, 205, 7.3f), new Color(1f, .90f, .72f), 18f, 1.56f),
+            ("Freezers", P(130, 410, 7.3f), new Color(.56f, .77f, 1f), 24f, 2.15f)
         })
         {
-            GameObject lamp = new GameObject(section.Item1 + " light");
+            GameObject lamp = new GameObject(name + " light");
             lamp.transform.SetParent(root, false);
-            lamp.transform.localPosition = section.Item2;
+            lamp.transform.localPosition = position;
             Light light = lamp.AddComponent<Light>();
             light.type = LightType.Point;
-            light.color = section.Item3;
-            light.range = 30f;
-            light.intensity = 2f;
+            light.color = color;
+            light.range = range;
+            light.intensity = intensity;
             light.shadows = LightShadows.None;
         }
     }

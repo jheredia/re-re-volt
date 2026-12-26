@@ -1,5 +1,9 @@
 # Create an original track in Unity
 
+For prop silhouettes, surface treatment, outline priorities and venue lighting,
+see [the art direction guide](art/ART_DIRECTION.md). The profile and validation
+tools proposed there are not prerequisites for this workflow.
+
 Use Unity **6000.6.0f1** on `codex/local-multiplayer-prototype`. This workflow
 creates a separate editable scene from the beta template. It does not change
 the four existing playable courses.
@@ -69,3 +73,17 @@ from creating a new course with its own ID.
 
 For the architecture and detailed scene contract, see
 [Editor-authored track scenes](EDITOR_AUTHORED_TRACK_SCENES.md).
+
+### Reverse races
+
+To publish a reverse variant of a scene-authored circuit, set
+`"supportsReverse": true` on its entry in `Assets/Resources/SceneTrackManifest.json`.
+The variant shares the scene and start/finish line. It needs a complete baked
+AI line, room for four cars beyond the finish line in the forward direction,
+and a main route that can be driven both ways. Put any forward-facing arrows
+or signs that would mislead racers in **Forward Direction Signs** on the
+track root.
+
+Use **View Reverse** in the track picker and run a race with AI before
+publishing. Check approaches to jumps, checkpoint crossings, and recovery
+after a crash.

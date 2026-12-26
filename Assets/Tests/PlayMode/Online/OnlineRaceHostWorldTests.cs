@@ -1,4 +1,7 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using AI;
 using Core;
 using NUnit.Framework;
 using Presentation;
@@ -48,9 +51,9 @@ namespace ReReVolt.Tests.Online
             yield return null;
         }
         private static OnlineLobbyAuthority Lobby(string track, int bots, bool friend = false,
-            HandlingModelId handlingModel = HandlingModelId.C)
+            HandlingModelId handlingModel = HandlingModelId.C, string contentRevision = "code-v1")
         {
-            var authority = new OnlineLobbyAuthority("host", 12, new[] { track }, track);
+            var authority = new OnlineLobbyAuthority("host", 12, new[] { track }, track, _ => contentRevision);
             if (friend) Assert.That(authority.AdmitPeer("friend"), Is.EqualTo(OnlineError.None));
             Apply(authority, "host", new LobbyCommand { Action = LobbyAction.SetHandlingModel,
                 HandlingModel = (int)handlingModel });
@@ -76,6 +79,140 @@ namespace ReReVolt.Tests.Online
             }
             yield return null;
         }
+        [UnityTest] public IEnumerator HostDrivesAuthoredJumpAndReplicatesTheLandingToGuest()
+        {
+            const string trackId = "upper-workshop-sprint";
+            Assert.That(TrackCatalog.TryGet(trackId, out TrackDefinition definition), Is.True);
+            var authority = Lobby(trackId, 2, friend: true, contentRevision: definition.ContentRevision);
+            uint botId = authority.Snapshot().Racers.Last(racer => racer.Bot).Id;
+
+            var hostLoad = SceneAuthoredTrackPreload.LoadAsync(definition.ScenePath, trackId,
+                definition.ContentRevision, expectedRaceFormat: definition.RaceFormat);
+            while (!hostLoad.IsCompleted) yield return null;
+            using var hostTrack = hostLoad.GetAwaiter().GetResult();
+            world.Initialize(authority, preload: hostTrack, trackDefinition: definition);
+            var guestLoad = SceneAuthoredTrackPreload.LoadAsync(definition.ScenePath, trackId,
+                definition.ContentRevision, expectedRaceFormat: definition.RaceFormat);
+            while (!guestLoad.IsCompleted) yield return null;
+            using var guestTrack = guestLoad.GetAwaiter().GetResult();
+            var guestRoot = new GameObject("Guest visual world");
+            guestRoot.transform.SetParent(holder.transform, false);
+            var guest = guestRoot.AddComponent<OnlineRaceClientPresentation>();
+            guest.Initialize(authority.Snapshot(), "friend", preload: guestTrack, trackDefinition: definition);
+            Assert.That(guestRoot.GetComponentsInChildren<AIDriverController>(true), Is.Empty);
+            Assert.That(guest.TryGetProxy(botId, out Transform proxy), Is.True);
+            Assert.That(world.TryGetVehicle(botId, out var car), Is.True);
+            var bot = car.GetComponent<AIDriverController>();
+
+            // Keep the other racers clear while the host-controlled bot takes its natural run-up.
+            float startDeadline = Time.realtimeSinceStartup + 6f;
+            while (!world.Race.RaceRunning && Time.realtimeSinceStartup < startDeadline) yield return null;
+            Assert.That(world.Race.RaceRunning, Is.True);
+            foreach (LobbyRacer racer in authority.Snapshot().Racers)
+            {
+                if (racer.Id == botId) continue;
+                Assert.That(world.TryGetVehicle(racer.Id, out var other), Is.True);
+                for (int checkpoint = 0; checkpoint < definition.OrderedCheckpointCount; checkpoint++)
+                    Assert.That(world.Race.ReportCheckpoint(other.gameObject, checkpoint), Is.True);
+                other.Teleport(new Pose(new Vector3(-70f, 3f, 45f + 10f * racer.Id), Quaternion.identity));
+                other.GetComponent<Rigidbody>().isKinematic = true;
+                other.GetComponent<VehicleRecovery>().enabled = false;
+            }
+            var receiver = new OnlineDrivingSnapshotReceiver(authority.Snapshot(), 1, definition.OrderedCheckpointCount);
+            bool crossedAboveMain = false;
+            bool guestSawJump = false;
+            bool choseJump = false;
+            var trace = new List<string>();
+            int ticks = 0;
+            float deadline = Time.realtimeSinceStartup + 32f;
+            while ((!bot.Racer.IsFinished || proxy.position.x < 135f) && Time.realtimeSinceStartup < deadline)
+            {
+                DrivingWorldSnapshot snapshot = world.CaptureSnapshot();
+                if (receiver.Accept(snapshot) == SnapshotError.None) guest.ApplyAcceptedSnapshot(snapshot);
+                Vector3 position = car.transform.position;
+                if (ticks++ % 18 == 0)
+                    trace.Add($"{world.Race.ElapsedTime:0.0}s at {position}, {car.CurrentSpeed:0.0} kph, " +
+                        $"next gate {bot.Racer.NextCheckpointIndex}, recoveries {bot.RecoveryCount}");
+                choseJump |= bot.TryGetForkChoice(2, out int liveExit) && liveExit == 3;
+                crossedAboveMain |= Mathf.Abs(position.z - 1f) < 2f && position.y > 7f;
+                guestSawJump |= Mathf.Abs(proxy.position.z - 1f) < 2f && proxy.position.y > 7f;
+                yield return new WaitForFixedUpdate();
+            }
+            Assert.That(bot.TryGetForkChoice(2, out int exit), Is.True);
+            Assert.That(exit, Is.EqualTo(3), $"Bot {botId} chose jump={choseJump}, " +
+                $"crossed={crossedAboveMain}.\n" + string.Join("\n", trace));
+            Assert.That(bot.Racer.IsFinished && crossedAboveMain && guestSawJump, Is.True,
+                $"Bot finished={bot.Racer.IsFinished}, crossed={crossedAboveMain}, guest saw jump={guestSawJump}.\n" +
+                string.Join("\n", trace));
+            Assert.That(bot.ForkDecisionCount, Is.EqualTo(1));
+            Assert.That(bot.Racer.TimingSplitLap, Is.EqualTo(1));
+            Assert.That(proxy.position.x, Is.GreaterThan(135f));
+            guest.Shutdown();
+        }
+
+        [UnityTest] public IEnumerator WorkshopConveyorMovesTheHostCarAndGuestUsesItsSnapshots()
+        {
+            const string trackId = "upper-workshop-sprint";
+            Assert.That(TrackCatalog.TryGet(trackId, out TrackDefinition definition), Is.True);
+            var authority = Lobby(trackId, 0, friend: true, contentRevision: definition.ContentRevision);
+            uint id = authority.Snapshot().Racers.Single(racer => racer.Peer == "host").Id;
+            var hostLoad = SceneAuthoredTrackPreload.LoadAsync(definition.ScenePath, trackId,
+                definition.ContentRevision, expectedRaceFormat: definition.RaceFormat);
+            while (!hostLoad.IsCompleted) yield return null;
+            using var hostTrack = hostLoad.GetAwaiter().GetResult();
+            world.Initialize(authority, preload: hostTrack, trackDefinition: definition);
+            var guestLoad = SceneAuthoredTrackPreload.LoadAsync(definition.ScenePath, trackId,
+                definition.ContentRevision, expectedRaceFormat: definition.RaceFormat);
+            while (!guestLoad.IsCompleted) yield return null;
+            using var guestTrack = guestLoad.GetAwaiter().GetResult();
+            var guestRoot = new GameObject("Guest conveyor presentation");
+            guestRoot.transform.SetParent(holder.transform, false);
+            var guest = guestRoot.AddComponent<OnlineRaceClientPresentation>();
+            guest.Initialize(authority.Snapshot(), "friend", preload: guestTrack, trackDefinition: definition);
+            try
+            {
+                TrackConveyor[] belts = Object.FindObjectsByType<TrackConveyor>(FindObjectsSortMode.None);
+                Assert.That(belts, Has.Length.EqualTo(2));
+                TrackConveyor hostBelt = belts.Single(belt => belt.GetComponent<BoxCollider>().enabled);
+                TrackConveyor guestBelt = belts.Single(belt => !belt.GetComponent<BoxCollider>().enabled);
+                Transform guestArrows = guestBelt.transform.Find("Moving direction chevrons");
+                Assert.That(guestArrows.GetComponentsInChildren<MeshRenderer>(), Has.Length.EqualTo(8));
+                Assert.That(Vector3.Dot(hostBelt.Direction, Vector3.right), Is.GreaterThan(.999f));
+                Vector3 initialArrows = guestArrows.localPosition;
+                Assert.That(world.TryGetVehicle(id, out VehicleController car), Is.True);
+                Assert.That(guest.TryGetProxy(id, out Transform proxy), Is.True);
+                float deadline = Time.realtimeSinceStartup + 6f;
+                while (!world.Race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(world.Race.RaceRunning, Is.True);
+                car.GetComponent<VehicleRecovery>().enabled = false;
+                var start = new Pose(hostBelt.transform.position + Vector3.up * .45f,
+                    hostBelt.transform.rotation);
+                BoxCollider zone = hostBelt.GetComponent<BoxCollider>();
+                zone.enabled = false;
+                car.Teleport(start);
+                for (int tick = 0; tick < 25; tick++) yield return new WaitForFixedUpdate();
+                float unpowered = car.transform.position.x;
+                zone.enabled = true;
+                car.Teleport(start);
+                var receiver = new OnlineDrivingSnapshotReceiver(authority.Snapshot(), 1, definition.OrderedCheckpointCount);
+                float furthestGuest = float.NegativeInfinity;
+                for (int tick = 0; tick < 36; tick++)
+                {
+                    DrivingWorldSnapshot snapshot = world.CaptureSnapshot();
+                    if (receiver.Accept(snapshot) == SnapshotError.None) guest.ApplyAcceptedSnapshot(snapshot);
+                    furthestGuest = Mathf.Max(furthestGuest, proxy.position.x);
+                    yield return new WaitForFixedUpdate();
+                }
+                Assert.That(car.transform.position.x, Is.GreaterThan(unpowered + .25f),
+                    $"Host car at {car.transform.position}, velocity {car.GetComponent<Rigidbody>().linearVelocity}, " +
+                    $"grounded wheels {car.GetComponentsInChildren<WheelCollider>().Count(wheel => wheel.isGrounded)}.");
+                Assert.That(furthestGuest, Is.GreaterThan(unpowered + .2f));
+                Assert.That(guestArrows.localPosition, Is.Not.EqualTo(initialArrows));
+                Assert.That(guestBelt.GetComponent<BoxCollider>().enabled, Is.False);
+            }
+            finally { guest.Shutdown(); }
+        }
+
         private static void Apply(OnlineLobbyAuthority authority, string actor, LobbyCommand command)
         {
             command.Epoch = authority.Epoch; command.Revision = authority.Revision;
@@ -126,13 +263,14 @@ namespace ReReVolt.Tests.Online
             }
         }
 
-        [UnityTest] public IEnumerator HostBuildsAllTracksWithThreeBotsAndNoLocalDevicesOrCameras()
+        [UnityTest] public IEnumerator HostBuildsGeneratedTracksWithThreeBotsAndNoLocalDevicesOrCameras()
         {
             RaceManager offline = global.RaceManager;
             foreach (var definition in TrackCatalog.Entries)
             {
-                var authority = Lobby(definition.Id, 3);
-                world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil);
+                var authority = Lobby(definition.Id, 3, contentRevision: definition.ContentRevision);
+                world.Initialize(authority, drawPickup: index => index % 2 == 0 ? Weapons.WeaponKind.Bolt : Weapons.WeaponKind.Oil,
+                    trackDefinition: definition);
                 Assert.That(world.RacerCount, Is.EqualTo(4));
                 Assert.That(world.CombatInventory, Is.Not.Null);
                 Assert.That(holder.GetComponentsInChildren<OnlineHostPickup>().Length, Is.EqualTo(4));

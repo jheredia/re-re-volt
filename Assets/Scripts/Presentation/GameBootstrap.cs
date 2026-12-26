@@ -34,6 +34,7 @@ namespace Presentation
         private string activeTrackRevision;
         private bool initialized;
         private RaceLighting raceLighting;
+        private CameraCourseGuide cameraCourse;
         private TracksideClubDetails tracksideDetails;
         private float nextTracksideSample;
         private bool trackLoadPending;
@@ -109,6 +110,8 @@ namespace Presentation
             }
 
             circuit = initialShell.Builder(RaceManager, transform, VisualStyle);
+            RaceManager.ConfigureTrackProgress(circuit.Root);
+            cameraCourse = CameraCourseGuide.Capture(circuit, initialShell.RaceFormat);
             activeTrackId = initialShell.Id;
             activeTrackRevision = initialShell.ContentRevision;
             if (!VehicleManager.Configure(RaceManager, circuit.Grid, null, lobbyCamera, VisualStyle))
@@ -137,6 +140,8 @@ namespace Presentation
                       string.Equals(TrackSession.SelectedTrack.ContentRevision, activeTrackRevision,
                           StringComparison.Ordinal) &&
                       TrackSession.SelectedTrack.IsSceneAuthored == (circuit is SceneAuthoredTrackRuntime));
+            Presentation.SetHudCourse(cameraCourse, circuit.Root.GetComponentInChildren<TrackTimingSplit>(true) != null);
+            Presentation.SetTracksideReplay(circuit.Root);
             TrackEditor = gameObject.AddComponent<InGameTrackEditorController>();
             TrackEditor.Configure(RaceManager, VehicleManager, Presentation, TryPrepareLocalTestDrive,
                 RefreshLocalTrackCatalog);
@@ -218,15 +223,21 @@ namespace Presentation
             Presentation.SetTrackSession(TrackSession);
         }
 
-        private bool TryPrepareLocalTestDrive(InGameTrackDraft draft)
+        private bool TryPrepareLocalTestDrive(InGameTrackDraft draft, bool reversed)
         {
             if (draft == null || trackLoadPending || RaceManager.CurrentState != RaceManager.RaceState.Idle ||
                 VehicleManager.Players.Count != 0 || Keyboard.current == null) return false;
             RefreshLocalTrackCatalog();
-            if (!TrackSession.TrySelect(TrackCatalog.LocalDraftTrackId(draft.LocalId))) return false;
+            string previousSelection = TrackSession.SelectedTrackId;
+            string trackId = TrackCatalog.LocalDraftTrackId(draft.LocalId);
+            if (!TrackSession.TrySelect(reversed ? TrackCatalog.ReverseId(trackId) : trackId)) return false;
             if (!(ClubMenu != null
                     ? ClubMenu.PrepareTrackEditorDrive(Keyboard.current)
-                    : VehicleManager.TryJoinKeyboard(Keyboard.current, out _))) return false;
+                    : VehicleManager.TryJoinKeyboard(Keyboard.current, out _)))
+            {
+                TrackSession.TrySelect(previousSelection);
+                return false;
+            }
             BeginTrackActivation(activeTrackId);
             return true;
         }
@@ -254,9 +265,9 @@ namespace Presentation
                 rulesChanged = true;
                 if (selected.IsSceneAuthored)
                 {
-                    candidate = await SceneAuthoredTrackRuntime.LoadAsync(selected.ScenePath, selected.Id,
+                    candidate = await SceneAuthoredTrackRuntime.LoadAsync(selected.ScenePath, selected.BaseTrackId ?? selected.Id,
                         selected.ContentRevision,
-                        RaceManager, VisualStyle, SceneTrackMode.Authoritative, cancellation.Token);
+                        RaceManager, VisualStyle, SceneTrackMode.Authoritative, cancellation.Token, selected.IsReversed);
                 }
                 else candidate = TrackSession.BuildSelected(RaceManager, transform, VisualStyle);
 
@@ -264,15 +275,22 @@ namespace Presentation
                 if (!this) throw new OperationCanceledException();
                 if (!IsValidRuntime(candidate, selected))
                     throw new InvalidOperationException("Track runtime contract is incomplete.");
+                CameraCourseGuide nextCameraCourse = CameraCourseGuide.Capture(candidate, selected.RaceFormat);
                 if (!VehicleManager.TryReconfigureTrack(candidate.Grid, candidate.DrivableMask) ||
                     !AIManager.TryReconfigureTrack(candidate.Grid, candidate.Checkpoints, candidate.DrivableMask) ||
                     !WeaponManager.TryReconfigureTrack(candidate.DrivableMask, candidate.PickupPositions))
                     throw new InvalidOperationException("Runtime owners rejected the selected track.");
                 AudioPresentation.SetTrackSurfaceMask(candidate.DrivableMask);
                 VehicleRecovery.ConfigureTrackFallRecovery(RaceManager, candidate);
+                RaceManager.ConfigureTrackProgress(candidate.Root);
                 ITrackRuntime previousRuntime = circuit;
                 circuit = candidate;
                 candidate = null;
+                cameraCourse = nextCameraCourse;
+                Presentation.SetHudCourse(cameraCourse, circuit.Root.GetComponentInChildren<TrackTimingSplit>(true) != null);
+                Presentation.SetTracksideReplay(circuit.Root);
+                foreach (LocalPlayer driver in VehicleManager.Players)
+                    driver.ChaseCamera.SetCourseGuide(cameraCourse, RaceManager);
                 activeTrackId = selected.Id;
                 activeTrackRevision = selected.ContentRevision;
                 ApplyTrackAtmosphere(circuit.Root);
@@ -307,6 +325,7 @@ namespace Presentation
                 WeaponManager.TryReconfigureTrack(circuit.DrivableMask, circuit.PickupPositions);
                 AudioPresentation.SetTrackSurfaceMask(circuit.DrivableMask);
                 VehicleRecovery.ConfigureTrackFallRecovery(RaceManager, circuit);
+                RaceManager.ConfigureTrackProgress(circuit.Root);
                 TrackSession.TrySelect(previousSelection);
                 DemoPreferences.SetTrackId(previousSelection);
             }
@@ -405,6 +424,7 @@ namespace Presentation
         private void ConfigureJoinedPlayer(LocalPlayer player)
         {
             player.Recovery.ConfigureGroundMask(circuit.DrivableMask);
+            player.ChaseCamera.SetCourseGuide(cameraCourse, RaceManager);
             ApplyPlayerColor(player);
         }
 
@@ -452,8 +472,12 @@ namespace Presentation
 
         public void ApplyAudioMix()
         {
-            AudioPresentation?.SetMix(DemoPreferences.MasterVolume / 100f, DemoPreferences.MusicVolume / 100f,
-                DemoPreferences.EffectsVolume / 100f, DemoPreferences.AmbienceVolume / 100f);
+            if (AudioPresentation == null) return;
+            DemoFlowPreferences settings = DemoPreferences;
+            AudioPresentation.SetMix(settings.MasterVolume / 100f, settings.MusicVolume / 100f,
+                settings.EffectsVolume / 100f, settings.AmbienceVolume / 100f);
+            AudioPresentation.SetRaceSfxMix(settings.MotorVolume / 100f, settings.TiresVolume / 100f,
+                settings.ImpactsVolume / 100f, settings.WeaponsVolume / 100f);
         }
 
         public void ApplyTrackAtmosphere(GameObject trackRoot)

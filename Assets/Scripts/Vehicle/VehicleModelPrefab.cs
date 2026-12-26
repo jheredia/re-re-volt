@@ -19,13 +19,9 @@ namespace Vehicle
         internal static Vector3 ScalePoint(Vector3 point, float scale) =>
             (point + Vector3.up * GroundOffset) * scale - Vector3.up * GroundOffset;
 
-        internal static Vector3 ScaleWheelCenter(Transform vehicle, Vector3 center, float radius,
-            float oldScale, float scale)
-        {
-            Vector3 up = vehicle.up;
-            Vector3 planarOffset = Vector3.ProjectOnPlane(center - vehicle.position, up);
-            return center + planarOffset * (scale / oldScale - 1f) + up * (radius * (scale - oldScale));
-        }
+        // The shared physics prefab is authored at DefaultScale. Ride height is independent of body size.
+        internal static Vector3 ScaleAxle(Vector3 anchor, float ratio) =>
+            new(anchor.x * ratio, anchor.y, anchor.z * ratio);
 
         private void OnEnable()
         {

@@ -11,7 +11,7 @@ namespace Presentation
     [DisallowMultipleComponent]
     public sealed class LocalRaceSpectator : MonoBehaviour
     {
-        internal const float FinishHoldSeconds = 1.15f;
+        internal static float FinishHoldSeconds => CameraFeedbackTuning.Shared.finish.pointToPointHoldSeconds;
         private RaceManager race;
         private VehicleManager humans;
         private AIManager bots;

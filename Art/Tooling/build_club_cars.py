@@ -3,6 +3,7 @@
 Run Blender in background mode with --python build_club_cars.py --
 followed by a Blender source directory and a Unity mesh JSON directory.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -21,6 +22,9 @@ PALETTE.update({
     **dict.fromkeys(("Detail_TouringHeadlights", "Detail_TruckLamps", "Detail_DriftHeadlights"), (.88, .88, .74)),
     "Detail_TouringTaillights": (.70, .096, .081),
     "Detail_DriftVinyl": (.87, .83, .71),
+    "Detail_TruckFanHousing": (.10, .12, .13),
+    "Detail_CoolingFanRotor": (.56, .57, .50),
+    "Detail_TruckTaillights": (.53, .077, .055),
 })
 
 
@@ -101,7 +105,27 @@ def create_rc_truck():
                                                    (.36,-.058,z + .036),(.45,-.039,z)], .038, 10)
     for side in (-1,1):
         trim_box("Detail_TruckLamps", "Enduro headlamp", (.34*side,.105,.861), (.18,.093,.064), .012)
+        trim_box("Detail_TruckTaillights", "Tail corner marker", (.397*side,.176,-.873), (.073,.069,.038), .008)
         trim_box("Detail_TruckTrim", "Mud flap", (.501*side,-.080,-.806), (.14,.14,.042), .008)
+    create_truck_fan()
+
+
+def create_truck_fan():
+    cx, cz = 0, -.575
+    housing = "Detail_TruckFanHousing"
+    rotor = "Detail_CoolingFanRotor"
+    trim_box(housing, "Cooling module", (cx,.324,cz), (.295,.088,.268), .015)
+    tube(housing, "Circular guard", [(cx + .111*math.cos(i*math.tau/24), .385,
+                                     cz + .111*math.sin(i*math.tau/24)) for i in range(25)], .011, 6)
+    tube(rotor, "Motor hub", [(cx,.373,cz), (cx,.391,cz)], .031, 12)
+    for i in range(3):
+        angle = i * math.tau / 3
+        polygon = [(cx + r*math.cos(angle + a), cz + r*math.sin(angle + a))
+                   for r,a in ((.022,-.42),(.086,-.07),(.101,.25),(.098,.54),(.046,.59),(.022,.34))]
+        vertices = [(x,y,z) for y in (.375,.386) for x,z in polygon]
+        faces = [(0,1,2,3,4,5),(11,10,9,8,7,6)]
+        faces.extend((i,(i+1)%6,(i+1)%6+6,i+6) for i in range(6))
+        mesh_part(rotor, "Cooling fan blade", vertices, faces, .002)
 
 
 def create_drift():

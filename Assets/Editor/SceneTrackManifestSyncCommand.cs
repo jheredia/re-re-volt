@@ -75,7 +75,8 @@ public static class SceneTrackManifestSyncCommand
             $"SCENE-AUTHORED / {checkpointCount} CHECKPOINTS";
         var updated = new SceneTrackRecord(existing.Id, existing.DisplayName, existing.Description,
             preview, existing.ScenePath,
-            authoring.ContentRevision, authoring.Laps, checkpointCount, existing.OverridesBuiltIn, authoring.RaceFormat);
+            authoring.ContentRevision, authoring.Laps, checkpointCount, existing.OverridesBuiltIn, authoring.RaceFormat,
+            existing.SupportsReverse && authoring.RaceFormat == TrackRaceFormat.Circuit && checkpointCount >= 2);
         string updatedJson = manifest.WithReplaced(updated).ToJson();
         if (string.Equals(previousJson, updatedJson, StringComparison.Ordinal))
             return "Track registration is already current: " + scene.path;

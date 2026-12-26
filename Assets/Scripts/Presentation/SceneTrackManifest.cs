@@ -30,6 +30,7 @@ namespace Presentation
             if (manifest == null || manifest.schemaVersion != CurrentSchemaVersion || manifest.tracks == null)
                 throw new FormatException("Scene track manifest has an unsupported schema or no track array.");
             var ids = new HashSet<string>(StringComparer.Ordinal);
+            var reverseIds = new List<string>();
             foreach (SceneTrackRecord track in manifest.tracks)
             {
                 if (track == null || !IsValidId(track.Id) || !ids.Add(track.Id) ||
@@ -39,10 +40,16 @@ namespace Presentation
                     string.IsNullOrWhiteSpace(track.Description) ||
                     !IsValidRevision(track.ContentRevision) ||
                     !RaceManager.IsValidRaceFormat(track.RaceFormat, track.LapCount) ||
+                    (track.SupportsReverse && (track.RaceFormat != TrackRaceFormat.Circuit ||
+                        track.OrderedCheckpointCount < 2 || !IsValidId(TrackCatalog.ReverseId(track.Id)))) ||
                     track.OrderedCheckpointCount < 1 ||
                     !string.Equals(track.ScenePath, ScenePathFor(track.Id), StringComparison.Ordinal))
                     throw new FormatException("Scene track manifest contains an invalid or duplicate entry.");
+                if (track.SupportsReverse) reverseIds.Add(TrackCatalog.ReverseId(track.Id));
             }
+            foreach (string reverseId in reverseIds)
+                if (!ids.Add(reverseId))
+                    throw new FormatException($"Reverse track ID '{reverseId}' conflicts with an existing track.");
             Array.Sort(manifest.tracks, (a, b) => string.CompareOrdinal(a.Id, b.Id));
             return manifest;
         }
@@ -133,10 +140,12 @@ namespace Presentation
         [SerializeField] private TrackRaceFormat raceFormat;
         [SerializeField] private int orderedCheckpointCount;
         [SerializeField] private bool overridesBuiltIn;
+        [SerializeField] private bool supportsReverse;
 
         public SceneTrackRecord(string id, string displayName, string description, string previewMetadata,
             string scenePath, string contentRevision, int lapCount, int orderedCheckpointCount,
-            bool overridesBuiltIn = false, TrackRaceFormat raceFormat = TrackRaceFormat.Circuit)
+            bool overridesBuiltIn = false, TrackRaceFormat raceFormat = TrackRaceFormat.Circuit,
+            bool supportsReverse = false)
         {
             this.id = id;
             this.displayName = displayName;
@@ -148,6 +157,7 @@ namespace Presentation
             this.raceFormat = raceFormat;
             this.orderedCheckpointCount = orderedCheckpointCount;
             this.overridesBuiltIn = overridesBuiltIn;
+            this.supportsReverse = supportsReverse;
         }
 
         public string Id => id;
@@ -160,5 +170,6 @@ namespace Presentation
         public TrackRaceFormat RaceFormat => raceFormat;
         public int OrderedCheckpointCount => orderedCheckpointCount;
         public bool OverridesBuiltIn => overridesBuiltIn;
+        public bool SupportsReverse => supportsReverse;
     }
 }

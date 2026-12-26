@@ -187,6 +187,7 @@ namespace Vehicle
                 return false;
             }
 
+            if (car.TryGetComponent(out VehicleFamilyVisual visual)) visual.BindRaceWear(raceManager, racer);
             InputUser user = InputUser.PerformPairingWithDevice(device);
             InputHandler input = car.GetComponent<InputHandler>() ?? car.AddComponent<InputHandler>();
             input.Initialize(user, raceManager, racer);
@@ -202,11 +203,11 @@ namespace Vehicle
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.nearClipPlane = .1f;
             camera.farClipPlane = 500f;
-            camera.fieldOfView = 65f;
             camera.depth = 10 + index;
             AudioListener listener = cameraObject.AddComponent<AudioListener>();
             listener.enabled = false;
             ChaseCamera chase = cameraObject.AddComponent<ChaseCamera>();
+            chase.BindLookBack(() => input != null && input.IsLookBackHeld());
             chase.Initialize(car.transform);
             NearCameraPresentationOcclusion nearCameraOcclusion =
                 cameraObject.AddComponent<NearCameraPresentationOcclusion>();
@@ -324,7 +325,7 @@ namespace Vehicle
                 return false;
             }
 
-            ApplyPropertyBlock(replacement.NewColorableBodyRenderers, playerProperties);
+            ApplyDriverPaint(replacement.NewColorableBodyRenderers, playerProperties);
             VehicleFamilyChanged?.Invoke(player);
             return true;
         }
@@ -521,10 +522,20 @@ namespace Vehicle
             return copy;
         }
 
-        private static void ApplyPropertyBlock(IReadOnlyList<Renderer> renderers, MaterialPropertyBlock properties)
+        private static void ApplyDriverPaint(IReadOnlyList<Renderer> renderers, MaterialPropertyBlock previous)
         {
+            Color baseColor = previous.GetColor("_BaseColor");
+            Color legacyColor = previous.GetColor("_Color");
+            MaterialPropertyBlock properties = new();
             for (int i = 0; i < renderers.Count; i++)
-                if (renderers[i] != null) renderers[i].SetPropertyBlock(properties);
+            {
+                Renderer renderer = renderers[i];
+                if (renderer == null) continue;
+                renderer.GetPropertyBlock(properties);
+                properties.SetColor("_BaseColor", baseColor);
+                properties.SetColor("_Color", legacyColor);
+                renderer.SetPropertyBlock(properties);
+            }
         }
 
         private void UnregisterVehicleRenderers(GameObject vehicle)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 #if UNITY_WEBGL && !UNITY_EDITOR
 using System.Runtime.InteropServices;
 using System.Text;
@@ -16,7 +17,9 @@ namespace ReReVolt.Online.Unity
 {
     public sealed partial class OnlineLobbyEntry
     {
-        private enum ClubPicker { None, Track, Car, Chat }
+        private enum ClubPicker { None, Track, ShareDraft, Car, Chat }
+        private IReadOnlyList<TrackDefinition> shareableDrafts;
+        private string shareDraftError;
         private ClubPicker clubPicker;
         private bool clubLeaving;
         private bool clubWasJoined;
@@ -125,6 +128,7 @@ namespace ReReVolt.Online.Unity
                 leavePrompt = !leavePrompt;
                 roundCoordinator.SetLocalControlsSuspended(leavePrompt);
             }
+            else if (clubPicker == ClubPicker.ShareDraft) clubPicker = ClubPicker.Track;
             else if (clubPicker != ClubPicker.None) clubPicker = ClubPicker.None;
             else if (lobby.State == OnlineLobbySession.LobbyState.Joined) LeaveClub();
             else if (lobby.State == OnlineLobbySession.LobbyState.Idle)
@@ -189,12 +193,29 @@ namespace ReReVolt.Online.Unity
             }
             if (clubPicker == ClubPicker.Track)
             {
-                view.DrawTracks("online-tracks", "MULTIPLAYER / TRACK", TrackCatalog.SelectableEntries, snapshot.TrackId,
+                IReadOnlyList<TrackDefinition> tracks = TrackCatalog.SelectableEntries;
+                if (protocol.SharedTrack != null && (protocol.IsHost || snapshot.TrackId == protocol.SharedTrack.Id))
+                    tracks = protocol.IsHost
+                        ? new List<TrackDefinition>(tracks) { protocol.SharedTrack }
+                        : new[] { protocol.SharedTrack };
+                view.DrawTracks("online-tracks", "MULTIPLAYER / TRACK", tracks, snapshot.TrackId,
                     null, !protocol.IsHost, !protocol.RequestPending, trackId =>
                     {
                         Submit(new LobbyCommand { Action = LobbyAction.SelectTrack, TrackId = trackId });
                         clubPicker = ClubPicker.None;
-                    }, () => clubPicker = ClubPicker.None);
+                    }, () => clubPicker = ClubPicker.None,
+                    protocol.IsHost ? OpenSharePicker : null);
+                return;
+            }
+            if (clubPicker == ClubPicker.ShareDraft)
+            {
+                if (shareableDrafts.Count == 0)
+                    DrawOnlineMessage(view, "SHARE A SAVED DRAFT",
+                        "Save or import a race-ready track in the Track Lab, then return here to share it.",
+                        null, null, "Back", () => clubPicker = ClubPicker.Track);
+                else
+                    view.DrawTracks("share-online-track", "MULTIPLAYER / SHARE A SAVED DRAFT", shareableDrafts,
+                        null, shareDraftError, false, true, ShareSavedDraft, () => clubPicker = ClubPicker.Track);
                 return;
             }
             if (clubPicker == ClubPicker.Car)
@@ -217,6 +238,21 @@ namespace ReReVolt.Online.Unity
                 clubPicker = ClubPicker.None;
             }
             DrawPrivateLobby(view, snapshot);
+        }
+
+        private void OpenSharePicker()
+        {
+            shareableDrafts = TrackCatalog.BuildDraftCatalog();
+            shareDraftError = null;
+            clubPicker = ClubPicker.ShareDraft;
+        }
+
+        private void ShareSavedDraft(string trackId)
+        {
+            var store = new InGameTrackDraftStore();
+            if (!store.TryLoad(trackId.Substring("local-".Length), out InGameTrackDraft draft, out shareDraftError) ||
+                !protocol.TryShareTrack(draft, out shareDraftError)) return;
+            clubPicker = ClubPicker.None;
         }
 
         private void DrawJoinCode(ClubMenuView view)
@@ -323,7 +359,7 @@ namespace ReReVolt.Online.Unity
             }
             view.Card(new Rect(471, 136, 305, 257), Cream);
             view.Text(new Rect(485, 140, 279, 31), host ? "RACE SETTINGS" : "RACE SETTINGS · SET BY HOST", 17, Ink, true);
-            bool hasTrack = TrackCatalog.TryGet(snapshot.TrackId, out var definition);
+            bool hasTrack = protocol.TryGetTrack(snapshot.TrackId, out var definition);
             string trackName = hasTrack ? definition.DisplayName : snapshot.TrackId;
             bool hasLaps = hasTrack && definition.RaceFormat == TrackRaceFormat.Circuit;
             int laps = snapshot.LapOverride > 0 ? snapshot.LapOverride : definition?.LapCount ?? 1;

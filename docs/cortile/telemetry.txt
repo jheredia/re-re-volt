@@ -1,0 +1,313 @@
+PATIO_OPENING TrackLab branch-81 fork shortcut piece=100 startKph=18.0 midKph=18.9 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING TrackLab branch-81 fork shortcut piece=100 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING TrackLab branch-81 fork main piece=5 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING TrackLab branch-81 fork main piece=5 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING TrackLab branch-81 merge shortcut piece=106 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.33 recovery=False
+PATIO_OPENING TrackLab branch-81 merge shortcut piece=106 startKph=46.8 midKph=47.8 farthest=60/61 wallContact=0 lineError=0.77 recovery=False
+PATIO_OPENING TrackLab branch-81 merge main piece=16 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING TrackLab branch-81 merge main piece=16 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING TrackLab branch-88 fork shortcut piece=107 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING TrackLab branch-88 fork shortcut piece=107 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.63 recovery=False
+PATIO_OPENING TrackLab branch-88 fork main piece=23 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING TrackLab branch-88 fork main piece=23 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING TrackLab branch-88 merge shortcut piece=114 startKph=18.0 midKph=19.5 farthest=60/61 wallContact=0 lineError=0.34 recovery=False
+PATIO_OPENING TrackLab branch-88 merge shortcut piece=114 startKph=46.8 midKph=47.8 farthest=60/61 wallContact=0 lineError=0.72 recovery=False
+PATIO_OPENING TrackLab branch-88 merge main piece=34 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-88 merge main piece=34 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.61 recovery=False
+PATIO_OPENING TrackLab branch-96 fork shortcut piece=115 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING TrackLab branch-96 fork shortcut piece=115 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-96 fork main piece=43 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING TrackLab branch-96 fork main piece=43 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING TrackLab branch-96 merge shortcut piece=122 startKph=18.0 midKph=18.9 farthest=60/61 wallContact=0 lineError=0.33 recovery=False
+PATIO_OPENING TrackLab branch-96 merge shortcut piece=122 startKph=46.8 midKph=47.7 farthest=60/61 wallContact=0 lineError=0.85 recovery=False
+PATIO_OPENING TrackLab branch-96 merge main piece=55 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING TrackLab branch-96 merge main piece=55 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.61 recovery=False
+PATIO_EDGE (82.28, 0.55, 6.70) fork t=0.66 offset=2.145385 half=3.5
+PATIO_SEAM TrackLab 5/6 straight-long/corner-left-wide level=0 side=-1 startKph=18.0 seamKph=31.7 minKph=24.4 contactFrames=0 tilt=2.7 up=0.0 advance=2.3 result=outside
+PATIO_EDGE (82.45, 0.54, 5.50) fork t=0.65 offset=3.258412 half=3.5
+PATIO_SEAM TrackLab 5/6 straight-long/corner-left-wide level=0 side=-1 startKph=57.6 seamKph=59.0 minKph=57.4 contactFrames=0 tilt=1.3 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 5/6 straight-long/corner-left-wide level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.8 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 5/6 straight-long/corner-left-wide level=0 side=0 startKph=57.6 seamKph=59.1 minKph=57.5 contactFrames=0 tilt=1.1 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 5/6 straight-long/corner-left-wide level=0 side=1 startKph=18.0 seamKph=27.6 minKph=24.4 contactFrames=6 tilt=6.4 up=0.0 advance=2.4 result=contained
+PATIO_SEAM TrackLab 5/6 straight-long/corner-left-wide level=0 side=1 startKph=57.6 seamKph=59.0 minKph=57.4 contactFrames=0 tilt=1.3 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 18/19 corner-right-wide/timber-crest level=0 side=-1 startKph=18.0 seamKph=22.7 minKph=17.3 contactFrames=0 tilt=12.2 up=0.9 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 18/19 corner-right-wide/timber-crest level=0 side=-1 startKph=57.6 seamKph=57.1 minKph=56.8 contactFrames=0 tilt=5.8 up=1.9 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 18/19 corner-right-wide/timber-crest level=0 side=0 startKph=18.0 seamKph=35.8 minKph=27.9 contactFrames=0 tilt=10.1 up=1.4 advance=2.3 result=contained
+PATIO_SEAM TrackLab 18/19 corner-right-wide/timber-crest level=0 side=0 startKph=57.6 seamKph=60.1 minKph=58.3 contactFrames=0 tilt=7.9 up=1.9 advance=2.3 result=contained
+PATIO_SEAM TrackLab 18/19 corner-right-wide/timber-crest level=0 side=1 startKph=18.0 seamKph=21.2 minKph=21.1 contactFrames=68 tilt=10.0 up=1.2 advance=2.3 result=contained
+PATIO_SEAM TrackLab 18/19 corner-right-wide/timber-crest level=0 side=1 startKph=57.6 seamKph=47.8 minKph=47.7 contactFrames=25 tilt=11.4 up=0.6 advance=2.2 result=contained
+PATIO_SEAM TrackLab 63/64 ramp-up/straight-24m level=1 side=-1 startKph=18.0 seamKph=20.7 minKph=19.2 contactFrames=30 tilt=14.4 up=1.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 63/64 ramp-up/straight-24m level=1 side=-1 startKph=57.6 seamKph=55.2 minKph=55.1 contactFrames=2 tilt=11.0 up=4.1 advance=2.3 result=kick
+PATIO_SEAM TrackLab 63/64 ramp-up/straight-24m level=1 side=0 startKph=18.0 seamKph=24.7 minKph=20.5 contactFrames=0 tilt=13.9 up=1.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 63/64 ramp-up/straight-24m level=1 side=0 startKph=57.6 seamKph=55.3 minKph=55.2 contactFrames=0 tilt=11.0 up=4.1 advance=2.5 result=kick
+PATIO_SEAM TrackLab 63/64 ramp-up/straight-24m level=1 side=1 startKph=18.0 seamKph=22.0 minKph=18.9 contactFrames=32 tilt=14.2 up=0.9 advance=2.2 result=contained
+PATIO_SEAM TrackLab 63/64 ramp-up/straight-24m level=1 side=1 startKph=57.6 seamKph=55.2 minKph=55.1 contactFrames=2 tilt=11.1 up=4.1 advance=2.3 result=kick
+PATIO_SEAM TrackLab 91/92 corner-right-wide/ramp-up level=0 side=-1 startKph=18.0 seamKph=22.7 minKph=17.3 contactFrames=0 tilt=12.4 up=1.3 advance=2.2 result=no-wall-contact
+PATIO_SEAM TrackLab 91/92 corner-right-wide/ramp-up level=0 side=-1 startKph=57.6 seamKph=57.1 minKph=56.8 contactFrames=0 tilt=6.8 up=2.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 91/92 corner-right-wide/ramp-up level=0 side=0 startKph=18.0 seamKph=35.8 minKph=27.9 contactFrames=0 tilt=10.3 up=1.4 advance=2.3 result=contained
+PATIO_SEAM TrackLab 91/92 corner-right-wide/ramp-up level=0 side=0 startKph=57.6 seamKph=60.1 minKph=58.3 contactFrames=0 tilt=8.2 up=1.9 advance=2.3 result=contained
+PATIO_SEAM TrackLab 91/92 corner-right-wide/ramp-up level=0 side=1 startKph=18.0 seamKph=21.1 minKph=21.1 contactFrames=67 tilt=11.0 up=1.2 advance=2.3 result=contained
+PATIO_SEAM TrackLab 91/92 corner-right-wide/ramp-up level=0 side=1 startKph=57.6 seamKph=47.8 minKph=47.7 contactFrames=26 tilt=11.5 up=1.7 advance=2.4 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up/corner-left-wide level=1 side=-1 startKph=18.0 seamKph=20.7 minKph=19.2 contactFrames=30 tilt=14.4 up=1.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up/corner-left-wide level=1 side=-1 startKph=57.6 seamKph=55.2 minKph=52.9 contactFrames=4 tilt=11.0 up=4.1 advance=2.2 result=kick
+PATIO_SEAM TrackLab 92/93 ramp-up/corner-left-wide level=1 side=0 startKph=18.0 seamKph=24.7 minKph=20.5 contactFrames=0 tilt=13.9 up=1.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up/corner-left-wide level=1 side=0 startKph=57.6 seamKph=55.3 minKph=55.2 contactFrames=0 tilt=11.0 up=4.1 advance=2.4 result=kick
+PATIO_SEAM TrackLab 92/93 ramp-up/corner-left-wide level=1 side=1 startKph=18.0 seamKph=22.0 minKph=18.9 contactFrames=21 tilt=14.2 up=0.9 advance=2.2 result=contained
+PATIO_SEAM TrackLab 92/93 ramp-up/corner-left-wide level=1 side=1 startKph=57.6 seamKph=55.2 minKph=55.1 contactFrames=0 tilt=11.1 up=4.1 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 94/95 taper/corner-left-wide level=1 side=-1 startKph=18.0 seamKph=26.6 minKph=21.9 contactFrames=26 tilt=6.0 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-wide level=1 side=-1 startKph=57.6 seamKph=56.8 minKph=55.9 contactFrames=10 tilt=7.3 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-wide level=1 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-wide level=1 side=0 startKph=57.6 seamKph=59.0 minKph=57.5 contactFrames=0 tilt=1.1 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-wide level=1 side=1 startKph=18.0 seamKph=26.6 minKph=21.9 contactFrames=18 tilt=6.0 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 94/95 taper/corner-left-wide level=1 side=1 startKph=57.6 seamKph=57.4 minKph=56.1 contactFrames=4 tilt=6.0 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-wide/ramp-down level=1 side=-1 startKph=18.0 seamKph=22.3 minKph=22.3 contactFrames=55 tilt=7.6 up=0.0 advance=2.2 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-wide/ramp-down level=1 side=-1 startKph=57.6 seamKph=50.5 minKph=50.5 contactFrames=20 tilt=10.2 up=0.6 advance=2.3 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-wide/ramp-down level=1 side=0 startKph=18.0 seamKph=35.5 minKph=26.8 contactFrames=0 tilt=6.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-wide/ramp-down level=1 side=0 startKph=57.6 seamKph=59.8 minKph=57.7 contactFrames=0 tilt=6.1 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 95/96 corner-left-wide/ramp-down level=1 side=1 startKph=18.0 seamKph=25.3 minKph=17.3 contactFrames=0 tilt=5.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 95/96 corner-left-wide/ramp-down level=1 side=1 startKph=57.6 seamKph=57.7 minKph=56.7 contactFrames=0 tilt=5.4 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 96/97 ramp-down/corner-right-wide level=0 side=-1 startKph=18.0 seamKph=29.9 minKph=25.5 contactFrames=5 tilt=12.5 up=0.2 advance=2.3 result=contained
+PATIO_SEAM TrackLab 96/97 ramp-down/corner-right-wide level=0 side=-1 startKph=57.6 seamKph=57.7 minKph=56.2 contactFrames=0 tilt=2.9 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM TrackLab 96/97 ramp-down/corner-right-wide level=0 side=0 startKph=18.0 seamKph=34.4 minKph=25.9 contactFrames=0 tilt=12.2 up=0.2 advance=2.3 result=contained
+PATIO_SEAM TrackLab 96/97 ramp-down/corner-right-wide level=0 side=0 startKph=57.6 seamKph=57.8 minKph=56.2 contactFrames=0 tilt=2.8 up=0.0 advance=2.4 result=contained
+PATIO_SEAM TrackLab 96/97 ramp-down/corner-right-wide level=0 side=1 startKph=18.0 seamKph=27.7 minKph=25.5 contactFrames=25 tilt=12.5 up=0.2 advance=2.3 result=contained
+PATIO_SEAM TrackLab 96/97 ramp-down/corner-right-wide level=0 side=1 startKph=57.6 seamKph=57.7 minKph=53.5 contactFrames=6 tilt=5.9 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=-1 startKph=18.0 seamKph=29.2 minKph=24.4 contactFrames=9 tilt=8.5 up=0.1 advance=2.4 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=-1 startKph=57.6 seamKph=59.0 minKph=57.4 contactFrames=0 tilt=1.3 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.8 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=0 startKph=57.6 seamKph=59.1 minKph=57.5 contactFrames=0 tilt=1.1 up=0.0 advance=2.5 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=1 startKph=18.0 seamKph=29.1 minKph=24.4 contactFrames=10 tilt=7.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM TrackLab 98/99 taper/close-to-start level=0 side=1 startKph=57.6 seamKph=59.0 minKph=57.4 contactFrames=0 tilt=1.3 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_OPENING Unity branch-81 fork shortcut piece=100 startKph=18.0 midKph=18.9 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-81 fork shortcut piece=100 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-81 fork main piece=5 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-81 fork main piece=5 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING Unity branch-81 merge shortcut piece=106 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.33 recovery=False
+PATIO_OPENING Unity branch-81 merge shortcut piece=106 startKph=46.8 midKph=47.8 farthest=60/61 wallContact=0 lineError=0.77 recovery=False
+PATIO_OPENING Unity branch-81 merge main piece=16 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-81 merge main piece=16 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING Unity branch-88 fork shortcut piece=107 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-88 fork shortcut piece=107 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.63 recovery=False
+PATIO_OPENING Unity branch-88 fork main piece=23 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-88 fork main piece=23 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING Unity branch-88 merge shortcut piece=114 startKph=18.0 midKph=19.5 farthest=60/61 wallContact=0 lineError=0.34 recovery=False
+PATIO_OPENING Unity branch-88 merge shortcut piece=114 startKph=46.8 midKph=47.8 farthest=60/61 wallContact=0 lineError=0.72 recovery=False
+PATIO_OPENING Unity branch-88 merge main piece=34 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-88 merge main piece=34 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.61 recovery=False
+PATIO_OPENING Unity branch-96 fork shortcut piece=115 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-96 fork shortcut piece=115 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-96 fork main piece=43 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-96 fork main piece=43 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING Unity branch-96 merge shortcut piece=122 startKph=18.0 midKph=18.9 farthest=60/61 wallContact=0 lineError=0.33 recovery=False
+PATIO_OPENING Unity branch-96 merge shortcut piece=122 startKph=46.8 midKph=47.7 farthest=60/61 wallContact=0 lineError=0.85 recovery=False
+PATIO_OPENING Unity branch-96 merge main piece=55 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-96 merge main piece=55 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.61 recovery=False
+PATIO_EDGE (82.28, 0.55, 6.70) fork t=0.66 offset=2.145376 half=3.5
+PATIO_SEAM Unity 5/6 straight-long/corner-left-wide level=0 side=-1 startKph=18.0 seamKph=31.7 minKph=24.4 contactFrames=0 tilt=2.7 up=0.0 advance=2.3 result=outside
+PATIO_EDGE (82.45, 0.54, 5.50) fork t=0.65 offset=3.258415 half=3.5
+PATIO_SEAM Unity 5/6 straight-long/corner-left-wide level=0 side=-1 startKph=57.6 seamKph=59.0 minKph=57.4 contactFrames=0 tilt=1.3 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 5/6 straight-long/corner-left-wide level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.8 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 5/6 straight-long/corner-left-wide level=0 side=0 startKph=57.6 seamKph=59.1 minKph=57.5 contactFrames=0 tilt=1.1 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 5/6 straight-long/corner-left-wide level=0 side=1 startKph=18.0 seamKph=27.6 minKph=24.4 contactFrames=6 tilt=6.4 up=0.0 advance=2.4 result=contained
+PATIO_SEAM Unity 5/6 straight-long/corner-left-wide level=0 side=1 startKph=57.6 seamKph=59.0 minKph=57.4 contactFrames=0 tilt=1.3 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 18/19 corner-right-wide/timber-crest level=0 side=-1 startKph=18.0 seamKph=22.7 minKph=17.3 contactFrames=0 tilt=12.2 up=0.9 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 18/19 corner-right-wide/timber-crest level=0 side=-1 startKph=57.6 seamKph=57.1 minKph=56.8 contactFrames=0 tilt=5.8 up=1.9 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 18/19 corner-right-wide/timber-crest level=0 side=0 startKph=18.0 seamKph=35.8 minKph=27.9 contactFrames=0 tilt=10.1 up=1.4 advance=2.3 result=contained
+PATIO_SEAM Unity 18/19 corner-right-wide/timber-crest level=0 side=0 startKph=57.6 seamKph=60.1 minKph=58.3 contactFrames=0 tilt=7.9 up=1.9 advance=2.3 result=contained
+PATIO_SEAM Unity 18/19 corner-right-wide/timber-crest level=0 side=1 startKph=18.0 seamKph=21.2 minKph=21.1 contactFrames=68 tilt=10.0 up=1.2 advance=2.3 result=contained
+PATIO_SEAM Unity 18/19 corner-right-wide/timber-crest level=0 side=1 startKph=57.6 seamKph=47.8 minKph=47.7 contactFrames=25 tilt=11.4 up=0.6 advance=2.2 result=contained
+PATIO_SEAM Unity 63/64 ramp-up/straight-24m level=1 side=-1 startKph=18.0 seamKph=20.7 minKph=19.2 contactFrames=30 tilt=14.4 up=1.0 advance=2.3 result=contained
+PATIO_SEAM Unity 63/64 ramp-up/straight-24m level=1 side=-1 startKph=57.6 seamKph=55.2 minKph=55.1 contactFrames=2 tilt=11.0 up=4.1 advance=2.3 result=kick
+PATIO_SEAM Unity 63/64 ramp-up/straight-24m level=1 side=0 startKph=18.0 seamKph=24.7 minKph=20.5 contactFrames=0 tilt=13.9 up=1.0 advance=2.3 result=contained
+PATIO_SEAM Unity 63/64 ramp-up/straight-24m level=1 side=0 startKph=57.6 seamKph=55.3 minKph=55.2 contactFrames=0 tilt=11.0 up=4.1 advance=2.5 result=kick
+PATIO_SEAM Unity 63/64 ramp-up/straight-24m level=1 side=1 startKph=18.0 seamKph=22.0 minKph=18.9 contactFrames=32 tilt=14.2 up=0.9 advance=2.2 result=contained
+PATIO_SEAM Unity 63/64 ramp-up/straight-24m level=1 side=1 startKph=57.6 seamKph=55.2 minKph=55.1 contactFrames=2 tilt=11.1 up=4.1 advance=2.3 result=kick
+PATIO_SEAM Unity 91/92 corner-right-wide/ramp-up level=0 side=-1 startKph=18.0 seamKph=22.7 minKph=17.3 contactFrames=0 tilt=12.4 up=1.3 advance=2.2 result=no-wall-contact
+PATIO_SEAM Unity 91/92 corner-right-wide/ramp-up level=0 side=-1 startKph=57.6 seamKph=57.1 minKph=56.8 contactFrames=0 tilt=6.8 up=2.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 91/92 corner-right-wide/ramp-up level=0 side=0 startKph=18.0 seamKph=35.8 minKph=27.9 contactFrames=0 tilt=10.3 up=1.4 advance=2.3 result=contained
+PATIO_SEAM Unity 91/92 corner-right-wide/ramp-up level=0 side=0 startKph=57.6 seamKph=60.1 minKph=58.3 contactFrames=0 tilt=8.2 up=1.9 advance=2.3 result=contained
+PATIO_SEAM Unity 91/92 corner-right-wide/ramp-up level=0 side=1 startKph=18.0 seamKph=21.1 minKph=21.1 contactFrames=67 tilt=11.0 up=1.2 advance=2.3 result=contained
+PATIO_SEAM Unity 91/92 corner-right-wide/ramp-up level=0 side=1 startKph=57.6 seamKph=47.8 minKph=47.7 contactFrames=26 tilt=11.5 up=1.7 advance=2.4 result=contained
+PATIO_SEAM Unity 92/93 ramp-up/corner-left-wide level=1 side=-1 startKph=18.0 seamKph=20.7 minKph=19.2 contactFrames=30 tilt=14.4 up=1.0 advance=2.2 result=contained
+PATIO_SEAM Unity 92/93 ramp-up/corner-left-wide level=1 side=-1 startKph=57.6 seamKph=55.2 minKph=52.9 contactFrames=4 tilt=11.0 up=4.1 advance=2.2 result=kick
+PATIO_SEAM Unity 92/93 ramp-up/corner-left-wide level=1 side=0 startKph=18.0 seamKph=24.7 minKph=20.5 contactFrames=0 tilt=13.9 up=1.0 advance=2.3 result=contained
+PATIO_SEAM Unity 92/93 ramp-up/corner-left-wide level=1 side=0 startKph=57.6 seamKph=55.3 minKph=55.2 contactFrames=0 tilt=11.0 up=4.1 advance=2.4 result=kick
+PATIO_SEAM Unity 92/93 ramp-up/corner-left-wide level=1 side=1 startKph=18.0 seamKph=22.0 minKph=18.9 contactFrames=21 tilt=14.2 up=0.9 advance=2.2 result=contained
+PATIO_SEAM Unity 92/93 ramp-up/corner-left-wide level=1 side=1 startKph=57.6 seamKph=55.2 minKph=55.1 contactFrames=0 tilt=11.1 up=4.1 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 94/95 taper/corner-left-wide level=1 side=-1 startKph=18.0 seamKph=26.6 minKph=21.9 contactFrames=26 tilt=6.0 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-wide level=1 side=-1 startKph=57.6 seamKph=56.8 minKph=55.9 contactFrames=10 tilt=7.3 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-wide level=1 side=0 startKph=18.0 seamKph=31.9 minKph=24.7 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-wide level=1 side=0 startKph=57.6 seamKph=59.0 minKph=57.5 contactFrames=0 tilt=1.1 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-wide level=1 side=1 startKph=18.0 seamKph=26.6 minKph=21.9 contactFrames=18 tilt=6.0 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 94/95 taper/corner-left-wide level=1 side=1 startKph=57.6 seamKph=57.4 minKph=56.1 contactFrames=4 tilt=6.0 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 95/96 corner-left-wide/ramp-down level=1 side=-1 startKph=18.0 seamKph=22.3 minKph=22.3 contactFrames=55 tilt=7.6 up=0.0 advance=2.2 result=contained
+PATIO_SEAM Unity 95/96 corner-left-wide/ramp-down level=1 side=-1 startKph=57.6 seamKph=50.5 minKph=50.5 contactFrames=20 tilt=10.2 up=0.6 advance=2.3 result=contained
+PATIO_SEAM Unity 95/96 corner-left-wide/ramp-down level=1 side=0 startKph=18.0 seamKph=35.5 minKph=26.8 contactFrames=0 tilt=6.4 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 95/96 corner-left-wide/ramp-down level=1 side=0 startKph=57.6 seamKph=59.8 minKph=57.7 contactFrames=0 tilt=6.1 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 95/96 corner-left-wide/ramp-down level=1 side=1 startKph=18.0 seamKph=25.3 minKph=17.3 contactFrames=0 tilt=5.8 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 95/96 corner-left-wide/ramp-down level=1 side=1 startKph=57.6 seamKph=57.7 minKph=56.7 contactFrames=0 tilt=5.4 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 96/97 ramp-down/corner-right-wide level=0 side=-1 startKph=18.0 seamKph=29.9 minKph=25.5 contactFrames=5 tilt=12.5 up=0.2 advance=2.3 result=contained
+PATIO_SEAM Unity 96/97 ramp-down/corner-right-wide level=0 side=-1 startKph=57.6 seamKph=57.7 minKph=56.2 contactFrames=0 tilt=2.9 up=0.0 advance=2.3 result=no-wall-contact
+PATIO_SEAM Unity 96/97 ramp-down/corner-right-wide level=0 side=0 startKph=18.0 seamKph=34.4 minKph=25.9 contactFrames=0 tilt=12.2 up=0.2 advance=2.3 result=contained
+PATIO_SEAM Unity 96/97 ramp-down/corner-right-wide level=0 side=0 startKph=57.6 seamKph=57.8 minKph=56.2 contactFrames=0 tilt=2.8 up=0.0 advance=2.4 result=contained
+PATIO_SEAM Unity 96/97 ramp-down/corner-right-wide level=0 side=1 startKph=18.0 seamKph=27.7 minKph=25.5 contactFrames=25 tilt=12.5 up=0.2 advance=2.3 result=contained
+PATIO_SEAM Unity 96/97 ramp-down/corner-right-wide level=0 side=1 startKph=57.6 seamKph=57.7 minKph=53.5 contactFrames=6 tilt=5.9 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=-1 startKph=18.0 seamKph=29.2 minKph=24.4 contactFrames=9 tilt=8.5 up=0.1 advance=2.4 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=-1 startKph=57.6 seamKph=59.0 minKph=57.4 contactFrames=0 tilt=1.3 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=0 startKph=18.0 seamKph=31.9 minKph=24.8 contactFrames=0 tilt=2.8 up=0.0 advance=2.3 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=0 startKph=57.6 seamKph=59.1 minKph=57.5 contactFrames=0 tilt=1.1 up=0.0 advance=2.5 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=1 startKph=18.0 seamKph=29.1 minKph=24.4 contactFrames=10 tilt=7.0 up=0.1 advance=2.3 result=contained
+PATIO_SEAM Unity 98/99 taper/close-to-start level=0 side=1 startKph=57.6 seamKph=59.0 minKph=57.4 contactFrames=0 tilt=1.3 up=0.0 advance=2.4 result=no-wall-contact
+PATIO_PERF 2 cull=False median=4.33 p95=14.93 draws=1580 tris=939088 gpu=Apple M3 Pro
+PATIO_PERF 19 cull=False median=3.31 p95=5.24 draws=1850 tris=1080458 gpu=Apple M3 Pro
+PATIO_PERF 37 cull=False median=3.45 p95=4.32 draws=1560 tris=1247780 gpu=Apple M3 Pro
+PATIO_PERF 64 cull=False median=3.34 p95=3.93 draws=1656 tris=1264010 gpu=Apple M3 Pro
+PATIO_PERF 77 cull=False median=2.43 p95=3.12 draws=1073 tris=807948 gpu=Apple M3 Pro
+PATIO_PERF 90 cull=False median=1.00 p95=1.74 draws=153 tris=318510 gpu=Apple M3 Pro
+PATIO_PERF 25 cull=False median=0.87 p95=1.32 draws=127 tris=356642 gpu=Apple M3 Pro
+PATIO_PERF 51 cull=False median=1.77 p95=2.51 draws=614 tris=655866 gpu=Apple M3 Pro
+PATIO_PERF 68 cull=False median=2.41 p95=3.21 draws=1057 tris=912920 gpu=Apple M3 Pro
+PATIO_PERF 81 cull=False median=1.93 p95=2.40 draws=690 tris=537714 gpu=Apple M3 Pro
+PATIO_PERF 85 cull=False median=1.94 p95=2.61 draws=570 tris=400058 gpu=Apple M3 Pro
+PATIO_PERF 94 cull=False median=3.95 p95=4.97 draws=1775 tris=1271674 gpu=Apple M3 Pro
+PATIO_PERF 2 cull=True median=3.62 p95=6.97 draws=1330 tris=867612 gpu=Apple M3 Pro
+PATIO_PERF 19 cull=True median=3.35 p95=4.24 draws=1268 tris=892242 gpu=Apple M3 Pro
+PATIO_PERF 37 cull=True median=3.22 p95=3.92 draws=914 tris=951244 gpu=Apple M3 Pro
+PATIO_PERF 64 cull=True median=2.48 p95=3.06 draws=918 tris=996778 gpu=Apple M3 Pro
+PATIO_PERF 77 cull=True median=1.90 p95=2.54 draws=591 tris=769616 gpu=Apple M3 Pro
+PATIO_PERF 90 cull=True median=1.13 p95=1.53 draws=140 tris=318354 gpu=Apple M3 Pro
+PATIO_PERF 25 cull=True median=1.10 p95=1.71 draws=127 tris=356642 gpu=Apple M3 Pro
+PATIO_PERF 51 cull=True median=1.36 p95=1.80 draws=302 tris=625126 gpu=Apple M3 Pro
+PATIO_PERF 68 cull=True median=1.88 p95=2.65 draws=585 tris=682712 gpu=Apple M3 Pro
+PATIO_PERF 81 cull=True median=1.72 p95=2.23 draws=674 tris=536194 gpu=Apple M3 Pro
+PATIO_PERF 85 cull=True median=1.34 p95=2.02 draws=570 tris=400058 gpu=Apple M3 Pro
+PATIO_PERF 94 cull=True median=2.98 p95=3.82 draws=1393 tris=1003940 gpu=Apple M3 Pro
+PATIO_AFTER_HOURS collision tested pavement, track perimeter, off-line vehicle drive, and checkpoint recovery.
+PATIO_AFTER_HOURS trace t=0.0 CPU 1 lap=1 next=0 at=(11.58, 0.83, 1.35) speed=0.7
+PATIO_AFTER_HOURS trace t=0.0 CPU 2 lap=1 next=0 at=(11.58, 0.83, -1.35) speed=0.7
+PATIO_AFTER_HOURS trace t=0.0 CPU 3 lap=1 next=0 at=(6.70, 0.83, 1.35) speed=0.7
+PATIO_AFTER_HOURS choice CPU 1 lap=1 fork=0 short=False
+PATIO_AFTER_HOURS choice CPU 2 lap=1 fork=0 short=True
+PATIO_AFTER_HOURS choice CPU 3 lap=1 fork=0 short=False
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=1 next=2 at=(98.74, 0.55, 11.86) speed=35.3 branch=1
+PATIO_AFTER_HOURS merge driven CPU 2 lap=1 next=2 at=(146.70, 0.54, 11.59) speed=43.1 branch=1
+PATIO_AFTER_HOURS trace t=20.0 CPU 1 lap=1 next=3 at=(206.77, 0.55, 4.16) speed=34.6
+PATIO_AFTER_HOURS trace t=20.0 CPU 2 lap=1 next=3 at=(208.05, 1.11, 23.39) speed=48.2
+PATIO_AFTER_HOURS trace t=20.0 CPU 3 lap=1 next=3 at=(192.02, 0.54, 0.05) speed=55.7
+PATIO_AFTER_HOURS choice CPU 2 lap=1 fork=1 short=True
+PATIO_AFTER_HOURS choice CPU 1 lap=1 fork=1 short=True
+PATIO_AFTER_HOURS choice CPU 3 lap=1 fork=1 short=False
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=1 next=5 at=(196.15, 4.23, 122.44) speed=55.4 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 1 lap=1 next=5 at=(196.14, 4.22, 122.41) speed=54.9 branch=2
+PATIO_AFTER_HOURS merge driven CPU 2 lap=1 next=5 at=(196.31, 0.54, 170.22) speed=40.7 branch=2
+PATIO_AFTER_HOURS merge driven CPU 1 lap=1 next=5 at=(196.29, 0.54, 170.15) speed=39.9 branch=2
+PATIO_AFTER_HOURS trace t=40.0 CPU 1 lap=1 next=7 at=(159.77, 0.54, 221.01) speed=42.1
+PATIO_AFTER_HOURS trace t=40.0 CPU 2 lap=1 next=7 at=(149.84, 0.55, 220.07) speed=31.7
+PATIO_AFTER_HOURS trace t=40.0 CPU 3 lap=1 next=6 at=(207.96, 0.54, 210.39) speed=50.2
+PATIO_AFTER_HOURS choice CPU 2 lap=1 fork=2 short=False
+PATIO_AFTER_HOURS choice CPU 1 lap=1 fork=2 short=False
+PATIO_AFTER_HOURS choice CPU 3 lap=1 fork=2 short=True
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=1 next=8 at=(76.47, 0.65, 212.31) speed=60.2 branch=3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=1 next=8 at=(12.46, 0.54, 212.33) speed=38.5 branch=3
+PATIO_AFTER_HOURS trace t=60.0 CPU 1 lap=1 next=9 at=(-47.98, 0.54, 223.89) speed=42.7
+PATIO_AFTER_HOURS trace t=60.0 CPU 2 lap=1 next=9 at=(-55.10, 0.55, 219.26) speed=33.9
+PATIO_AFTER_HOURS trace t=60.0 CPU 3 lap=1 next=9 at=(-50.29, 0.54, 223.55) speed=37.6
+PATIO_AFTER_HOURS flight CPU 2 lap=1 next=10 at=(9.57, 5.15, 160.01) speed=56.7 jump=1 height=1.54
+PATIO_AFTER_HOURS flight CPU 3 lap=1 next=10 at=(9.82, 5.22, 160.01) speed=54.9 jump=1 height=1.61
+PATIO_AFTER_HOURS flight CPU 1 lap=1 next=10 at=(9.60, 5.17, 160.00) speed=49.2 jump=1 height=1.56
+PATIO_AFTER_HOURS trace t=80.0 CPU 1 lap=1 next=12 at=(77.03, 0.54, 112.09) speed=45.4
+PATIO_AFTER_HOURS trace t=80.0 CPU 2 lap=1 next=12 at=(54.08, 4.25, 112.03) speed=57.1
+PATIO_AFTER_HOURS trace t=80.0 CPU 3 lap=1 next=12 at=(69.07, 0.67, 111.95) speed=52.0
+PATIO_AFTER_HOURS flight CPU 2 lap=1 next=13 at=(20.35, 5.17, 111.99) speed=63.2 jump=2 height=1.56
+PATIO_AFTER_HOURS flight CPU 3 lap=1 next=13 at=(20.12, 5.22, 111.99) speed=61.8 jump=2 height=1.61
+PATIO_AFTER_HOURS flight CPU 1 lap=1 next=13 at=(20.41, 5.16, 112.00) speed=59.1 jump=2 height=1.55
+PATIO_AFTER_HOURS trace t=100.0 CPU 1 lap=1 next=15 at=(-82.90, 0.55, 0.77) speed=34.0
+PATIO_AFTER_HOURS trace t=100.0 CPU 2 lap=1 next=15 at=(-72.14, 1.36, 12.11) speed=38.0
+PATIO_AFTER_HOURS trace t=100.0 CPU 3 lap=1 next=15 at=(-75.44, 0.55, 1.68) speed=33.9
+PATIO_AFTER_HOURS lap CPU 2 count=1 duration=109.71 elapsed=109.71
+PATIO_AFTER_HOURS choice CPU 2 lap=2 fork=0 short=True
+PATIO_AFTER_HOURS choice CPU 2 lap=2 fork=1 short=True
+PATIO_AFTER_HOURS choice CPU 2 lap=2 fork=2 short=False
+PATIO_AFTER_HOURS lap CPU 3 count=1 duration=110.91 elapsed=110.91
+PATIO_AFTER_HOURS choice CPU 3 lap=2 fork=0 short=False
+PATIO_AFTER_HOURS choice CPU 3 lap=2 fork=1 short=False
+PATIO_AFTER_HOURS choice CPU 3 lap=2 fork=2 short=True
+PATIO_AFTER_HOURS lap CPU 1 count=1 duration=111.73 elapsed=111.73
+PATIO_AFTER_HOURS choice CPU 1 lap=2 fork=0 short=False
+PATIO_AFTER_HOURS choice CPU 1 lap=2 fork=1 short=True
+PATIO_AFTER_HOURS choice CPU 1 lap=2 fork=2 short=False
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=2 next=2 at=(98.61, 0.55, 11.84) speed=35.6 branch=1
+PATIO_AFTER_HOURS trace t=120.0 CPU 1 lap=2 next=2 at=(98.74, 0.55, -23.90) speed=39.0
+PATIO_AFTER_HOURS trace t=120.0 CPU 2 lap=2 next=2 at=(115.21, 0.54, -24.07) speed=54.6
+PATIO_AFTER_HOURS trace t=120.0 CPU 3 lap=2 next=2 at=(127.84, 0.54, 15.29) speed=43.3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=2 next=2 at=(146.83, 0.54, 11.60) speed=43.2 branch=1
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=2 next=5 at=(196.16, 4.23, 122.28) speed=55.6 branch=2
+PATIO_AFTER_HOURS trace t=140.0 CPU 1 lap=2 next=5 at=(231.10, 0.55, 108.18) speed=33.6
+PATIO_AFTER_HOURS trace t=140.0 CPU 2 lap=2 next=5 at=(196.15, 0.44, 146.57) speed=74.4
+PATIO_AFTER_HOURS trace t=140.0 CPU 3 lap=2 next=5 at=(224.25, 0.55, 159.87) speed=34.1
+PATIO_AFTER_HOURS merge driven CPU 2 lap=2 next=5 at=(196.30, 0.54, 170.13) speed=40.1 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=2 next=8 at=(76.46, 0.65, 212.35) speed=60.3 branch=3
+PATIO_AFTER_HOURS trace t=160.0 CPU 1 lap=2 next=8 at=(96.77, 0.55, 229.06) speed=34.7
+PATIO_AFTER_HOURS trace t=160.0 CPU 2 lap=2 next=8 at=(67.50, 0.54, 248.05) speed=55.8
+PATIO_AFTER_HOURS trace t=160.0 CPU 3 lap=2 next=8 at=(24.55, 0.54, 212.10) speed=57.8
+PATIO_AFTER_HOURS merge driven CPU 3 lap=2 next=8 at=(12.46, 0.54, 212.33) speed=38.5 branch=3
+PATIO_AFTER_HOURS flight CPU 3 lap=2 next=10 at=(9.69, 5.18, 160.01) speed=55.0 jump=1 height=1.57
+PATIO_AFTER_HOURS flight CPU 2 lap=2 next=10 at=(9.59, 5.15, 160.01) speed=56.5 jump=1 height=1.54
+PATIO_AFTER_HOURS trace t=180.0 CPU 1 lap=2 next=10 at=(-45.04, 0.55, 160.09) speed=39.4
+PATIO_AFTER_HOURS trace t=180.0 CPU 2 lap=2 next=10 at=(15.15, 5.58, 159.99) speed=55.5
+PATIO_AFTER_HOURS trace t=180.0 CPU 3 lap=2 next=11 at=(85.56, 3.26, 158.51) speed=46.9
+PATIO_AFTER_HOURS flight CPU 1 lap=2 next=10 at=(9.69, 5.18, 160.01) speed=55.4 jump=1 height=1.57
+PATIO_AFTER_HOURS flight CPU 3 lap=2 next=13 at=(20.38, 5.16, 112.00) speed=63.1 jump=2 height=1.55
+PATIO_AFTER_HOURS flight CPU 2 lap=2 next=13 at=(20.28, 5.18, 111.99) speed=62.0 jump=2 height=1.57
+PATIO_AFTER_HOURS flight CPU 1 lap=2 next=13 at=(20.38, 5.16, 111.99) speed=63.2 jump=2 height=1.55
+PATIO_AFTER_HOURS trace t=200.0 CPU 1 lap=2 next=13 at=(-39.31, 0.54, 111.92) speed=38.6
+PATIO_AFTER_HOURS trace t=200.0 CPU 2 lap=2 next=14 at=(-48.30, 0.54, 70.54) speed=36.0
+PATIO_AFTER_HOURS trace t=200.0 CPU 3 lap=2 next=14 at=(-87.45, 0.55, 58.25) speed=33.3
+PATIO_AFTER_HOURS lap CPU 3 count=2 duration=105.46 elapsed=216.38
+PATIO_AFTER_HOURS choice CPU 3 lap=3 fork=0 short=True
+PATIO_AFTER_HOURS choice CPU 3 lap=3 fork=1 short=False
+PATIO_AFTER_HOURS choice CPU 3 lap=3 fork=2 short=True
+PATIO_AFTER_HOURS trace t=220.0 CPU 1 lap=2 next=15 at=(-39.90, 3.53, 20.03) speed=40.9
+PATIO_AFTER_HOURS trace t=220.0 CPU 2 lap=2 next=15 at=(-9.34, 0.54, -0.06) speed=57.7
+PATIO_AFTER_HOURS trace t=220.0 CPU 3 lap=3 next=2 at=(74.55, 0.54, -0.01) speed=46.6
+PATIO_AFTER_HOURS lap CPU 2 count=2 duration=110.82 elapsed=220.54
+PATIO_AFTER_HOURS choice CPU 2 lap=3 fork=0 short=False
+PATIO_AFTER_HOURS choice CPU 2 lap=3 fork=1 short=True
+PATIO_AFTER_HOURS choice CPU 2 lap=3 fork=2 short=False
+PATIO_AFTER_HOURS lap CPU 1 count=2 duration=112.74 elapsed=224.48
+PATIO_AFTER_HOURS choice CPU 1 lap=3 fork=0 short=False
+PATIO_AFTER_HOURS choice CPU 1 lap=3 fork=1 short=False
+PATIO_AFTER_HOURS choice CPU 1 lap=3 fork=2 short=False
+PATIO_AFTER_HOURS trace t=240.0 CPU 1 lap=3 next=2 at=(178.60, 0.54, -0.05) speed=60.5
+PATIO_AFTER_HOURS trace t=240.0 CPU 2 lap=3 next=3 at=(207.52, 0.55, 6.12) speed=33.6
+PATIO_AFTER_HOURS trace t=240.0 CPU 3 lap=3 next=5 at=(208.03, 0.54, 94.24) speed=40.5
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=3 next=5 at=(196.16, 4.23, 122.35) speed=55.6 branch=2
+PATIO_AFTER_HOURS merge driven CPU 2 lap=3 next=5 at=(196.30, 0.54, 170.22) speed=40.7 branch=2
+PATIO_AFTER_HOURS trace t=260.0 CPU 1 lap=3 next=5 at=(208.06, 0.54, 198.38) speed=63.3
+PATIO_AFTER_HOURS trace t=260.0 CPU 2 lap=3 next=7 at=(164.56, 0.55, 223.19) speed=38.0
+PATIO_AFTER_HOURS trace t=260.0 CPU 3 lap=3 next=7 at=(131.59, 0.54, 224.25) speed=45.8
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=3 next=8 at=(76.23, 0.65, 212.32) speed=60.4 branch=3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=3 next=8 at=(12.51, 0.54, 212.32) speed=38.6 branch=3
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=3 next=8 at=(76.23, 0.65, 212.31) speed=59.9 branch=3
+PATIO_AFTER_HOURS merge driven CPU 2 lap=3 next=8 at=(12.63, 0.54, 212.31) speed=38.1 branch=3
+PATIO_AFTER_HOURS trace t=280.0 CPU 1 lap=3 next=8 at=(20.49, 0.55, 225.31) speed=34.2
+PATIO_AFTER_HOURS trace t=280.0 CPU 2 lap=3 next=10 at=(-56.01, 0.54, 180.11) speed=62.2
+PATIO_AFTER_HOURS trace t=280.0 CPU 3 lap=3 next=10 at=(-26.20, 3.97, 159.97) speed=49.6
+PATIO_AFTER_HOURS flight CPU 3 lap=3 next=10 at=(9.57, 5.15, 160.01) speed=56.2 jump=1 height=1.54
+PATIO_AFTER_HOURS flight CPU 2 lap=3 next=10 at=(9.76, 5.20, 160.00) speed=54.8 jump=1 height=1.59
+PATIO_AFTER_HOURS flight CPU 1 lap=3 next=10 at=(9.59, 5.16, 160.01) speed=56.2 jump=1 height=1.55
+PATIO_AFTER_HOURS flight CPU 3 lap=3 next=13 at=(20.30, 5.17, 112.00) speed=61.9 jump=2 height=1.56
+PATIO_AFTER_HOURS flight CPU 2 lap=3 next=13 at=(20.42, 5.15, 111.99) speed=62.8 jump=2 height=1.54
+PATIO_AFTER_HOURS trace t=300.0 CPU 1 lap=3 next=12 at=(93.03, 1.23, 149.73) speed=48.1
+PATIO_AFTER_HOURS trace t=300.0 CPU 2 lap=3 next=13 at=(5.01, 4.25, 111.97) speed=64.4
+PATIO_AFTER_HOURS trace t=300.0 CPU 3 lap=3 next=13 at=(-47.96, 0.55, 102.85) speed=36.9
+PATIO_AFTER_HOURS flight CPU 1 lap=3 next=13 at=(20.35, 5.17, 112.00) speed=63.2 jump=2 height=1.56
+PATIO_AFTER_HOURS trace t=320.0 CPU 1 lap=3 next=14 at=(-87.88, 0.54, 48.18) speed=43.5
+PATIO_AFTER_HOURS trace t=320.0 CPU 2 lap=3 next=15 at=(-60.02, 4.15, 32.04) speed=40.3
+PATIO_AFTER_HOURS trace t=320.0 CPU 3 lap=3 next=15 at=(-38.09, 0.55, 3.86) speed=34.4
+PATIO_AFTER_HOURS lap CPU 3 count=3 duration=106.62 elapsed=322.99
+PATIO_AFTER_HOURS lap CPU 2 count=3 duration=106.46 elapsed=326.99
+PATIO_AFTER_HOURS lap CPU 1 count=3 duration=111.02 elapsed=335.49
+PATIO_AFTER_HOURS result CPU 1 lap=3 next=0 at=(-0.55, 0.54, 0.06) speed=64.3 total=335.49 best=111.02 gates=48 recoveries=0
+PATIO_AFTER_HOURS result CPU 2 lap=3 next=0 at=(29.75, 0.56, -0.56) speed=0.0 total=326.99 best=106.46 gates=48 recoveries=0
+PATIO_AFTER_HOURS result CPU 3 lap=3 next=0 at=(30.84, 0.56, -0.57) speed=0.0 total=322.99 best=105.46 gates=48 recoveries=0

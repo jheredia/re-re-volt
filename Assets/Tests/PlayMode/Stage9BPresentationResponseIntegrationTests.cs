@@ -1,9 +1,12 @@
 using System.Collections;
+using System.Collections.Generic;
 using AudioPresentation;
 using Core;
 using NUnit.Framework;
+using Presentation;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Vehicle;
 
@@ -31,6 +34,16 @@ namespace Tests.PlayMode
             base.TearDown();
         }
 
+        [Test]
+        public void JoinedCameraUsesThePackagedFeedbackAsset()
+        {
+            var asset = Resources.Load<CameraFeedbackTuning>("CameraFeedbackTuning");
+            Assert.That(asset, Is.Not.Null);
+            Assert.That(CameraFeedbackTuning.Shared, Is.SameAs(asset));
+            Assert.That(roster.TryJoinGamepad(InputSystem.AddDevice<Gamepad>(), out LocalPlayer player), Is.True);
+            Assert.That(player.Camera.fieldOfView, Is.EqualTo(asset.RaceFieldOfView));
+        }
+
         [UnityTest]
         public IEnumerator OneToFourHumansReceiveExactlyOneOwnedResponseAndReleaseCleanly()
         {
@@ -48,6 +61,117 @@ namespace Tests.PlayMode
             Assert.That(roster.TryLeavePlayer(3), Is.True);
             yield return null;
             Assert.That(roster.Players.Count, Is.EqualTo(3));
+        }
+
+        [UnityTest]
+        public IEnumerator LookBackUsesEachPairedDeviceAndReleasesWhenControlsAreSuspended()
+        {
+            race.ControlsGlobalGameState = false;
+            Keyboard keys = InputSystem.AddDevice<Keyboard>();
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            Assert.That(roster.TryJoinKeyboard(keys, out LocalPlayer keyboardPlayer), Is.True);
+            Assert.That(roster.TryJoinGamepad(pad, out LocalPlayer gamepadPlayer), Is.True);
+            keyboardPlayer.Vehicle.GetComponent<Rigidbody>().useGravity = false;
+            gamepadPlayer.Vehicle.GetComponent<Rigidbody>().useGravity = false;
+            keyboardPlayer.PresentationResponse.SetLevels(PresentationResponseLevel.Off, PresentationResponseLevel.Full);
+            Press(keys.cKey);
+            Assert.That(race.StartRace(), Is.True);
+            yield return null;
+            Assert.That(CameraSide(keyboardPlayer), Is.LessThan(0f));
+
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(race.RaceRunning, Is.True);
+            yield return WaitForCameraSide(keyboardPlayer, true);
+            Assert.That(CameraSide(keyboardPlayer), Is.GreaterThan(0f));
+            Assert.That(CameraSide(gamepadPlayer), Is.LessThan(0f));
+
+            Release(keys.cKey);
+            Press(pad.leftShoulder);
+            yield return WaitForCameraSide(gamepadPlayer, true);
+            Assert.That(CameraSide(keyboardPlayer), Is.LessThan(0f));
+            Assert.That(CameraSide(gamepadPlayer), Is.GreaterThan(0f));
+
+            roster.SetAllVehiclesEnabled(false);
+            yield return WaitForCameraSide(gamepadPlayer, false);
+            Assert.That(CameraSide(gamepadPlayer), Is.LessThan(0f));
+        }
+
+        private static IEnumerator WaitForCameraSide(LocalPlayer player, bool inFront)
+        {
+            float deadline = Time.realtimeSinceStartup + .25f;
+            while ((CameraSide(player) > 0f) != inFront && Time.realtimeSinceStartup < deadline)
+                yield return null;
+        }
+
+        private static float CameraSide(LocalPlayer player)
+        {
+            Transform car = player.Vehicle.transform;
+            return Vector3.Dot(player.Camera.transform.position - car.position, car.forward);
+        }
+
+        [Test]
+        public void CoursePreviewLeadsThroughTheNextGateAndRejectsDistantRoutes()
+        {
+            RaceCheckpoint first = CreateCameraCheckpoint(new Vector3(0f, 0f, 5f));
+            RaceCheckpoint second = CreateCameraCheckpoint(new Vector3(5f, 0f, 10f));
+            var track = new CameraTestTrack
+            {
+                Root = root,
+                Grid = new[] { root.transform },
+                Checkpoints = new[] { first, second }
+            };
+            CameraCourseGuide guide = CameraCourseGuide.Capture(track, TrackRaceFormat.PointToPoint);
+            Assert.That(guide.TrySampleDirection(0, new Vector3(0f, 0f, 4f), 4f, out Vector3 bend), Is.True);
+            Assert.That(bend.x, Is.GreaterThan(.4f));
+            Assert.That(bend.z, Is.GreaterThan(.6f));
+            Assert.That(guide.TrySampleDirection(0, Vector3.right * 16f, 4f, out _), Is.False);
+        }
+
+        private RaceCheckpoint CreateCameraCheckpoint(Vector3 position)
+        {
+            var gate = new GameObject("Camera Guide Gate", typeof(BoxCollider), typeof(RaceCheckpoint));
+            gate.transform.SetParent(root.transform);
+            gate.transform.position = position;
+            return gate.GetComponent<RaceCheckpoint>();
+        }
+
+        private sealed class CameraTestTrack : ITrackRuntime
+        {
+            public GameObject Root { get; set; }
+            public Transform[] Grid { get; set; }
+            public RaceCheckpoint[] Checkpoints { get; set; }
+            public LayerMask DrivableMask => default;
+            public IReadOnlyList<Vector3> PickupPositions => System.Array.Empty<Vector3>();
+            public void Dispose() { }
+        }
+
+        [UnityTest]
+        public IEnumerator CameraReframesAtTheRespawnAndSettlesToItsBaseline()
+        {
+            var target = new GameObject("Recovery Camera Target");
+            target.transform.SetParent(root.transform);
+            target.transform.position = Vector3.up * 700f;
+            var rig = new GameObject("Recovery Camera Rig", typeof(Camera));
+            rig.transform.SetParent(root.transform);
+            Camera camera = rig.GetComponent<Camera>();
+            camera.enabled = false;
+            ChaseCamera chase = rig.AddComponent<ChaseCamera>();
+            chase.Initialize(target.transform);
+
+            target.transform.position += Vector3.right * 32f;
+            chase.ReframeAfterRecovery();
+            Assert.That(rig.transform.position.x, Is.EqualTo(target.transform.position.x).Within(.01f));
+            Assert.That(camera.fieldOfView, Is.LessThan(chase.BaselineFieldOfView));
+            float startDistance = Vector3.Distance(rig.transform.position, target.transform.position);
+
+            yield return new WaitForSecondsRealtime(.7f);
+            Assert.That(camera.fieldOfView, Is.EqualTo(chase.BaselineFieldOfView).Within(.01f));
+            Assert.That(Vector3.Distance(rig.transform.position, target.transform.position), Is.GreaterThan(startDistance));
+
+            chase.SetMotionLevel(PresentationResponseLevel.Off);
+            chase.ReframeAfterRecovery();
+            Assert.That(camera.fieldOfView, Is.EqualTo(chase.BaselineFieldOfView).Within(.01f));
         }
 
         [Test]
@@ -138,6 +262,53 @@ namespace Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator ChassisPitchDistinguishesADriftFromBraking()
+        {
+            var pad = InputSystem.AddDevice<Gamepad>();
+            Assert.That(roster.TryJoinGamepad(pad, out LocalPlayer player), Is.True);
+            VehicleController vehicle = player.Vehicle;
+            Assert.That(vehicle.TrySelectHandlingModel(HandlingModelId.D), Is.True);
+            player.PresentationResponse.SetLevels(PresentationResponseLevel.Full, PresentationResponseLevel.Full);
+            Transform pivot = player.FamilyVisual.PresentationPivot;
+            Quaternion neutral = pivot.localRotation;
+            Vector3 road = Vector3.up * 100f;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.SetParent(root.transform);
+            floor.transform.position = road - Vector3.up * .5f;
+            floor.transform.localScale = new Vector3(60f, 1f, 60f);
+
+            Assert.That(race.StartRace(), Is.True);
+            float deadline = Time.realtimeSinceStartup + 6f;
+            while (!race.RaceRunning && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(race.RaceRunning, Is.True);
+            vehicle.Teleport(new Pose(road + Vector3.up * .48f, Quaternion.identity));
+            Physics.SyncTransforms();
+            var tick = new WaitForFixedUpdate();
+            for (int i = 0; i < 12; i++) yield return tick;
+            vehicle.GetComponent<Rigidbody>().linearVelocity = Vector3.forward * 12f;
+
+            var turn = new GamepadState { leftStick = new Vector2(-.65f, 0f) };
+            var poweredDrift = turn;
+            poweredDrift.rightTrigger = 1f;
+            InputSystem.QueueStateEvent(pad, poweredDrift.WithButton(GamepadButton.South));
+            for (int i = 0; i < 10; i++) yield return tick;
+            yield return null;
+            Assert.That(vehicle.IsDrifting, Is.True);
+            Assert.That(Pitch(), Is.LessThan(-.2f), "A powered drift should pitch like acceleration.");
+
+            InputSystem.QueueStateEvent(pad, turn);
+            for (int i = 0; i < 6; i++) yield return tick;
+            Assert.That(vehicle.IsDrifting, Is.True);
+            InputSystem.QueueStateEvent(pad, turn.WithButton(GamepadButton.South));
+            for (int i = 0; i < 10; i++) yield return tick;
+            yield return null;
+            Assert.That(vehicle.IsDrifting, Is.False);
+            Assert.That(Pitch(), Is.GreaterThan(.2f), "A fresh brake press should dip the nose.");
+
+            float Pitch() => Mathf.DeltaAngle(0f, (Quaternion.Inverse(neutral) * pivot.localRotation).eulerAngles.x);
+        }
+
         [Test]
         public void FamilyReplacementRetainsTheSameVisualPivotAndDoesNotTouchWheelAuthority()
         {
@@ -156,6 +327,40 @@ namespace Tests.PlayMode
             Object.DestroyImmediate(car);
         }
 
+        [UnityTest]
+        public IEnumerator ProxyLandingAndCoolingFanMoveWithoutMovingRootOrWheelMounts()
+        {
+            Pose pose = new(new Vector3(4f, .45f, 6f), Quaternion.Euler(0f, 35f, 0f));
+            GameObject proxy = PrototypeVehicleFactory.CreatePresentationProxy(pose, VehicleFamilyId.RcTruck);
+            proxy.transform.SetParent(root.transform, true);
+            VehicleFamilyVisual visual = proxy.GetComponent<VehicleFamilyVisual>();
+            Transform wheel = proxy.transform.Find("WheelVisual");
+            Transform fan = visual.PresentationPivot.Find("Detail_CoolingFanRotor");
+            Assert.That(wheel, Is.Not.Null);
+            Assert.That(fan, Is.Not.Null);
+            Assert.That(proxy.GetComponent<Rigidbody>(), Is.Null);
+            Assert.That(proxy.GetComponentsInChildren<WheelCollider>(), Is.Empty);
+            Vector3 wheelMount = wheel.localPosition;
+            Quaternion fanRest = fan.localRotation;
+
+            visual.SetRemoteMechanicalState(ArcadeEngineTachometer.RedlineRpm, false, default, Vector3.up, 1f, false);
+            visual.SetRemoteWheelMotion(8f, 2f);
+            float deadline = Time.realtimeSinceStartup + .25f;
+            while (Quaternion.Angle(fanRest, fan.localRotation) <= .01f && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            Assert.That(visual.PresentationPivot.localPosition.y, Is.LessThan(0f));
+            Assert.That(Quaternion.Angle(fanRest, fan.localRotation), Is.GreaterThan(.01f));
+            Assert.That(wheel.localPosition, Is.EqualTo(wheelMount));
+            Assert.That(proxy.transform.position, Is.EqualTo(pose.position));
+            Assert.That(Quaternion.Angle(proxy.transform.rotation, pose.rotation), Is.LessThan(.01f));
+
+            visual.SetRemoteMechanicalState(0f, false, default, Vector3.up, 0f, true);
+            Assert.That(visual.PresentationPivot.localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(Quaternion.Angle(fanRest, fan.localRotation), Is.LessThan(.01f));
+            Assert.That(wheel.localRotation, Is.EqualTo(Quaternion.identity));
+        }
+
         [Test]
         public void ImpactPayloadPreservesDirectionalAndColliderContextWithoutPhysicsWrites()
         {
@@ -171,6 +376,26 @@ namespace Tests.PlayMode
             Assert.That(body.linearVelocity, Is.EqualTo(Vector3.zero));
             Object.DestroyImmediate(source);
             Object.DestroyImmediate(other);
+        }
+
+        [Test]
+        public void ProxyGroundSampleKeepsTheBankedRoadNormalWithPhysicsDisabled()
+        {
+            GameObject road = new("Banked visual road");
+            road.transform.SetParent(root.transform, false);
+            road.transform.rotation = Quaternion.Euler(0f, 0f, 22f);
+            BoxCollider blocker = road.AddComponent<BoxCollider>();
+            blocker.size = new Vector3(6f, .20f, 6f);
+            road.AddComponent<TrackSurfaceMarker>().Configure(TrackSurfaceKind.WorkbenchWood);
+            using var map = CameraObstacleMap.Capture(road.transform);
+            blocker.enabled = false;
+
+            Assert.That(map.TryGetRoadContact(Vector3.up * .55f, 1 << road.layer, out Vector3 contact,
+                out TrackSurfaceKind surface, out Vector3 normal), Is.True);
+            Assert.That(Vector3.Angle(normal, road.transform.up), Is.LessThan(.01f));
+            Assert.That(road.transform.InverseTransformPoint(contact).y, Is.EqualTo(.10f).Within(.001f));
+            Assert.That(surface, Is.EqualTo(TrackSurfaceKind.WorkbenchWood));
+            Assert.That(blocker.enabled, Is.False);
         }
 
         [Test]
@@ -203,6 +428,48 @@ namespace Tests.PlayMode
                 Object.DestroyImmediate(rig);
                 Object.DestroyImmediate(proxy);
                 Object.DestroyImmediate(track);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ProxyCameraQueriesMeshesWithoutEnablingTrackPhysics()
+        {
+            GameObject track = new("Visual Query Track");
+            GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            GameObject rig = new("Query Camera");
+            GameObject proxy = new("Query Proxy");
+            CameraObstacleMap map = null;
+            try
+            {
+                Vector3 origin = new(56f, 700f, 0f);
+                proxy.transform.position = origin;
+                wall.transform.SetParent(track.transform);
+                wall.transform.position = origin + new Vector3(0f, 1.5f, -2f);
+                wall.transform.localScale = new Vector3(5f, 3f, .4f);
+                wall.GetComponent<BoxCollider>().enabled = false;
+                MeshCollider blocker = wall.AddComponent<MeshCollider>();
+                blocker.sharedMesh = wall.GetComponent<MeshFilter>().sharedMesh;
+                map = CameraObstacleMap.Capture(track.transform);
+                blocker.enabled = false;
+
+                rig.AddComponent<Camera>().enabled = false;
+                ChaseCamera chase = rig.AddComponent<ChaseCamera>();
+                chase.SetObstacleMap(map);
+                chase.Initialize(proxy.transform);
+                Assert.That(rig.transform.position.z, Is.InRange(-1.65f, -1.2f));
+                Assert.That(Physics.Raycast(origin + Vector3.up * 1.5f, Vector3.back, 4f), Is.False);
+
+                map.Dispose();
+                chase.SnapToTarget();
+                Assert.That(rig.transform.position.z, Is.LessThan(-4.9f));
+                yield return null;
+            }
+            finally
+            {
+                map?.Dispose();
+                Object.Destroy(rig);
+                Object.Destroy(proxy);
+                Object.Destroy(track);
             }
         }
 

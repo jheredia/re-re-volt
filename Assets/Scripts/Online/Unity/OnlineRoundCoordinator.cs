@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using Presentation;
 using ReReVolt.Online.Contracts;
+using Unity.Netcode;
 using UnityEngine;
 using Vehicle;
 using Weapons;
@@ -28,6 +29,8 @@ namespace ReReVolt.Online.Unity
         private OnlineCombatPresentation combatPresentation;
         private OnlineAudioPresentation onlineAudio;
         private OnlineRaceMessageRouting routing;
+        private PlaytestDiagnostics diagnostics;
+        private uint captureRacerId;
         private DrivingWorldSnapshot tireSnapshot;
         private uint lastHostCameraCombatEvent;
         private double tireSnapshotReceivedAt;
@@ -43,6 +46,8 @@ namespace ReReVolt.Online.Unity
 
         private PresentationResponseLevel CameraMotion =>
             bootstrap.DemoPreferences?.CameraMotion ?? PresentationResponseLevel.Full;
+        private PresentationResponseLevel VehicleMotion =>
+            bootstrap.DemoPreferences?.VehicleMotion ?? PresentationResponseLevel.Full;
         private PresentationResponseLevel ControllerVibration =>
             bootstrap.DemoPreferences?.ControllerVibration ?? PresentationResponseLevel.Full;
 
@@ -74,36 +79,40 @@ namespace ReReVolt.Online.Unity
         private bool ComposeHostRound(LobbySnapshot lockedRoster)
         {
             if (!initialized || !protocol.IsHost || IsRoundActive || lockedRoster == null ||
-                lockedRoster.Phase != OnlinePhase.Countdown || protocol.HostAuthority == null)
+                lockedRoster.Phase != OnlinePhase.Countdown || protocol.HostAuthority == null ||
+                !protocol.TryGetTrack(lockedRoster.TrackId, out TrackDefinition definition))
                 return false;
 
             try
             {
                 hostWorld = gameObject.AddComponent<OnlineRaceHostWorld>();
                 hostWorld.Aborted += OnHostAborted;
-                hostWorld.Initialize(protocol.HostAuthority, bootstrap.VisualStyle, scenePreload, drawPickup: drawPickup);
+                hostWorld.Initialize(protocol.HostAuthority, bootstrap.VisualStyle, scenePreload,
+                    drawPickup: drawPickup, vehicleMotion: VehicleMotion, trackDefinition: definition);
                 scenePreload = null;
-                routing = new OnlineRaceMessageRouting(protocol.Network, lockedRoster, hostWorld);
+                routing = new OnlineRaceMessageRouting(protocol.Network, lockedRoster, hostWorld, trackDefinition: definition);
                 hostPresentation = gameObject.AddComponent<OnlineHostLocalPresentation>();
                 hostPresentation.Initialize(lockedRoster, protocol.LocalPeer, hostWorld,
-                    CameraMotion);
+                    CameraMotion, bootstrap.AudioPresentation, VehicleMotion);
                 localInput = gameObject.AddComponent<OnlineLocalInputSender>();
                 localInput.Initialize(lockedRoster, protocol.LocalPeer, protocol, routing);
-                hostPresentation.BindControllerRumble(localInput, ControllerVibration);
+                hostPresentation.BindOwnedControls(localInput, ControllerVibration);
                 localInput.SpectateNextRequested += OnSpectateNextRequested;
                 raceHud = gameObject.AddComponent<OnlineRaceHud>();
-                raceHud.Initialize(lockedRoster, protocol.LocalPeer);
+                raceHud.Initialize(lockedRoster, protocol.LocalPeer, hostWorld.CaptureCameraCourse(), hostPresentation.WatchedRacer, definition,
+                    hostWorld.TrackPresentationRoot.GetComponentInChildren<Core.TrackTimingSplit>(true) != null);
                 raceHud.Bind(routing);
                 combatPresentation = gameObject.AddComponent<OnlineCombatPresentation>();
-                combatPresentation.Initialize(hostWorld.PickupPositions, true, bootstrap.VisualStyle);
+                combatPresentation.Initialize(hostWorld.PickupPositions, true, bootstrap.VisualStyle, bootstrap.VfxPresentation);
                 combatPresentation.Bind(routing);
                 if (bootstrap.AudioPresentation != null)
                 {
                     onlineAudio = gameObject.AddComponent<OnlineAudioPresentation>();
-                    onlineAudio.Initialize(lockedRoster, protocol.LocalPeer, bootstrap.AudioPresentation);
+                    onlineAudio.Initialize(lockedRoster, protocol.LocalPeer, bootstrap.AudioPresentation, definition);
+                    onlineAudio.ConfigureDrivingFeedback(localInput, hostWorld, null);
                     onlineAudio.Bind(routing);
                 }
-                SuspendOfflinePresentation();
+                SuspendOfflinePresentation(lockedRoster);
                 bootstrap.ApplyTrackAtmosphere(hostWorld != null ? hostWorld.TrackPresentationRoot :
                     clientPresentation.TrackPresentationRoot);
                 bootstrap.VfxPresentation?.SetOnlineTireFeedback(true);
@@ -138,32 +147,34 @@ namespace ReReVolt.Online.Unity
 
             // The host composes synchronously from the accepted Start command. Clients
             // wait for the host's locked roster and own presentation only.
-            if (protocol.IsHost || IsRoundActive) return;
+            if (protocol.IsHost || IsRoundActive || !protocol.TryGetTrack(snapshot.TrackId, out TrackDefinition definition)) return;
             try
             {
                 clientPresentation = gameObject.AddComponent<OnlineRaceClientPresentation>();
                 clientPresentation.Initialize(snapshot, protocol.LocalPeer, bootstrap.VisualStyle, scenePreload,
-                    CameraMotion);
+                    CameraMotion, bootstrap.AudioPresentation, bootstrap.VfxPresentation, VehicleMotion, definition);
                 scenePreload = null;
-                routing = new OnlineRaceMessageRouting(protocol.Network, snapshot, pickupCount: clientPresentation.PickupPositions.Count);
+                routing = new OnlineRaceMessageRouting(protocol.Network, snapshot, pickupCount: clientPresentation.PickupPositions.Count, trackDefinition: definition);
                 clientPresentation.BindAcceptedSnapshots(routing);
                 localInput = gameObject.AddComponent<OnlineLocalInputSender>();
                 localInput.Initialize(snapshot, protocol.LocalPeer, protocol, routing);
-                clientPresentation.BindControllerRumble(localInput, ControllerVibration);
+                clientPresentation.BindOwnedControls(localInput, ControllerVibration);
                 localInput.SpectateNextRequested += OnSpectateNextRequested;
                 raceHud = gameObject.AddComponent<OnlineRaceHud>();
-                raceHud.Initialize(snapshot, protocol.LocalPeer);
+                raceHud.Initialize(snapshot, protocol.LocalPeer, clientPresentation.HudCourse, clientPresentation.WatchedRacer, definition,
+                    clientPresentation.TrackPresentationRoot.GetComponentInChildren<Core.TrackTimingSplit>(true) != null);
                 raceHud.Bind(routing);
                 combatPresentation = gameObject.AddComponent<OnlineCombatPresentation>();
-                combatPresentation.Initialize(clientPresentation.PickupPositions, false, bootstrap.VisualStyle);
+                combatPresentation.Initialize(clientPresentation.PickupPositions, false, bootstrap.VisualStyle, bootstrap.VfxPresentation);
                 combatPresentation.Bind(routing);
                 if (bootstrap.AudioPresentation != null)
                 {
                     onlineAudio = gameObject.AddComponent<OnlineAudioPresentation>();
-                    onlineAudio.Initialize(snapshot, protocol.LocalPeer, bootstrap.AudioPresentation);
+                    onlineAudio.Initialize(snapshot, protocol.LocalPeer, bootstrap.AudioPresentation, definition);
+                    onlineAudio.ConfigureDrivingFeedback(localInput, null, clientPresentation);
                     onlineAudio.Bind(routing);
                 }
-                SuspendOfflinePresentation();
+                SuspendOfflinePresentation(snapshot);
                 bootstrap.ApplyTrackAtmosphere(hostWorld != null ? hostWorld.TrackPresentationRoot :
                     clientPresentation.TrackPresentationRoot);
                 bootstrap.VfxPresentation?.SetOnlineTireFeedback(true);
@@ -181,10 +192,19 @@ namespace ReReVolt.Online.Unity
         {
             CancelSceneLoad();
             loadingRound = snapshot.Round;
-            if (!TrackCatalog.TryGet(snapshot.TrackId, out TrackDefinition definition) ||
-                !definition.IsSceneAuthored || definition.ContentRevision != snapshot.TrackContentRevision)
+            // Loading publishes a snapshot synchronously. Defer reports until
+            // that snapshot has been sent to every peer.
+            await System.Threading.Tasks.Task.Yield();
+            if (protocol == null || loadingRound != snapshot.Round) return;
+            if (!protocol.TryGetTrack(snapshot.TrackId, out TrackDefinition definition) ||
+                !definition.IsAvailable || definition.ContentRevision != snapshot.TrackContentRevision)
             {
                 protocol?.ReportTrackLoaded(false, snapshot.TrackId, snapshot.TrackContentRevision, snapshot.Round);
+                return;
+            }
+            if (!definition.IsSceneAuthored)
+            {
+                protocol.ReportTrackLoaded(true, snapshot.TrackId, snapshot.TrackContentRevision, snapshot.Round);
                 return;
             }
             var cancellation = new CancellationTokenSource();
@@ -192,7 +212,7 @@ namespace ReReVolt.Online.Unity
             try
             {
                 SceneAuthoredTrackPreload loaded = await SceneAuthoredTrackPreload.LoadAsync(
-                    definition.ScenePath, definition.Id, definition.ContentRevision, cancellation.Token,
+                    definition.ScenePath, definition.BaseTrackId ?? definition.Id, definition.ContentRevision, cancellation.Token,
                     definition.RaceFormat);
                 if (cancellation.IsCancellationRequested || protocol == null ||
                     protocol.Snapshot?.Phase != OnlinePhase.Loading ||
@@ -238,6 +258,8 @@ namespace ReReVolt.Online.Unity
         {
             tireSnapshot = snapshot;
             tireSnapshotReceivedAt = Time.realtimeSinceStartupAsDouble;
+            if (diagnostics != null && diagnostics.IsRecordingOnline)
+                CaptureOnlineSample(snapshot);
             if (snapshot.Phase == DrivingPhase.Racing)
                 foreach (DrivingRacerState racer in snapshot.Racers)
                     bootstrap.ObserveOnlineTracksideRacer(new Vector3(racer.Position.X, racer.Position.Y, racer.Position.Z), racer.SpeedKph);
@@ -248,6 +270,36 @@ namespace ReReVolt.Online.Unity
                 hostPresentation.PresentWeaponHit(hit.TargetId, new Vector3(hit.Position.X, hit.Position.Y, hit.Position.Z));
                 lastHostCameraCombatEvent = hit.Id;
             }
+        }
+
+        private void CaptureOnlineSample(DrivingWorldSnapshot snapshot)
+        {
+            NetworkManager network = protocol.Network;
+            NetworkTransport transport = network.NetworkConfig.NetworkTransport;
+            ulong rtt = 0;
+            if (network.IsHost)
+            {
+                foreach (ulong peer in network.ConnectedClientsIds)
+                    if (peer != network.LocalClientId)
+                        rtt = Math.Max(rtt, transport.GetCurrentRtt(peer));
+            }
+            else
+                rtt = transport.GetCurrentRtt(NetworkManager.ServerClientId);
+
+            int checkpoint = -1;
+            ulong acknowledgedInput = 0;
+            uint recoveryRevision = 0;
+            foreach (DrivingRacerState racer in snapshot.Racers)
+            {
+                if (racer.RacerId != captureRacerId) continue;
+                checkpoint = racer.NextCheckpoint;
+                acknowledgedInput = racer.AcknowledgedInput;
+                recoveryRevision = racer.RecoveryRevision;
+                break;
+            }
+            diagnostics.RecordOnlineSnapshot(tireSnapshotReceivedAt, snapshot.Sequence, snapshot.Elapsed, rtt,
+                routing.LastSnapshotPayloadBytes, routing.LastSnapshotUsesReliableDelivery,
+                checkpoint, acknowledgedInput, recoveryRevision);
         }
 
         private void LateUpdate()
@@ -378,10 +430,22 @@ namespace ReReVolt.Online.Unity
         private void OnDisable() => DisposeCoordinator();
         private void OnDestroy() => DisposeCoordinator();
 
-        private void SuspendOfflinePresentation()
+        private void SuspendOfflinePresentation(LobbySnapshot roster)
         {
             if (bootstrap == null) return;
-            bootstrap.GetComponent<PlaytestDiagnostics>()?.SetOnlineInputSource(localInput.AppendDebugInputs);
+            diagnostics = bootstrap.GetComponent<PlaytestDiagnostics>();
+            if (diagnostics != null)
+            {
+                int bots = 0;
+                captureRacerId = 0;
+                foreach (LobbyRacer racer in roster.Racers)
+                {
+                    if (racer.Bot) bots++;
+                    else if (captureRacerId == 0 && racer.Peer == protocol.LocalPeer) captureRacerId = racer.Id;
+                }
+                diagnostics.SetOnlineCaptureContext(protocol.IsHost, roster.TrackId, roster.Racers.Length - bots, bots);
+                diagnostics.SetOnlineInputSource(localInput.AppendDebugInputs);
+            }
             suspendedOfflineCircuit = bootstrap.CircuitRoot;
             if (suspendedOfflineCircuit != null)
             {
@@ -398,7 +462,12 @@ namespace ReReVolt.Online.Unity
 
         private void RestoreOfflinePresentation()
         {
-            if (bootstrap != null) bootstrap.GetComponent<PlaytestDiagnostics>()?.SetOnlineInputSource(null);
+            if (diagnostics != null)
+            {
+                diagnostics.ClearOnlineCaptureContext();
+                diagnostics.SetOnlineInputSource(null);
+                diagnostics = null;
+            }
             if (suspendedOfflineCircuit != null) suspendedOfflineCircuit.SetActive(offlineCircuitWasActive);
             if (suspendedOfflineCanvas != null) suspendedOfflineCanvas.enabled = offlineCanvasWasEnabled;
             if (bootstrap != null) bootstrap.ApplyTrackAtmosphere(bootstrap.CircuitRoot);

@@ -27,16 +27,22 @@ namespace ReReVolt.Online.Unity
         }
 
         private readonly List<LocalLabel> labels = new List<LocalLabel>(4);
+        private readonly Dictionary<uint, string> racerNames = new Dictionary<uint, string>(4);
+        private readonly List<Vector3> nearbyRacers = new(3);
+        private Func<uint, uint> watchedRacer;
         private OnlineRaceMessageRouting routing;
         private GameObject canvasRoot;
         private ulong epoch;
         private uint round;
         private int totalLaps;
         private int totalRacers;
+        private int checkpointCount;
         private HandlingModelId handling;
         private bool wasCountingDown;
         private float goUntil;
         private uint lastCombatEventId;
+
+        private bool hasTimingSplit;
 
         public int LocalLabelCount => labels.Count;
         public string LocalResultHighlights { get; private set; }
@@ -54,12 +60,13 @@ namespace ReReVolt.Online.Unity
             return false;
         }
 
-        public void Initialize(LobbySnapshot lockedRoster, string localPeer)
+        public void Initialize(LobbySnapshot lockedRoster, string localPeer, CameraCourseGuide course = null,
+            Func<uint, uint> spectatorTarget = null, TrackDefinition trackDefinition = null, bool hasAuthoredTimingSplit = false)
         {
             if (canvasRoot != null) throw new InvalidOperationException("The online HUD already owns a round.");
             if (lockedRoster == null || lockedRoster.Racers == null || lockedRoster.Round == 0 ||
                 string.IsNullOrWhiteSpace(localPeer) ||
-                !TrackCatalog.TryGet(lockedRoster.TrackId, out TrackDefinition track) || !track.IsAvailable)
+                !OnlineLobbyProtocol.TryResolveRoundTrack(lockedRoster, trackDefinition, out TrackDefinition track))
                 throw new ArgumentException("A locked roster, authenticated peer, and available track are required.");
 
             var owned = new List<LobbyRacer>(4);
@@ -76,9 +83,14 @@ namespace ReReVolt.Online.Unity
                 ? 0
                 : lockedRoster.LapOverride > 0 ? lockedRoster.LapOverride : track.LapCount;
             totalRacers = lockedRoster.Racers.Length;
+            checkpointCount = track.OrderedCheckpointCount;
             handling = HandlingModelCatalog.ResolveImplementedModel((HandlingModelId)lockedRoster.HandlingModel);
+            watchedRacer = spectatorTarget;
+            hasTimingSplit = hasAuthoredTimingSplit;
             try
             {
+                foreach (LobbyRacer entrant in lockedRoster.Racers)
+                    if (entrant != null) racerNames[entrant.Id] = entrant.Bot ? $"AI {entrant.Id}" : $"RACER {entrant.Id}";
                 canvasRoot = new GameObject("Online Race HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
                 canvasRoot.transform.SetParent(transform, false);
                 Canvas canvas = canvasRoot.GetComponent<Canvas>();
@@ -91,9 +103,9 @@ namespace ReReVolt.Online.Unity
                 for (int i = 0; i < owned.Count; i++)
                 {
                     LobbyRacer racer = owned[i];
-                    var view = new RaceHudView(canvasRoot.transform, $"Online Viewport {i + 1}", racer.Slot,
-                        i, owned.Count, DriverPortraitAtlas.Runtime);
-                    view.SetVenueTitle(track.DisplayName);
+                    var view = new RaceHudView(canvasRoot.transform, $"Online Viewport {i + 1}", racer.Slot, i, owned.Count);
+                    view.SetCourse(course);
+                    view.SetVenueTitle(track.DisplayName, totalLaps);
                     var family = (VehicleFamilyId)racer.VehicleFamily;
                     view.SetRace(1, totalLaps, 0, 0, 0, 0, 0, null);
                     view.SetDriver(family, handling, true);
@@ -150,6 +162,7 @@ namespace ReReVolt.Online.Unity
                     lastCombatEventId = effect.Id;
                 }
             bool countingDown = snapshot.Phase == DrivingPhase.Countdown;
+            bool racing = snapshot.Phase == DrivingPhase.Racing;
             float now = Time.unscaledTime;
             if (wasCountingDown && snapshot.Phase == DrivingPhase.Racing) goUntil = now + .9f;
             wasCountingDown = countingDown;
@@ -163,20 +176,49 @@ namespace ReReVolt.Online.Unity
                     DrivingRacerState state = snapshot.Racers[i];
                     if (state.RacerId != label.RacerId) continue;
                     bool finished = state.FinishPosition > 0;
-                    string status = !finished ? null : snapshot.Phase == DrivingPhase.Racing
+                    string status = !finished ? null : racing
                         ? "SPECTATE  ·  TAB/RB NEXT"
                         : "LOBBY REMATCH";
+                    DrivingRacerState focus = state;
+                    string watchedName = null;
+                    if (finished && racing && watchedRacer?.Invoke(state.RacerId) is uint target && target != 0)
+                        foreach (DrivingRacerState candidate in snapshot.Racers)
+                        {
+                            if (candidate.RacerId != target || candidate.FinishPosition > 0) continue;
+                            focus = candidate;
+                            racerNames.TryGetValue(target, out watchedName);
+                            break;
+                        }
+                    label.View.SetSpectator(watchedName, focus.CompletedLaps + 1, totalLaps, focus.PositionInRace, totalRacers);
                     label.View.SetDriver(label.Family, handling, countingDown);
                     label.View.SetCountdown(countdown);
                     label.View.SetRace(state.CompletedLaps + 1, totalLaps, state.PositionInRace, totalRacers,
-                        state.FinishPosition, state.LapElapsed, finished ? state.FinishTime : snapshot.Elapsed, status);
-                    label.View.SetItem(state.HeldWeapon, now < label.CombatCalloutUntil ? label.CombatCallout : null, !finished);
+                        state.FinishPosition, state.LapElapsed, finished ? state.FinishTime : snapshot.Elapsed, status,
+                        state.NextCheckpoint, checkpointCount, hasTimingSplit, state.TimingSplitLap, state.TimingSplitSeconds);
+                    label.View.SetItem(state.HeldWeapon, now < label.CombatCalloutUntil ? label.CombatCallout : null,
+                        racing && !finished, racing);
                     label.View.SetTelemetry(state.SpeedKph, state.EngineRpm);
+                    nearbyRacers.Clear();
+                    bool showNavigation = racing && (!finished || watchedName != null);
+                    if (showNavigation)
+                        foreach (DrivingRacerState opponent in snapshot.Racers)
+                            if (opponent.FinishPosition == 0 && opponent.RacerId != focus.RacerId)
+                                nearbyRacers.Add(Vector(opponent.Position));
+                    label.View.SetNavigation(Vector(focus.Position), Vector(focus.Velocity),
+                        focus.NextCheckpoint, nearbyRacers, snapshot.Elapsed, showNavigation, !finished);
                     break;
                 }
             }
             if (snapshot.Phase == DrivingPhase.Results && LocalResultHighlights == null)
                 LocalResultHighlights = BuildLocalResultHighlights(snapshot.Racers);
+        }
+
+        private static Vector3 Vector(WorldVector value) => new(value.X, value.Y, value.Z);
+
+        private void Update()
+        {
+            float now = Time.unscaledTime;
+            foreach (LocalLabel label in labels) label.View.Tick(now);
         }
 
         private string BuildLocalResultHighlights(DrivingRacerState[] racers)
@@ -204,9 +246,15 @@ namespace ReReVolt.Online.Unity
             }
 
             string result = ownFinish > 0 ? $"Finished #{ownFinish}  ·  {RaceTimingDisplay.FormatTime(ownTime)}" : null;
-            if (bestOwner == null) return result ?? string.Empty;
-            string lap = labels.Count == 1 ? $"Best lap  ·  {bestTime}" : $"P{bestOwner.Slot + 1} best lap  ·  {bestTime}";
-            return result != null ? result + "\n" + lap : lap;
+            if (bestOwner != null)
+            {
+                string lap = labels.Count == 1 ? $"Best lap  ·  {bestTime}" : $"P{bestOwner.Slot + 1} best lap  ·  {bestTime}";
+                result = result == null ? lap : result + "\n" + lap;
+            }
+            foreach (DrivingRacerState racer in racers)
+                if (racer.FinishPosition == 1 && racerNames.TryGetValue(racer.RacerId, out string name))
+                    return result == null ? $"Club winner  ·  {name}" : $"Club winner  ·  {name}\n{result}";
+            return result ?? string.Empty;
         }
 
         public void Shutdown()
@@ -217,7 +265,9 @@ namespace ReReVolt.Online.Unity
                 routing.SnapshotAccepted -= ApplySnapshot;
             }
             routing = null;
+            watchedRacer = null;
             labels.Clear();
+            racerNames.Clear();
             LocalResultHighlights = null;
             if (canvasRoot != null)
             {
@@ -228,7 +278,7 @@ namespace ReReVolt.Online.Unity
             epoch = 0;
             round = 0;
             lastCombatEventId = 0;
-            totalLaps = totalRacers = 0;
+            totalLaps = totalRacers = checkpointCount = 0;
             wasCountingDown = false;
             goUntil = 0;
         }

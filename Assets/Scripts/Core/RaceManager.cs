@@ -29,6 +29,8 @@ namespace Core
         [SerializeField] private int checkpointCount = 1;
 
         private readonly Dictionary<GameObject, string> racerIdsByVehicle = new();
+        private readonly Dictionary<string, TrackProgressGuide.Cursor> progressCursors = new();
+        private TrackProgressGuide trackProgress;
         private RaceSession session;
         private Coroutine countdownRoutine;
 
@@ -47,6 +49,7 @@ namespace Core
         internal float LowestRecoveryRoadHeight { get; set; } = float.PositiveInfinity;
         /// <summary>Online composition owns its own session lifecycle; offline defaults remain global.</summary>
         public bool ControlsGlobalGameState { get; set; } = true;
+        internal uint RoundSequence { get; private set; }
         public bool RaceRunning => CurrentState == RaceState.Racing;
         public IReadOnlyList<RacerState> Racers => session?.Standings ?? Array.Empty<RacerState>();
 
@@ -65,6 +68,31 @@ namespace Core
             {
                 session.AdvanceTime(Time.deltaTime);
             }
+        }
+
+        private void FixedUpdate()
+        {
+            if (!RaceRunning || trackProgress == null) return;
+            foreach (var entry in racerIdsByVehicle)
+            {
+                if (entry.Key == null || !session.TryGetRacer(entry.Value, out RacerState racer) || racer.IsFinished)
+                    continue;
+                progressCursors.TryGetValue(racer.RacerId, out TrackProgressGuide.Cursor cursor);
+                if (!trackProgress.TrySample(entry.Key.transform.position, racer.NextCheckpointIndex, ref cursor, out float progress))
+                    continue;
+                progressCursors[racer.RacerId] = cursor;
+                session.TrySetSegmentProgress(racer.RacerId, progress);
+            }
+        }
+
+        internal int TrackedRoadPiece(string racerId) =>
+            progressCursors.TryGetValue(racerId, out TrackProgressGuide.Cursor cursor) ? cursor.PieceId : 0;
+
+        public void ConfigureTrackProgress(GameObject trackRoot)
+        {
+            TrackProgressGuide guide = trackRoot != null ? trackRoot.GetComponent<TrackProgressGuide>() : null;
+            trackProgress = guide != null && guide.TryPrepare(CheckpointCount) ? guide : null;
+            progressCursors.Clear();
         }
 
         private void OnDisable()
@@ -154,6 +182,7 @@ namespace Core
             }
 
             racerIdsByVehicle.Remove(vehicleObject);
+            progressCursors.Remove(racerId);
             return true;
         }
 
@@ -196,6 +225,8 @@ namespace Core
                 return false;
             }
 
+            if (trackProgress != null && !racer.IsFinished)
+                progressCursors[racerId] = trackProgress.AtAcceptedGate(checkpointIndex);
             RacerProgressChanged?.Invoke(racer);
             if (!wasFinished && racer.IsFinished)
             {
@@ -216,11 +247,30 @@ namespace Core
             return true;
         }
 
+        public bool ReportTimingSplit(GameObject vehicleOrChild, int nextCheckpointIndex)
+        {
+            EnsureSession();
+            return TryResolveRacerId(vehicleOrChild, out string racerId) &&
+                session.TryRecordTimingSplit(racerId, nextCheckpointIndex);
+        }
+
         public bool ReportSegmentProgress(GameObject vehicleOrChild, float normalizedProgress)
         {
             EnsureSession();
             return TryResolveRacerId(vehicleOrChild, out string racerId) &&
                    session.TrySetSegmentProgress(racerId, normalizedProgress);
+        }
+
+        public void ReportRecovery(GameObject vehicleOrChild, Vector3 position)
+        {
+            if (!TryResolveRacerId(vehicleOrChild, out string racerId) ||
+                !session.TryGetRacer(racerId, out RacerState racer) || racer.IsFinished) return;
+            progressCursors.Remove(racerId);
+            var cursor = default(TrackProgressGuide.Cursor);
+            float progress = 0f;
+            if (trackProgress != null && trackProgress.TrySample(position, racer.NextCheckpointIndex, ref cursor, out progress))
+                progressCursors[racerId] = cursor;
+            session.TrySetSegmentProgress(racerId, progress);
         }
 
         public bool StartRace()
@@ -233,6 +283,8 @@ namespace Core
             }
 
             session.Reset();
+            progressCursors.Clear();
+            RoundSequence++;
             SetState(RaceState.Countdown);
             if (ControlsGlobalGameState && GameManager.Instance != null)
             {
@@ -254,6 +306,7 @@ namespace Core
             }
 
             session.Reset();
+            progressCursors.Clear();
             SetState(RaceState.Idle);
             CountdownChanged?.Invoke(-1);
 
@@ -324,6 +377,7 @@ namespace Core
         {
             session = new RaceSession(Mathf.Max(1, totalLaps), Mathf.Max(1, checkpointCount));
             racerIdsByVehicle.Clear();
+            progressCursors.Clear();
         }
 
         private void EnsureSession()

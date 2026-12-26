@@ -55,7 +55,14 @@ namespace Presentation
         public bool IsSceneAuthored => !string.IsNullOrWhiteSpace(ScenePath);
         public string ScenePath { get; }
         public string ContentRevision { get; }
+        public string BaseTrackId { get; private set; }
+        public bool IsReversed => BaseTrackId != null;
         internal TrackRuntimeBuilder Builder { get; }
+
+        internal TrackDefinition CreateReverse(TrackRuntimeBuilder builder = null) =>
+            new TrackDefinition(TrackCatalog.ReverseId(Id), DisplayName + " / REVERSE",
+                "Race the circuit in the opposite direction.", PreviewMetadata, LapCount,
+                OrderedCheckpointCount, builder, ScenePath, ContentRevision, RaceFormat) { BaseTrackId = Id };
     }
 
     /// <summary>
@@ -101,31 +108,46 @@ namespace Presentation
         public static IReadOnlyList<TrackDefinition> LocalEntries => selectableEntries;
         public static TrackDefinition Default => entries[0];
         public static TrackDefinition SelectableDefault => selectableEntries[0];
+        internal static string ReverseId(string id) => id + "-reverse";
 
-        /// <summary>Local-only saved layouts are deliberately excluded from Relay's selectable roster.</summary>
         public static IReadOnlyList<TrackDefinition> BuildLocalCatalog()
         {
             var result = new List<TrackDefinition>(selectableEntries);
             var registeredIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (TrackDefinition entry in registeredEntries) registeredIds.Add(entry.Id);
+            foreach (TrackDefinition draft in BuildDraftCatalog(includeReverse: true))
+                if (!registeredIds.Contains(draft.Id)) result.Add(draft);
+            return result;
+        }
+
+        public static IReadOnlyList<TrackDefinition> BuildDraftCatalog() => BuildDraftCatalog(includeReverse: false);
+
+        private static IReadOnlyList<TrackDefinition> BuildDraftCatalog(bool includeReverse)
+        {
+            var result = new List<TrackDefinition>();
             var store = new InGameTrackDraftStore();
             foreach (string localId in store.ListLocalIds())
             {
-                string id = LocalDraftTrackId(localId);
-                // An imported scene takes the same stable slot as its source draft.
-                // Keep the draft editable without adding a duplicate race selection.
-                if (registeredIds.Contains(id)) continue;
                 if (!store.TryLoad(localId, out InGameTrackDraft draft, out _)) continue;
                 if (InGameTrackRouteValidator.Validate(draft).Count != 0) continue;
-                InGameTrackLayout layout = draft.Layout;
-                result.Add(new TrackDefinition(id, draft.Name.ToUpperInvariant(),
-                    layout.RaceFormat == TrackRaceFormat.PointToPoint ? "PLAYER-BUILT POINT-TO-POINT" : "PLAYER-BUILT CLUB LOOP",
-                    "LOCAL SAVED LAYOUT / " + layout.CheckpointCount + " CHECKPOINTS",
-                    layout.LapCount, layout.CheckpointCount,
-                    (race, parent, style) => InGameTrackRuntimeBuilder.Build(draft, race, parent, style),
-                    contentRevision: InGameTrackDraftStore.ContentRevision(draft), raceFormat: layout.RaceFormat));
+                TrackDefinition definition = CreateDraftDefinition(draft, LocalDraftTrackId(localId));
+                result.Add(definition);
+                if (includeReverse && definition.RaceFormat == TrackRaceFormat.Circuit)
+                    result.Add(definition.CreateReverse((race, parent, style) =>
+                        InGameTrackRuntimeBuilder.Build(draft, race, parent, style, reversed: true)));
             }
             return result;
+        }
+
+        public static TrackDefinition CreateDraftDefinition(InGameTrackDraft draft, string id)
+        {
+            InGameTrackLayout layout = draft.Layout;
+            return new TrackDefinition(id, draft.Name.ToUpperInvariant(),
+                    layout.RaceFormat == TrackRaceFormat.PointToPoint ? "PLAYER-BUILT POINT-TO-POINT" : "PLAYER-BUILT CLUB LOOP",
+                    "SAVED LAYOUT / " + layout.CheckpointCount + " CHECKPOINTS",
+                    layout.LapCount, layout.CheckpointCount,
+                    (race, parent, style) => InGameTrackRuntimeBuilder.Build(draft, race, parent, style),
+                    contentRevision: InGameTrackDraftStore.ContentRevision(draft), raceFormat: layout.RaceFormat);
         }
 
         public static string LocalDraftTrackId(string localId) => "local-" + localId;
@@ -149,8 +171,12 @@ namespace Presentation
                 lineup.Add(scene);
             }
             foreach (TrackDefinition track in registered)
-                if (track.IsSceneAuthored && !SceneTrackManifest.IsBuiltInTrackId(track.Id) &&
+                if (track.IsSceneAuthored && !track.IsReversed && !SceneTrackManifest.IsBuiltInTrackId(track.Id) &&
                     track.Id != GlasshouseRooftopId)
+                    lineup.Add(track);
+            // Keep the regular season lineup together. Reverse races use the same track picker.
+            foreach (TrackDefinition track in registered)
+                if (track.IsReversed && lineup.Exists(forward => forward.Id == track.BaseTrackId))
                     lineup.Add(track);
             return lineup.ToArray();
         }
@@ -176,6 +202,9 @@ namespace Presentation
                 foreach (TrackDefinition builtIn in result) ids.Add(builtIn.Id);
                 foreach (SceneTrackRecord track in manifest.Tracks)
                 {
+                    var definition = new TrackDefinition(track.Id, track.DisplayName, track.Description,
+                        track.PreviewMetadata, track.LapCount, track.OrderedCheckpointCount,
+                        null, track.ScenePath, track.ContentRevision, track.RaceFormat);
                     if (track.OverridesBuiltIn)
                     {
                         int index = -1;
@@ -183,16 +212,15 @@ namespace Presentation
                             if (string.Equals(entries[i].Id, track.Id, StringComparison.Ordinal))
                             { index = i; break; }
                         if (index < 0) throw new FormatException($"Unknown built-in override '{track.Id}'.");
-                        result[index] = new TrackDefinition(track.Id, track.DisplayName,
-                            track.Description, track.PreviewMetadata, track.LapCount,
-                            track.OrderedCheckpointCount, null, track.ScenePath, track.ContentRevision, track.RaceFormat);
-                        continue;
+                        result[index] = definition;
                     }
-                    if (!ids.Add(track.Id))
-                        throw new FormatException($"Scene track ID '{track.Id}' conflicts with an existing track.");
-                    result.Add(new TrackDefinition(track.Id, track.DisplayName, track.Description,
-                        track.PreviewMetadata, track.LapCount, track.OrderedCheckpointCount,
-                        null, track.ScenePath, track.ContentRevision, track.RaceFormat));
+                    else
+                    {
+                        if (!ids.Add(track.Id))
+                            throw new FormatException($"Scene track ID '{track.Id}' conflicts with an existing track.");
+                        result.Add(definition);
+                    }
+                    if (track.SupportsReverse) result.Add(definition.CreateReverse());
                 }
             }
             catch (Exception exception)

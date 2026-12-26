@@ -378,7 +378,9 @@ namespace ReReVolt.Online.Unity
         }
         private void CycleTrack()
         {
-            var entries = TrackCatalog.SelectableEntries;
+            IReadOnlyList<TrackDefinition> entries = TrackCatalog.SelectableEntries;
+            if (protocol.SharedTrack != null)
+                entries = new List<TrackDefinition>(entries) { protocol.SharedTrack };
             for (int i = 0; i < entries.Count; i++)
             {
                 if (entries[i].Id != protocol.Snapshot.TrackId) continue;
@@ -415,7 +417,7 @@ namespace ReReVolt.Online.Unity
                     var snapshot = protocol?.Snapshot;
                     if (snapshot != null)
                     {
-                        content.Append("TRACK: ").Append(TrackCatalog.TryGet(snapshot.TrackId, out var track) ? track.DisplayName : snapshot.TrackId).Append('\n');
+                        content.Append("TRACK: ").Append(protocol.TryGetTrack(snapshot.TrackId, out var track) ? track.DisplayName : snapshot.TrackId).Append('\n');
                         content.Append("SHARED HANDLING: ").Append(HandlingModelCatalog.GetPublicLabel(
                             (HandlingModelId)snapshot.HandlingModel)).Append('\n');
                         if (snapshot.Phase == OnlinePhase.Loading)

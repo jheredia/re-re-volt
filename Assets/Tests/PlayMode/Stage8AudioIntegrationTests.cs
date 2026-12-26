@@ -74,7 +74,7 @@ namespace Tests.PlayMode
         public IEnumerator FourPlayerMixUsesOneListenerAndBoundedOwnedPresentationObjects()
         {
             Assert.That(audio.IsConfigured, Is.True);
-            Assert.That(audio.GeneratedClipCount, Is.EqualTo((int)AudioCueId.Count));
+            Assert.That(audio.GeneratedClipCount, Is.GreaterThan((int)AudioCueId.Count));
             Assert.That(audio.OneShotVoiceCapacity, Is.EqualTo(RcAudioPresentation.MaximumOneShotVoices));
             Assert.That(audio.EngineVoiceCapacity, Is.EqualTo(LocalPlayerRules.MaximumPlayers));
             Assert.That(EnabledListenerCount(), Is.EqualTo(1));
@@ -106,6 +106,26 @@ namespace Tests.PlayMode
             for (int i = 0; i < roster.Players.Count; i++)
                 Assert.That(audio.GetActiveRecipientVoiceCount(roster.Players[i].PlayerIndex), Is.EqualTo(1),
                     $"Player {i + 1} must retain exactly one routed tire cue in the shared 2D mix.");
+        }
+
+        [Test]
+        public void RaceSfxMuteReleasesOnlyItsGroupAndKeepsOtherCues()
+        {
+            Assert.That(Resources.Load<RaceSfxTuning>("RaceSfxTuning"), Is.Not.Null);
+            Assert.That(roster.TryJoinKeyboard(keyboard, out LocalPlayer player), Is.True);
+            int playerIndex = player.PlayerIndex;
+            int before = audio.GetActiveRecipientVoiceCount(playerIndex);
+            Assert.That(audio.TryPlayPlayerCue(AudioCueId.BoltLaunch, playerIndex), Is.True);
+            Assert.That(audio.TryPlayPlayerCue(AudioCueId.SkidScrub, playerIndex), Is.True);
+            Assert.That(audio.GetActiveRecipientVoiceCount(playerIndex), Is.EqualTo(before + 2));
+
+            audio.SetRaceSfxMix(1f, 1f, 1f, 0f);
+
+            Assert.That(audio.GetActiveRecipientVoiceCount(playerIndex), Is.EqualTo(before + 1));
+            int suppressedBefore = audio.SuppressedCueCount;
+            Assert.That(audio.TryPlayPlayerCue(AudioCueId.BoltLaunch, playerIndex), Is.False);
+            Assert.That(audio.SuppressedCueCount, Is.EqualTo(suppressedBefore + 1));
+            Assert.That(audio.TryPlayPlayerCue(AudioCueId.MotorLoad, playerIndex), Is.True);
         }
 
         [UnityTest]
@@ -294,18 +314,23 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ProceduralBankCachesOneClipPerCueAndReleasesOwnership()
+        public IEnumerator ProceduralBankCachesBaseClipsAndAlternatesAndReleasesOwnership()
         {
             ProceduralAudioBank isolatedBank = new ProceduralAudioBank();
             AudioClip engine = isolatedBank.Get(AudioCueId.Engine);
             Assert.That(engine, Is.Not.Null);
             Assert.That(isolatedBank.Get(AudioCueId.Engine), Is.SameAs(engine));
-            Assert.That(isolatedBank.ClipCount, Is.EqualTo((int)AudioCueId.Count));
+            AudioClip impact = isolatedBank.Get(AudioCueId.HeavyImpact);
+            AudioClip alternate = isolatedBank.Get(AudioCueId.HeavyImpact, 1);
+            Assert.That(alternate, Is.Not.SameAs(impact));
+            Assert.That(isolatedBank.Get(AudioCueId.HeavyImpact, 2), Is.SameAs(impact));
+            Assert.That(isolatedBank.ClipCount, Is.GreaterThan((int)AudioCueId.Count));
             isolatedBank.Dispose();
             Assert.That(isolatedBank.ClipCount, Is.Zero);
             Assert.That(isolatedBank.Get(AudioCueId.Engine), Is.Null);
             yield return null;
             Assert.That(engine == null, Is.True);
+            Assert.That(alternate == null, Is.True);
         }
 
         private static int EnabledListenerCount()

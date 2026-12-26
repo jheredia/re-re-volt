@@ -37,6 +37,7 @@ namespace ReReVolt.Tests.Online
             {
                 Epoch = lobby.Epoch, Round = lobby.Round, Sequence = 1, Tick = 4, TrackId = lobby.TrackId,
                 Phase = DrivingPhase.Racing, Countdown = 0, Elapsed = 2,
+                FoamBlockPoses = new[] { -125, 20, 15, 0 },
                 Racers = new[]
                 {
                     new DrivingRacerState
@@ -44,6 +45,7 @@ namespace ReReVolt.Tests.Online
                         RacerId = lobby.Racers[0].Id, Position = new WorldVector(1, 2, 3), Velocity = new WorldVector(), AngularVelocity = new WorldVector(), EngineRpm = 5400f,
                         Rotation = new WorldRotation { W = 1 }, CompletedLaps = 0, NextCheckpoint = 0, PositionInRace = 1,
                         FinishPosition = 0, FinishTime = -1, LapElapsed = 2f,
+                        Split = DrivingRacerState.PackTimingSplit(1, 1.25f),
                         AcknowledgedInput = 2, RecoveryRevision = 0
                     }
                 },
@@ -71,8 +73,14 @@ namespace ReReVolt.Tests.Online
             Assert.That(receiver.Latest.Racers[0].Position.X, Is.EqualTo(1));
             Assert.That(receiver.Latest.Racers[0].EngineRpm, Is.EqualTo(5400f));
             Assert.That(receiver.Latest.Racers[0].LapElapsed, Is.EqualTo(2f));
+            Assert.That(receiver.Latest.Racers[0].TimingSplitLap, Is.EqualTo(1));
+            Assert.That(receiver.Latest.Racers[0].TimingSplitSeconds, Is.EqualTo(1.25f));
             Assert.That(receiver.Latest.Weapons[0].Id, Is.EqualTo(1));
             Assert.That(receiver.Latest.CombatEvents[0].Kind, Is.EqualTo(eventKind));
+            Assert.That(receiver.Latest.FoamBlockPoses, Is.EqualTo(new[] { -125, 20, 15, 0 }));
+            decoded.Sequence++;
+            decoded.FoamBlockPoses = new[] { 0, 0, 0, 0x1000000 };
+            Assert.That(receiver.Accept(decoded), Is.EqualTo(SnapshotError.InvalidState));
         }
 
         [Test]
@@ -80,19 +88,32 @@ namespace ReReVolt.Tests.Online
         {
             Assert.That(OnlineRaceWireCodec.TryDecodeInput(System.Text.Encoding.UTF8.GetBytes("{\"Version\":99}"), out _), Is.False);
             // The envelope cannot be expanded with an arbitrary untrusted string field; snapshots can.
-            var snapshot = new DrivingWorldSnapshot { TrackId = new string('x', 9000), Racers = new DrivingRacerState[1] };
+            var snapshot = new DrivingWorldSnapshot { TrackId = new string('x', 13000), Racers = new DrivingRacerState[1] };
             Assert.That(OnlineRaceWireCodec.TryEncodeSnapshot(snapshot, out _), Is.False);
         }
 
         [Test]
-        public void MaximumBoundedCombatRepairSetFitsSnapshotWireBudget()
+        public void FullCombatAndSceneryStateFitsSnapshotWireBudget()
         {
             var snapshot = new DrivingWorldSnapshot
             {
                 TrackId = "rc-club-workshop", Racers = new DrivingRacerState[4],
                 Pickups = new DrivingPickupState[4], Weapons = new DrivingWeaponState[16],
-                CombatEvents = new DrivingCombatEvent[16]
+                CombatEvents = new DrivingCombatEvent[16],
+                SlalomPoleBends = new int[DrivingWorldSnapshot.MaximumSlalomPoles],
+                TeeterAngles = new int[DrivingWorldSnapshot.MaximumTeeterBridges],
+                FoamBlockPoses = new int[DrivingWorldSnapshot.MaximumFoamBlocks * DrivingWorldSnapshot.FoamBlockPoseSize]
             };
+            System.Array.Fill(snapshot.SlalomPoleBends, (int)ushort.MaxValue);
+            System.Array.Fill(snapshot.TeeterAngles, -DrivingWorldSnapshot.MaximumTeeterAngleTenths);
+            for (int i = 0; i < snapshot.FoamBlockPoses.Length; i += DrivingWorldSnapshot.FoamBlockPoseSize)
+            {
+                snapshot.FoamBlockPoses[i] = snapshot.FoamBlockPoses[i + 1] = snapshot.FoamBlockPoses[i + 2] =
+                    -DrivingWorldSnapshot.MaximumFoamBlockOffsetCm;
+                snapshot.FoamBlockPoses[i + 3] = 0xffffff;
+            }
+            for (int i = 0; i < snapshot.Racers.Length; i++)
+                snapshot.Racers[i].Split = DrivingRacerState.PackTimingSplit(9, 120.35f);
             for (int i = 0; i < snapshot.Weapons.Length; i++)
             {
                 snapshot.Weapons[i] = new DrivingWeaponState { Id = (uint)(i + 1),
@@ -106,7 +127,10 @@ namespace ReReVolt.Tests.Online
                     Position = new WorldVector(123.456f, 2.345f, -99.123f) };
             }
             Assert.That(OnlineRaceWireCodec.TryEncodeSnapshot(snapshot, out byte[] bytes), Is.True);
-            Assert.That(bytes.Length, Is.LessThanOrEqualTo(8192));
+            Assert.That(bytes.Length, Is.LessThanOrEqualTo(12 * 1024));
+            Assert.That(OnlineRaceWireCodec.TryDecodeSnapshot(bytes, out DrivingWorldSnapshot decoded), Is.True);
+            Assert.That(decoded.FoamBlockPoses, Is.EqualTo(snapshot.FoamBlockPoses));
+            Assert.That(decoded.TeeterAngles, Is.EqualTo(snapshot.TeeterAngles));
         }
 
         private static void ReadyAndStart(OnlineLobbyAuthority authority)

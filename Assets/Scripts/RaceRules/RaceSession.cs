@@ -41,6 +41,10 @@ namespace Core
         public int CurrentPosition { get; internal set; }
         public int FinishPosition { get; internal set; }
         public float FinishTime { get; internal set; }
+        public int TimingSplitLap { get; internal set; }
+        public float TimingSplitSeconds { get; internal set; }
+        public float BestLapTime { get; internal set; }
+        public float BestLapTimingSplitSeconds { get; internal set; }
         public bool IsFinished => FinishPosition > 0;
 
         internal int RegistrationOrder { get; }
@@ -61,6 +65,10 @@ namespace Core
             FinishPosition = 0;
             FinishTime = -1f;
             LapStartedAt = 0f;
+            TimingSplitLap = 0;
+            TimingSplitSeconds = 0f;
+            BestLapTime = 0f;
+            BestLapTimingSplitSeconds = 0f;
         }
     }
 
@@ -225,6 +233,13 @@ namespace Core
 
             if (racer.NextCheckpointIndex >= CheckpointCount)
             {
+                float lapTime = racer.LapElapsedAt(ElapsedTime);
+                if (lapTime > 0f && (racer.BestLapTime == 0f || lapTime < racer.BestLapTime))
+                {
+                    racer.BestLapTime = lapTime;
+                    racer.BestLapTimingSplitSeconds = racer.TimingSplitLap == racer.CurrentLap
+                        ? racer.TimingSplitSeconds : 0f;
+                }
                 racer.CompletedLaps++;
                 racer.NextCheckpointIndex = 0;
 
@@ -252,6 +267,18 @@ namespace Core
             return true;
         }
 
+        public bool TryRecordTimingSplit(string racerId, int nextCheckpointIndex)
+        {
+            if (Phase != RacePhase.Racing || nextCheckpointIndex < 0 || nextCheckpointIndex >= CheckpointCount ||
+                !racersById.TryGetValue(racerId, out RacerState racer) || racer.IsFinished ||
+                racer.NextCheckpointIndex != nextCheckpointIndex || racer.TimingSplitLap == racer.CurrentLap)
+                return false;
+
+            racer.TimingSplitSeconds = racer.LapElapsedAt(ElapsedTime);
+            racer.TimingSplitLap = racer.CurrentLap;
+            return true;
+        }
+
         public bool TrySetSegmentProgress(string racerId, float normalizedProgress)
         {
             if (Phase != RacePhase.Racing ||
@@ -261,7 +288,9 @@ namespace Core
                 return false;
             }
 
-            racer.SegmentProgress = Math.Clamp(normalizedProgress, 0f, 0.9999f);
+            float progress = Math.Clamp(normalizedProgress, 0f, 0.9999f);
+            if (racer.SegmentProgress == progress) return true;
+            racer.SegmentProgress = progress;
             UpdateStandings();
             return true;
         }

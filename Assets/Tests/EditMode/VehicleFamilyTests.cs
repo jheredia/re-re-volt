@@ -155,11 +155,18 @@ namespace Tests.EditMode
                 Assert.That(local.transform.localScale, Is.EqualTo(Vector3.one));
                 Assert.That(local.GetComponent<BoxCollider>().size, Is.EqualTo(rigChassis.size));
                 Assert.That(local.GetComponent<BoxCollider>().center, Is.EqualTo(rigChassis.center));
+                foreach (WheelCollider wheel in local.GetComponentsInChildren<WheelCollider>())
+                {
+                    Vector3 anchor = wheel.transform.localPosition;
+                    Vector3 modelAxle = model.transform.Find(wheel.name).localPosition * scale;
+                    Assert.That(anchor.x, Is.EqualTo(modelAxle.x).Within(.0001f));
+                    Assert.That(anchor.z, Is.EqualTo(modelAxle.z).Within(.0001f));
+                }
                 Assert.That(local.transform.Find("Wheel_FL").GetComponent<WheelCollider>().radius, Is.EqualTo(.25f));
                 Assert.That(local.transform.Find("Wheel_FL/WheelVisual").localScale, Is.EqualTo(Vector3.one * scale));
                 Assert.That(GetFamilyPresentationPivot(local).Find("Body").localScale, Is.EqualTo(Vector3.one * scale));
                 Assert.That(GetFamilyPresentationPivot(proxy).Find("Body").localScale, Is.EqualTo(Vector3.one * scale));
-                Assert.That(GetFamilyPresentationPivot(proxy).Find("WheelVisual").localPosition.y,
+                Assert.That(proxy.transform.Find("WheelVisual").localPosition.y,
                     Is.EqualTo(-.309375f).Within(.0001f));
             }
         }
@@ -186,6 +193,10 @@ namespace Tests.EditMode
                 Assert.That(pivot.Find("Body").localScale, Is.EqualTo(Vector3.one * .6f));
                 Assert.That(car.transform.Find("Wheel_FL/WheelVisual"), Is.SameAs(tire));
                 Assert.That(tire.localScale, Is.EqualTo(Vector3.one * .6f));
+                Assert.That(tire.parent.localPosition.x, Is.EqualTo(-.36f).Within(.0001f));
+                Assert.That(tire.parent.localPosition.z, Is.EqualTo(.33f).Within(.0001f));
+                Assert.That(tire.localPosition.x, Is.Zero.Within(.0001f));
+                Assert.That(tire.localPosition.z, Is.Zero.Within(.0001f));
                 Assert.That(tire.position.y - .25f * tire.localScale.y, Is.EqualTo(tireContactY).Within(.0001f));
             }
             finally

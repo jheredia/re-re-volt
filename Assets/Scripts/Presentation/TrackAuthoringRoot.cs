@@ -1,3 +1,4 @@
+using AI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,12 +19,21 @@ namespace Presentation
         [Min(1)][SerializeField] private int laps = 3;
         [SerializeField] private TrackRaceFormat raceFormat;
         [SerializeField] private LayerMask drivableMask = 1 << PrototypeCircuitBuilder.DrivableLayer;
+        [Tooltip("Direction signs and markings hidden when this circuit is run in reverse.")]
+        [SerializeField] private GameObject[] forwardDirectionSigns = Array.Empty<GameObject>();
 
         public string StableId => stableId;
         public string ContentRevision => contentRevision;
         public int Laps => laps;
         public TrackRaceFormat RaceFormat => raceFormat;
         public LayerMask DrivableMask => drivableMask;
+
+        internal void HideForwardDirectionSigns()
+        {
+            foreach (GameObject sign in forwardDirectionSigns)
+                if (sign != null && sign.transform.IsChildOf(transform) && sign != gameObject)
+                    sign.SetActive(false);
+        }
 
         public void Configure(string id, int lapCount)
         {
@@ -81,6 +91,22 @@ namespace Presentation
             for (int index = 0; index < checkpoints.Length; index++)
                 if (!checkpointIndices.Contains(index)) errors.Add($"Missing checkpoint index {index}.");
             ValidateAnchors(anchors, TrackAnchorKind.Recovery, checkpoints.Length, errors);
+
+            if (TryGetComponent(out TrackProgressGuide progress) && !progress.TryPrepare(checkpoints.Length))
+                errors.Add("The road progress guide does not match the route or required checkpoints.");
+
+            if (TryGetComponent(out AIBranchCourse branchCourse) && branchCourse.enabled && !branchCourse.HasValidJumps())
+                errors.Add("Check AI jump entry and gap piece IDs, travel-facing anchor poses, and speed settings.");
+
+            TrackTimingSplit[] splits = GetComponentsInChildren<TrackTimingSplit>(true);
+            if (splits.Length > 1) errors.Add("Use at most one shared timing split.");
+            foreach (TrackTimingSplit split in splits)
+            {
+                if (split.NextCheckpointIndex < 0 || split.NextCheckpointIndex >= checkpoints.Length)
+                    errors.Add("The timing split must be placed before a valid next checkpoint.");
+                if (split.GetComponent<BoxCollider>() is not { isTrigger: true, enabled: false })
+                    errors.Add("The timing split needs a disabled BoxCollider trigger in the authored scene.");
+            }
 
             int drivableCount = 0;
             foreach (Collider collider in GetComponentsInChildren<Collider>(true))

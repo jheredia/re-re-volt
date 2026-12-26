@@ -16,7 +16,9 @@ namespace ReReVolt.Online.Unity
     public sealed class OnlineLobbyProtocol : IDisposable
     {
         private const string Channel = "rrv.lobby.v1";
-        private const int ProtocolVersion = 8;
+        private const int ProtocolVersion = 9;
+        private const int TrackChunkBytes = 4096;
+        private const string SharedTrackPrefix = "shared-";
         private const int MaximumBytes = 8192;
         [Serializable]
         private sealed class Envelope
@@ -32,6 +34,9 @@ namespace ReReVolt.Online.Unity
             public string TrackId;
             public string TrackContentRevision;
             public uint Round;
+            public int TrackLength;
+            public int TrackOffset;
+            public string TrackChunk;
         }
         private sealed class Budget { public double Start; public int Count; }
         private readonly NetworkManager network;
@@ -42,6 +47,14 @@ namespace ReReVolt.Online.Unity
         private readonly Dictionary<ulong, Budget> budgets = new Dictionary<ulong, Budget>();
         private readonly Dictionary<ulong, double> rejected = new Dictionary<ulong, double>();
         private readonly List<ulong> scratch = new List<ulong>(4);
+        private readonly Dictionary<ulong, int> queuedTrackOffsets = new();
+        private readonly InGameTrackDraftStore trackStore = new();
+        private byte[] sharedTrackBytes;
+        private byte[] incomingTrackBytes;
+        private int incomingTrackOffset;
+        private string incomingTrackId;
+        private string incomingTrackRevision;
+        private double lastTrackChunkAt;
         private readonly HashSet<ulong> loadedPeers = new HashSet<ulong>();
         private double loadingStarted;
         private readonly double createdAt;
@@ -50,6 +63,24 @@ namespace ReReVolt.Online.Unity
         private bool disposed;
         private Func<LobbySnapshot, bool> roundComposition;
         public LobbySnapshot Snapshot { get; private set; }
+        public TrackDefinition SharedTrack { get; private set; }
+
+        public bool TryGetTrack(string id, out TrackDefinition track)
+        {
+            if (SharedTrack != null && SharedTrack.Id == id)
+            {
+                track = SharedTrack;
+                return true;
+            }
+            return TrackCatalog.TryGet(id, out track);
+        }
+        internal static bool TryResolveRoundTrack(LobbySnapshot roster, TrackDefinition supplied, out TrackDefinition track)
+        {
+            track = supplied;
+            if (track == null) return TrackCatalog.TryGet(roster.TrackId, out track) && track.IsAvailable;
+            return track.IsAvailable && track.Id == roster.TrackId && track.ContentRevision == roster.TrackContentRevision;
+        }
+
         public string LocalPeer => Peer(network.LocalClientId);
         public bool IsHost => authority != null;
         /// <summary>Host-only authority, exposed only for the validated round-composition boundary.</summary>
@@ -64,7 +95,7 @@ namespace ReReVolt.Online.Unity
         {
             this.network = network != null ? network : throw new ArgumentNullException(nameof(network));
             if (!network.IsConnectedClient) throw new InvalidOperationException("Transport must connect before lobby negotiation.");
-            createdAt = now;
+            createdAt = lastTrackChunkAt = now;
             build = CompatibilityFingerprint();
             if (network.IsHost)
             {
@@ -73,9 +104,9 @@ namespace ReReVolt.Online.Unity
                 byte[] epochBytes = Guid.NewGuid().ToByteArray();
                 ulong epoch = BitConverter.ToUInt64(epochBytes, 0);
                 authority = new OnlineLobbyAuthority(LocalPeer, epoch == 0 ? 1UL : epoch, ids,
-                    TrackCatalog.SelectableDefault.Id, id => TrackCatalog.TryGet(id, out var track) ? track.ContentRevision : null,
-                    id => TrackCatalog.TryGet(id, out var track) && track.IsSceneAuthored,
-                    id => TrackCatalog.TryGet(id, out var track) && track.RaceFormat == TrackRaceFormat.Circuit);
+                    TrackCatalog.SelectableDefault.Id, id => TryGetTrack(id, out var track) ? track.ContentRevision : null,
+                    id => TryGetTrack(id, out var track) && track.IsSceneAuthored,
+                    id => TryGetTrack(id, out var track) && track.RaceFormat == TrackRaceFormat.Circuit);
                 admitted.Add(network.LocalClientId);
                 Snapshot = authority.Snapshot();
             }
@@ -93,7 +124,7 @@ namespace ReReVolt.Online.Unity
                 if (RequestPending && now - requestStarted >= 5)
                 { TerminalMessage = "Host did not answer the lobby command. Leave and retry."; return; }
                 if (Snapshot != null) return;
-                if (now - createdAt >= 15)
+                if (now - Math.Max(createdAt, lastTrackChunkAt) >= 15)
                 { TerminalMessage = "Host lobby negotiation timed out. Retry with a compatible build."; return; }
                 if (now < nextHello) return;
                 nextHello = now + 1;
@@ -107,6 +138,7 @@ namespace ReReVolt.Online.Unity
                 LastError = OnlineError.SimulationUnavailable;
                 Broadcast(OnlineError.SimulationUnavailable);
             }
+            SendPendingTrackChunks();
             foreach (ulong id in network.ConnectedClientsIds)
                 if (!admitted.Contains(id) && !awaiting.ContainsKey(id) && !rejected.ContainsKey(id)) awaiting.Add(id, now);
             scratch.Clear();
@@ -119,6 +151,106 @@ namespace ReReVolt.Online.Unity
                 rejected.Remove(id);
                 network.DisconnectClient(id);
             }
+        }
+
+        public bool TryShareTrack(InGameTrackDraft draft, out string error)
+        {
+            if (disposed || !IsHost || authority.Phase != OnlinePhase.Lobby || !network.IsListening)
+            {
+                error = "The host can share a track while the lobby is open.";
+                return false;
+            }
+            if (draft == null)
+            {
+                error = "Choose a saved track draft.";
+                return false;
+            }
+            // Both peers build from the same decoded kit layout. Freeze it at the saved revision.
+            string json = InGameTrackDraftStore.EncodePortableJson(draft);
+            if (!trackStore.TryReadPortableJson(json, out InGameTrackDraft decoded, out error)) return false;
+            IReadOnlyList<string> issues = InGameTrackRouteValidator.Validate(decoded);
+            if (issues.Count != 0)
+            {
+                error = issues[0];
+                return false;
+            }
+            TrackDefinition definition = TrackCatalog.CreateDraftDefinition(decoded, SharedTrackPrefix + decoded.LocalId);
+            if (!authority.TrySelectSharedTrack(definition.Id))
+            {
+                error = "The lobby changed before the shared track could be selected.";
+                return false;
+            }
+            SharedTrack = definition;
+            sharedTrackBytes = Encoding.UTF8.GetBytes(json);
+            queuedTrackOffsets.Clear();
+            foreach (ulong peer in admitted)
+                if (peer != network.LocalClientId) queuedTrackOffsets[peer] = 0;
+            LastError = OnlineError.None;
+            Broadcast();
+            error = null;
+            return true;
+        }
+
+        private void SendPendingTrackChunks()
+        {
+            if (queuedTrackOffsets.Count == 0) return;
+            scratch.Clear();
+            scratch.AddRange(queuedTrackOffsets.Keys);
+            foreach (ulong peer in scratch)
+            {
+                int offset = queuedTrackOffsets[peer];
+                int count = Math.Min(TrackChunkBytes, sharedTrackBytes.Length - offset);
+                Send(peer, new Envelope {
+                    TrackId = SharedTrack.Id, TrackContentRevision = SharedTrack.ContentRevision,
+                    TrackLength = sharedTrackBytes.Length, TrackOffset = offset,
+                    TrackChunk = Convert.ToBase64String(sharedTrackBytes, offset, count)
+                });
+                if (offset + count == sharedTrackBytes.Length)
+                {
+                    queuedTrackOffsets.Remove(peer);
+                    SendSnapshot(peer);
+                }
+                else queuedTrackOffsets[peer] = offset + count;
+            }
+        }
+
+        private bool AcceptTrackChunk(Envelope message)
+        {
+            if (message.TrackId == null || !message.TrackId.StartsWith(SharedTrackPrefix, StringComparison.Ordinal) ||
+                !Guid.TryParseExact(message.TrackId.Substring(SharedTrackPrefix.Length), "N", out _) ||
+                string.IsNullOrEmpty(message.TrackContentRevision) || message.TrackContentRevision.Length > 64 ||
+                message.TrackLength <= 0 || message.TrackLength > InGameTrackDraftStore.MaximumFileBytes ||
+                message.TrackOffset < 0 || message.TrackOffset >= message.TrackLength ||
+                message.TrackChunk.Length > ((TrackChunkBytes + 2) / 3) * 4) return false;
+
+            if (message.TrackOffset == 0)
+            {
+                incomingTrackBytes = new byte[message.TrackLength];
+                incomingTrackOffset = 0;
+                incomingTrackId = message.TrackId;
+                incomingTrackRevision = message.TrackContentRevision;
+            }
+            if (incomingTrackBytes == null || incomingTrackBytes.Length != message.TrackLength ||
+                message.TrackOffset != incomingTrackOffset || incomingTrackId != message.TrackId ||
+                incomingTrackRevision != message.TrackContentRevision) return false;
+
+            int expected = Math.Min(TrackChunkBytes, message.TrackLength - incomingTrackOffset);
+            if (!Convert.TryFromBase64String(message.TrackChunk, incomingTrackBytes.AsSpan(incomingTrackOffset, expected),
+                    out int written) || written != expected) return false;
+            incomingTrackOffset += written;
+            lastTrackChunkAt = Time.realtimeSinceStartupAsDouble;
+            if (incomingTrackOffset != incomingTrackBytes.Length) return true;
+
+            string json;
+            try { json = new UTF8Encoding(false, true).GetString(incomingTrackBytes); }
+            catch (DecoderFallbackException) { return false; }
+            incomingTrackBytes = null;
+            if (!trackStore.TryReadPortableJson(json, out InGameTrackDraft draft, out _) ||
+                SharedTrackPrefix + draft.LocalId != incomingTrackId ||
+                InGameTrackDraftStore.ContentRevision(draft) != incomingTrackRevision ||
+                InGameTrackRouteValidator.Validate(draft).Count != 0) return false;
+            SharedTrack = TrackCatalog.CreateDraftDefinition(draft, incomingTrackId);
+            return true;
         }
 
         public void Submit(LobbyCommand command)
@@ -184,12 +316,22 @@ namespace ReReVolt.Online.Unity
                 {
                     var error = authority.AdmitPeer(Peer(sender));
                     if (error != OnlineError.None) { Reject(sender, error, Time.realtimeSinceStartupAsDouble); return; }
-                    admitted.Add(sender);
+                    if (admitted.Add(sender) && SharedTrack != null)
+                        queuedTrackOffsets[sender] = 0;
                     awaiting.Remove(sender);
                     Broadcast();
                 }
                 else if (admitted.Contains(sender) && message.TrackLoadReport) AcceptTrackLoad(sender, message);
                 else if (admitted.Contains(sender) && message.Command != null) Apply(sender, message.Command);
+                return;
+            }
+            if (!string.IsNullOrEmpty(message.TrackChunk))
+            {
+                if (!AcceptTrackChunk(message))
+                {
+                    incomingTrackBytes = null;
+                    TerminalMessage = "The shared track could not be verified. Leave and rejoin the lobby.";
+                }
                 return;
             }
             RequestPending = false;
@@ -223,7 +365,7 @@ namespace ReReVolt.Online.Unity
             if (sender == network.LocalClientId) LastError = error;
             if (error == OnlineError.None) Broadcast();
             else if (sender != network.LocalClientId)
-                Send(sender, new Envelope { Error = error, Snapshot = authority.Snapshot() });
+                SendSnapshot(sender, error);
             else if (start && error == OnlineError.SimulationUnavailable)
                 Broadcast(error);
         }
@@ -269,7 +411,13 @@ namespace ReReVolt.Online.Unity
             if (error != OnlineError.None) LastError = error;
             SnapshotChanged?.Invoke(Snapshot);
             foreach (ulong peer in admitted)
-                if (peer != network.LocalClientId) Send(peer, new Envelope { Snapshot = Snapshot, Error = error });
+                if (peer != network.LocalClientId) SendSnapshot(peer, error);
+        }
+
+        private void SendSnapshot(ulong peer, OnlineError error = OnlineError.None)
+        {
+            if (!queuedTrackOffsets.ContainsKey(peer))
+                Send(peer, new Envelope { Snapshot = Snapshot, Error = error });
         }
 
         /// <summary>Publishes a phase change owned by the composed host race world.</summary>
@@ -316,14 +464,15 @@ namespace ReReVolt.Online.Unity
             rejected.Remove(peer);
             budgets.Remove(peer);
             admitted.Remove(peer);
+            queuedTrackOffsets.Remove(peer);
             if (authority.RemovePeer(Peer(peer))) Broadcast();
         }
 
-        private static bool ValidSnapshot(LobbySnapshot snapshot)
+        private bool ValidSnapshot(LobbySnapshot snapshot)
         {
             if (snapshot == null || snapshot.Epoch == 0 || snapshot.Racers == null || snapshot.Racers.Length > 4 ||
                 snapshot.Peers == null || snapshot.Peers.Length < 1 || snapshot.Peers.Length > 4 ||
-                !TrackCatalog.TryGet(snapshot.TrackId, out var track) || !track.IsAvailable ||
+                !TryGetTrack(snapshot.TrackId, out var track) || !track.IsAvailable ||
                 snapshot.TrackContentRevision != track.ContentRevision ||
                 snapshot.LapOverride < 0 || snapshot.LapOverride > RaceSession.MaximumSelectableLaps ||
                 (snapshot.LapOverride > 0 && track.RaceFormat != TrackRaceFormat.Circuit) ||
@@ -354,7 +503,7 @@ namespace ReReVolt.Online.Unity
         private static string CompatibilityFingerprint()
         {
             // Bump protocol/content revision whenever wire semantics or online gameplay compatibility changes.
-            var text = new StringBuilder("rrv-stage10-lobby-11|").Append(Application.version);
+            var text = new StringBuilder("rrv-stage10-lobby-13|").Append(Application.version);
             foreach (var entry in TrackCatalog.SelectableEntries)
             {
                 text.Append('|').Append(entry.Id).Append(':').Append(entry.LapCount).Append(':')

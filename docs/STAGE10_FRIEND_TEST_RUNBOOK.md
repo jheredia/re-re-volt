@@ -70,6 +70,26 @@ driven race. The command is Editor-only.
 
 ## Evidence to keep
 
+After the track loads, each peer can press **Shift+P** to start recording. Press
+**Shift+P** again to stop and export. If the session ends first, the same shortcut
+exports the retained run from the menu. The browser downloads the JSON file.
+Native players write it to `PlaytestRuns` under Unity's persistent data folder
+and print the full path in `Player.log`.
+
+Match the two files by snapshot sequence. Each file uses seconds since its
+own capture start. Host RTT is the largest reported RTT among connected peers
+and joiner RTT is the reported RTT to the host. An RTT of zero means the
+transport has no reading. CPU and GPU timing fields are available when Unity
+supplies frame timing statistics. The Web Desktop Release profile enables CPU
+frame timing. Unity's WebGL frame timing API has no GPU reading.
+
+The `memory` array samples about once per second on the same timeline as
+`frames`. It reports managed usage and Unity's tracked allocated and reserved
+memory in bytes. On WebGL it also reports the current WebAssembly heap size
+in MB. A value of `-1` means the counter is unavailable. Compare the same
+counters across runs, since managed usage and WebAssembly heap size measure
+different things.
+
 For each attempt, note the commit, both platforms/builds, whether peers were on
 the same or different networks, track, human/bot count, and what each peer
 actually observed. Keep screenshots or a short video of both lobby rosters,

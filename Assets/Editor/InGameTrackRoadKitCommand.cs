@@ -14,8 +14,11 @@ public static class InGameTrackRoadKitCommand
     private const string ParentFolder = "Assets/Prefabs/Track";
     private const string KitFolderName = "ClubRoadKit";
     private const string KitFolder = ParentFolder + "/" + KitFolderName;
+    private const string BankMeshFolderName = "ClubBankMeshes";
+    private const string BankMeshFolder = ParentFolder + "/" + BankMeshFolderName;
     private const string SnapMenu = "Tools/ReReVolt/Tracks/Snap Selected Road/";
-    private static readonly int[] Widths = { 4, 7, 9 };
+    private const string SnapUndo = "Snap Road Piece";
+    private static readonly int[] Widths = { 4, 7, 9, 12 };
 
     [MenuItem("Tools/ReReVolt/Tracks/Generate Reusable Road Prefabs")]
     private static void GenerateFromMenu()
@@ -52,9 +55,12 @@ public static class InGameTrackRoadKitCommand
             TrackAuthoringRoot authoring = root.AddComponent<TrackAuthoringRoot>();
             foreach (TrackPieceSpec spec in InGameTrackKit.All)
             {
-                if (spec.Id == InGameTrackKit.CloseId) continue;
+                if (spec.Id is InGameTrackKit.CloseId or "merge-drop" or "merge-jump") continue;
                 foreach (int width in Widths)
                 {
+                    if (InGameTrackKit.IsWideDeckTightTurn(spec.Id) &&
+                            !spec.Id.EndsWith($"-{width}m", StringComparison.Ordinal) ||
+                        InGameTrackKit.FitTightTurn(spec.Id, width) != spec.Id) continue;
                     if (spec.Id != InGameTrackKit.TaperId) AddPrefabSource(root.transform, spec.Id, width, width);
                     else
                     {
@@ -135,17 +141,119 @@ public static class InGameTrackRoadKitCommand
     {
         if (!TryGetSnapPair(out TrackAuthoringRoadPiece fixedPiece, out TrackAuthoringRoadPiece movingPiece))
             return;
-        Transform entry = movingPiece.Entry;
-        Transform exit = fixedPiece.Exit;
-        Transform moving = movingPiece.transform;
-        Undo.RecordObject(moving, "Snap Road Piece");
-        moving.rotation = exit.rotation * Quaternion.Inverse(entry.rotation) * moving.rotation;
-        float entryWidth = entry.TransformVector(Vector3.right * movingPiece.EntryWidth).magnitude;
-        float exitWidth = exit.TransformVector(Vector3.right * fixedPiece.ExitWidth).magnitude;
-        Vector3 target = exit.position + exit.right * (alignment * (entryWidth - exitWidth) * .5f);
-        moving.position += target - entry.position;
-        if (PrefabUtility.IsPartOfPrefabInstance(moving))
-            PrefabUtility.RecordPrefabInstancePropertyModifications(moving);
+        Undo.IncrementCurrentGroup();
+        int undoGroup = Undo.GetCurrentGroup();
+        Undo.SetCurrentGroupName(SnapUndo);
+        try
+        {
+            Transform entry = movingPiece.Entry;
+            Transform exit = fixedPiece.Exit;
+            Transform moving = movingPiece.transform;
+            Undo.RecordObject(moving, SnapUndo);
+            moving.rotation = exit.rotation * Quaternion.Inverse(entry.rotation) * moving.rotation;
+            float entryWidth = entry.TransformVector(Vector3.right * movingPiece.EntryWidth).magnitude;
+            float exitWidth = exit.TransformVector(Vector3.right * fixedPiece.ExitWidth).magnitude;
+            Vector3 target = exit.position + exit.right * (alignment * (entryWidth - exitWidth) * .5f);
+            moving.position += target - entry.position;
+            RecordPrefabOverride(moving);
+            UpdateBankJoins(fixedPiece, movingPiece);
+            Undo.CollapseUndoOperations(undoGroup);
+        }
+        catch (Exception exception)
+        {
+            Undo.FlushUndoRecordObjects();
+            Undo.RevertAllDownToGroup(undoGroup);
+            Debug.LogException(exception);
+        }
+    }
+
+    private static void UpdateBankJoins(TrackAuthoringRoadPiece fixedPiece, TrackAuthoringRoadPiece movingPiece)
+    {
+        bool joinsBanks = fixedPiece.IsReusableBank && movingPiece.IsReusableBank;
+        if (joinsBanks && !fixedPiece.CanJoinBankTo(movingPiece))
+            throw new InvalidOperationException("Banked sockets must overlap and use the same vertical scale.");
+
+        var changed = new HashSet<TrackAuthoringRoadPiece>();
+        if (fixedPiece.IsReusableBank) changed.Add(fixedPiece);
+        if (movingPiece.IsReusableBank) changed.Add(movingPiece);
+        DetachExit(fixedPiece);
+        DetachExit(movingPiece.BankBefore);
+        if (movingPiece.BankAfter)
+        {
+            if (movingPiece.CanJoinBankTo(movingPiece.BankAfter)) changed.Add(movingPiece.BankAfter);
+            else DetachExit(movingPiece);
+        }
+        if (joinsBanks)
+        {
+            SetNeighbors(fixedPiece, fixedPiece.BankBefore, movingPiece);
+            SetNeighbors(movingPiece, fixedPiece, movingPiece.BankAfter);
+        }
+
+        foreach (TrackAuthoringRoadPiece road in changed)
+            RefreshBankDeck(road);
+
+        void DetachExit(TrackAuthoringRoadPiece before)
+        {
+            if (!before || !before.BankAfter) return;
+            TrackAuthoringRoadPiece after = before.BankAfter;
+            SetNeighbors(before, before.BankBefore, null);
+            if (after.BankBefore == before) SetNeighbors(after, null, after.BankAfter);
+        }
+
+        void SetNeighbors(TrackAuthoringRoadPiece road, TrackAuthoringRoadPiece before, TrackAuthoringRoadPiece after)
+        {
+            Undo.RecordObject(road, SnapUndo);
+            road.SetBankNeighbors(before, after);
+            RecordPrefabOverride(road);
+            changed.Add(road);
+        }
+    }
+
+    private static void RefreshBankDeck(TrackAuthoringRoadPiece road)
+    {
+        Transform deck = road.transform.Find("Deck");
+        if (!deck || !deck.TryGetComponent(out MeshFilter filter) || !deck.TryGetComponent(out MeshCollider collider))
+            throw new InvalidOperationException($"{road.name} is missing its banked deck mesh or collider.");
+        Mesh mesh = null;
+        if (!road.BankBefore && !road.BankAfter)
+            mesh = PrefabUtility.GetCorrespondingObjectFromOriginalSource(filter)?.sharedMesh;
+        if (!mesh) mesh = GetBankMeshAsset(road);
+        if (filter.sharedMesh == mesh && collider.sharedMesh == mesh) return;
+        Undo.RecordObjects(new Object[] { filter, collider }, SnapUndo);
+        filter.sharedMesh = mesh;
+        collider.sharedMesh = mesh;
+        RecordPrefabOverride(filter);
+        RecordPrefabOverride(collider);
+    }
+
+    private static Mesh GetBankMeshAsset(TrackAuthoringRoadPiece road)
+    {
+        Mesh mesh = InGameTrackRuntimeBuilder.CreateReusableBankDeck(road, out Hash128 revision);
+        try
+        {
+            string path = $"{BankMeshFolder}/{road.KitId}-{revision}.asset";
+            Mesh cached = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (cached) return cached;
+            if (!AssetDatabase.IsValidFolder(BankMeshFolder) &&
+                string.IsNullOrEmpty(AssetDatabase.CreateFolder(ParentFolder, BankMeshFolderName)))
+                throw new IOException("Could not create the snapped bank mesh folder.");
+            if (File.Exists(path)) throw new IOException("The bank mesh asset path is occupied: " + path);
+            mesh.name = road.KitId + " snapped deck";
+            AssetDatabase.CreateAsset(mesh, path);
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(path) != mesh)
+                throw new IOException("Could not save the snapped bank mesh: " + path);
+            return mesh;
+        }
+        finally
+        {
+            if (mesh && !EditorUtility.IsPersistent(mesh)) Object.DestroyImmediate(mesh);
+        }
+    }
+
+    private static void RecordPrefabOverride(Object target)
+    {
+        if (PrefabUtility.IsPartOfPrefabInstance(target))
+            PrefabUtility.RecordPrefabInstancePropertyModifications(target);
     }
 
     private static bool TryGetSnapPair(out TrackAuthoringRoadPiece fixedPiece, out TrackAuthoringRoadPiece movingPiece)

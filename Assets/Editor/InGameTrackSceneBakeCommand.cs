@@ -33,7 +33,10 @@ public static class InGameTrackSceneBakeCommand
         }
     }
 
-    public static string BakeFile(string jsonPath)
+    public static string BakeFile(string jsonPath) => BakeFile(jsonPath, null, null, null, null);
+
+    internal static string BakeFile(string jsonPath, string trackId, string sceneRevision, string description,
+        Action<TrackAuthoringRoot> customize)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)
             throw new InvalidOperationException("Leave Play mode before importing a layout.");
@@ -48,8 +51,8 @@ public static class InGameTrackSceneBakeCommand
             throw new InvalidOperationException("Layout is not raceable: " + string.Join("; ", issues));
         InGameTrackLayout layout = draft.Layout;
 
-        string id = TrackCatalog.LocalDraftTrackId(draft.LocalId);
-        string revision = InGameTrackDraftStore.ContentRevision(draft);
+        string id = trackId ?? TrackCatalog.LocalDraftTrackId(draft.LocalId);
+        string revision = sceneRevision ?? InGameTrackDraftStore.ContentRevision(draft);
         if (!SceneTrackManifest.IsValidId(id) || !SceneTrackManifest.IsValidRevision(revision))
             throw new InvalidOperationException("The layout's stable ID or content revision is invalid.");
         string folder = SceneTrackManifest.SceneFolder + "/" + id;
@@ -102,13 +105,14 @@ public static class InGameTrackSceneBakeCommand
             runtime = InGameTrackRuntimeBuilder.Build(draft, race);
             if (runtime?.Root == null || runtime.Grid?.Length != 4 ||
                 runtime.Checkpoints?.Length != layout.CheckpointCount ||
-                runtime.PickupPositions?.Count != 4)
+                runtime.PickupPositions == null)
                 throw new InvalidOperationException("The layout builder returned an incomplete track.");
             GameObject root = runtime.Root;
             root.name = "TrackAuthoringRoot";
             TrackAuthoringRoot authoring = root.AddComponent<TrackAuthoringRoot>();
             authoring.Configure(id, layout.LapCount, revision, layout.RaceFormat);
             ConfigureRoads(root.transform, layout, draft.RoadWidth);
+            GroupProps(root.transform);
             for (int i = 0; i < runtime.Grid.Length; i++)
                 runtime.Grid[i].gameObject.AddComponent<TrackAuthoringAnchor>()
                     .Configure(TrackAnchorKind.Grid, i);
@@ -133,8 +137,25 @@ public static class InGameTrackSceneBakeCommand
                 pickup.transform.position = runtime.PickupPositions[i];
                 pickup.AddComponent<TrackAuthoringAnchor>().Configure(TrackAnchorKind.Pickup, i);
             }
+            foreach (TrackTimingSplit split in root.GetComponentsInChildren<TrackTimingSplit>(true))
+                split.Bind(null);
+            foreach (TrackConveyor conveyor in root.GetComponentsInChildren<TrackConveyor>(true))
+                conveyor.Bind(null);
+            foreach (TrackSweeper sweeper in root.GetComponentsInChildren<TrackSweeper>(true))
+                sweeper.Bind(null);
+            foreach (TrackSlalomPole pole in root.GetComponentsInChildren<TrackSlalomPole>(true))
+                pole.Bind(null);
+            foreach (TrackFoamChicaneBlock block in root.GetComponentsInChildren<TrackFoamChicaneBlock>(true))
+                block.Bind(null);
+            foreach (TrackTeeterBridge bridge in root.GetComponentsInChildren<TrackTeeterBridge>(true))
+                bridge.Bind(null);
+            foreach (TrackJumpRecovery jump in root.GetComponentsInChildren<TrackJumpRecovery>(true))
+                jump.Bind(null);
+            foreach (TrackVerticalLoop loop in root.GetComponentsInChildren<TrackVerticalLoop>(true))
+                loop.Bind(null);
             UnityEngine.Object.DestroyImmediate(raceObject);
             raceObject = null;
+            customize?.Invoke(authoring);
             Stage9CGeneratedTrackBakeCommand.PersistRuntimeAssets(authoring, folder);
             Stage9CGeneratedTrackBakeCommand.ConfigureVisuals(authoring, runtime);
             if (!TrackAuthoringEditorTools.TryValidateScene(temporaryScene, out string report))
@@ -142,10 +163,12 @@ public static class InGameTrackSceneBakeCommand
             if (!EditorSceneManager.SaveScene(temporaryScene, scenePath))
                 throw new IOException("Unity could not save the track scene.");
 
-            string description = layout.RaceFormat == TrackRaceFormat.PointToPoint
-                ? "PLAYER-BUILT POINT-TO-POINT" : "PLAYER-BUILT CLUB LOOP";
-            var record = new SceneTrackRecord(id, draft.Name.ToUpperInvariant(), description,
-                $"BAKED LOCAL LAYOUT / {runtime.Checkpoints.Length} CHECKPOINTS", scenePath, revision,
+            string trackDescription = description ?? (layout.RaceFormat == TrackRaceFormat.PointToPoint
+                ? "PLAYER-BUILT POINT-TO-POINT" : "PLAYER-BUILT CLUB LOOP");
+            string preview = customize == null ? $"BAKED LOCAL LAYOUT / {runtime.Checkpoints.Length} CHECKPOINTS" :
+                $"WORKSHOP / {runtime.Checkpoints.Length} CHECKPOINTS";
+            var record = new SceneTrackRecord(id, draft.Name.ToUpperInvariant(), trackDescription,
+                preview, scenePath, revision,
                 layout.LapCount, layout.CheckpointCount, raceFormat: layout.RaceFormat);
             string updatedManifest = manifest.WithAdded(record).ToJson();
             var scenes = new List<EditorBuildSettingsScene>(previousBuildScenes)
@@ -212,6 +235,16 @@ public static class InGameTrackSceneBakeCommand
         throw new InvalidOperationException("Track bake failed without an error.");
     }
 
+    private static void GroupProps(Transform track)
+    {
+        Transform[] props = track.Cast<Transform>()
+            .Where(child => child.name.StartsWith("Prop_", StringComparison.Ordinal)).ToArray();
+        if (props.Length == 0) return;
+        var group = new GameObject("Props").transform;
+        group.SetParent(track, false);
+        foreach (Transform prop in props) prop.SetParent(group, true);
+    }
+
     private static void ConfigureRoads(Transform root, InGameTrackLayout layout, float legacyWidth)
     {
         Transform roadRoot = root.Find("Roads");
@@ -228,6 +261,7 @@ public static class InGameTrackSceneBakeCommand
             var road = InGameTrackRoadKitCommand.AttachPiece(piece, placement.PieceId, placement.BranchId,
                 placement.Spec.Id, placement.EntryWidth > 0f ? placement.EntryWidth : legacyWidth,
                 placement.ExitWidth > 0f ? placement.ExitWidth : legacyWidth);
+            if (placement.Junction.IsCustom) road.SetJunctionShape(placement.Junction);
             pieces.Add(placement.PieceId, road);
         }
 

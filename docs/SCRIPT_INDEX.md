@@ -75,7 +75,9 @@ The index covers first-party Unity runtime and editor C#, EditMode and PlayMode 
 - [RoadGripSurface.cs](../Assets/Scripts/Vehicle/RoadGripSurface.cs) — Carries the authored grip multiplier used where wheels contact a road surface.
 - [VehicleRecovery.cs](../Assets/Scripts/Vehicle/VehicleRecovery.cs) — Detects recovery conditions and searches track anchors for supported, clear placement without advancing race progress.
 - [VehicleFamily.cs](../Assets/Scripts/Vehicle/VehicleFamily.cs) — Defines the four selectable visual families, their stable identifiers, and catalog order.
-- [VehicleFamilyVisual.cs](../Assets/Scripts/Vehicle/VehicleFamilyVisual.cs) — Builds the selected car body's visual hierarchy and provides its renderer and style registration data.
+- [VehicleFamilyVisual.cs](../Assets/Scripts/Vehicle/VehicleFamilyVisual.cs) — Owns family liveries, brake lights, wear, chassis motion for bots and proxies, and proxy wheel animation.
+- [VehicleMechanicalDetails.cs](../Assets/Scripts/Vehicle/VehicleMechanicalDetails.cs) — Animates the Buggy's receiver whip and spring coils and the RC Truck's fan rotor.
+- [VehicleContactShadow.cs](../Assets/Scripts/Vehicle/VehicleContactShadow.cs) — Draws a soft patch on the support plane under each car.
 - [VehicleArtDefinition.cs](../Assets/Scripts/Vehicle/VehicleArtDefinition.cs) — Stores imported family mesh parts, material assignments, and their local transforms.
 - [ArcadeEngineTachometer.cs](../Assets/Scripts/Vehicle/ArcadeEngineTachometer.cs) — Derives display RPM from driving telemetry with virtual rev bands and bounded throttle and drift response.
 - [AIDriverController.cs](../Assets/Scripts/AI/AIDriverController.cs) — Turns checkpoint and racing-line guidance into steering, throttle, braking, and recovery requests.
@@ -90,24 +92,30 @@ The index covers first-party Unity runtime and editor C#, EditMode and PlayMode 
 - [ClubMenuPresentation.cs](../Assets/Scripts/Presentation/ClubMenuPresentation.cs) and [ClubMenuView.cs](../Assets/Scripts/Presentation/ClubMenuView.cs) — Route the front end, draw the workshop menus, and handle shared navigation and previews.
 - [ClubMenuPreview.cs](../Assets/Scripts/Presentation/ClubMenuPreview.cs) — Renders the menu’s authored cars and rotating racing lines on a shared offscreen stage.
 - [LocalRacePresentation.cs](../Assets/Scripts/Presentation/LocalRacePresentation.cs) — Owns the local race HUD, pause, reconnect and results state, and hands race startup and rematch to the existing race manager.
+- [RaceHudView.cs](../Assets/Scripts/Presentation/RaceHudView.cs) — Composes the shared viewport instruments, timing, start lamps, inventory, and spectator state.
+- [RaceHudMapGraphic.cs](../Assets/Scripts/Presentation/RaceHudMapGraphic.cs) — Draws the route and racer markers and presents wrong-way warnings.
 - [UIManager.cs](../Assets/Scripts/UI/UIManager.cs) — Binds a scene-assigned HUD and panels to position, lap, time, weapon, countdown, pause, and results updates.
 - [DriverPersona.cs](../Assets/Scripts/Presentation/DriverPersona.cs) — Defines driver identities, slot assignment, and portrait atlas loading.
-- [RaceHudView.cs](../Assets/Scripts/Presentation/RaceHudView.cs) — Lays out lap progress, driver identity, race announcements, item feedback, and instruments for one local driver's viewport.
+- [RaceHudView.cs](../Assets/Scripts/Presentation/RaceHudView.cs) — Lays out grid, sector and position cues, race announcements, combat feedback, and instruments for one driver's viewport.
 - [RaceTimingDisplay.cs](../Assets/Scripts/Presentation/RaceTimingDisplay.cs) — Formats elapsed, lap, and finish times, and derives the race-best lap for each owned timing card.
 - [RaceTelemetryDisplay.cs](../Assets/Scripts/Presentation/RaceTelemetryDisplay.cs) — Renders digital speed and the segmented RPM strip.
 - [LocalRaceSpectator.cs](../Assets/Scripts/Presentation/LocalRaceSpectator.cs) — Selects unfinished racers for a finished local player's viewport and handles target cycling.
-- [ChaseCamera.cs](../Assets/Scripts/Vehicle/ChaseCamera.cs) — Owns speed framing, a constrained chase boom, and directional impulses for local and online cameras.
-- [CameraObstacleMap.cs](../Assets/Scripts/Vehicle/CameraObstacleMap.cs) — Copies authored static box data for remote camera clearance without client collision simulation.
+- [RaceFinishCamera.cs](../Assets/Scripts/Presentation/RaceFinishCamera.cs) — Plays the winner's last poses as a single-player finish highlight and frames the finish pose for Photo Mode.
+- [ChaseCamera.cs](../Assets/Scripts/Vehicle/ChaseCamera.cs) — Owns speed framing, look-back, a constrained chase boom, recovery framing, and directional impulses for local and online cameras.
+- [CameraFeedbackTuning.cs](../Assets/Scripts/Vehicle/CameraFeedbackTuning.cs) — Loads the [shared camera tuning asset](../Assets/Resources/CameraFeedbackTuning.asset) for chase, motion, impacts, occlusion, and finish shots.
+- [CameraCourseGuide.cs](../Assets/Scripts/Vehicle/CameraCourseGuide.cs) — Samples authored racing lines or ordered gates ahead of the current checkpoint for camera framing.
+- [CameraObstacleMap.cs](../Assets/Scripts/Vehicle/CameraObstacleMap.cs) — Queries static track boxes and an isolated mesh physics scene for remote camera clearance and road support.
 - [VehiclePresentationResponseOwner.cs](../Assets/Scripts/Vehicle/VehiclePresentationResponseOwner.cs) — Turns motion, impact, and landing signals into per-player camera and body-pivot responses.
 - [RacerRumble.cs](../Assets/Scripts/Vehicle/RacerRumble.cs) — Delivers bounded pulses to an owned player’s paired gamepad.
 - [PresentationResponseLevel.cs](../Assets/Scripts/Vehicle/PresentationResponseLevel.cs) — Defines the available intensity levels for motion and impact presentation.
 - [NearCameraPresentationOcclusion.cs](../Assets/Scripts/Presentation/NearCameraPresentationOcclusion.cs) — Evaluates track scenery against the owning camera's line of sight and handles temporary renderer suppression.
 - [NearCameraPresentationOccludable.cs](../Assets/Scripts/Presentation/NearCameraPresentationOccludable.cs) — Tags scenery renderers that qualify for camera occlusion handling.
-- [VisualStyleController.cs](../Assets/Scripts/Presentation/VisualStyleController.cs) — Registers renderers, converts their materials for ink lighting, manages outlines, and restores source resources on cleanup.
+- [VisualStyleController.cs](../Assets/Scripts/Presentation/VisualStyleController.cs) — Registers renderers, preserves alpha masks during Ink conversion, manages outlines, and restores source materials on cleanup.
 - [VisualStyleMode.cs](../Assets/Scripts/Presentation/VisualStyleMode.cs) — Defines the style modes retained by the rendering and comparison code.
 - [TrackAuthoringVisual.cs](../Assets/Scripts/Presentation/TrackAuthoringVisual.cs) — Supplies authored-scene renderer options for style registration and outline treatment.
-- [TrackAtmosphere.cs](../Assets/Scripts/Presentation/TrackAtmosphere.cs) — Stores the venue lighting, haze, optional Ink fixture tint, and ambience selection. [Tuning and playtest notes](AFTER_HOURS_PRESENTATION.md)
-- [TracksideClubDetails.cs](../Assets/Scripts/Presentation/TracksideClubDetails.cs) — Builds venue placards and animates select decorative renderers in response to nearby cars.
+- [TrackAtmosphere.cs](../Assets/Scripts/Presentation/TrackAtmosphere.cs) — Stores venue lighting, haze, Ink fixture and shadow color, smooth-surface sheen, and ambience selection. [Tuning and playtest notes](AFTER_HOURS_PRESENTATION.md)
+- [TracksideClubDetails.cs](../Assets/Scripts/Presentation/TracksideClubDetails.cs) — Places venue notices and animates select decorative renderers in response to nearby cars.
+- [VenuePlacardArt.cs](../Assets/Scripts/Presentation/VenuePlacardArt.cs) — Builds original Ink-lit notices and decorative details from each venue's palette and everyday equipment.
 - [TrackSurfaceMarker.cs](../Assets/Scripts/Presentation/TrackSurfaceMarker.cs) — Labels track surfaces for presentation consumers such as audio and effects.
 - [Stage8SurfaceArtBuilder.cs](../Assets/Scripts/Presentation/Stage8SurfaceArtBuilder.cs) — Adds generated-circuit surface textures and decals and manages their runtime materials.
 - [PlaytestDiagnostics.cs](../Assets/Scripts/Presentation/PlaytestDiagnostics.cs) — Controls frame timing (`P` or `F10`) and the race geometry and local driving input overlays (`H` or backtick).
@@ -122,10 +130,12 @@ The index covers first-party Unity runtime and editor C#, EditMode and PlayMode 
 - [CombatWeaponPlacement.cs](../Assets/Scripts/Weapons/CombatWeaponPlacement.cs) — Computes Bolt muzzle clearance and probes for supported Oil placement behind the car.
 - [BoltImpactResponse.cs](../Assets/Scripts/Weapons/BoltImpactResponse.cs) — Defines bounded speed loss and motor disruption when a Bolt hits another vehicle.
 - [CombatPresentationPayloads.cs](../Assets/Scripts/Weapons/CombatPresentationPayloads.cs) — Describes weapon spawn, resolution, and pickup events for audio and visual consumers.
+- [CombatPickupVisual.cs](../Assets/Scripts/Weapons/CombatPickupVisual.cs) — Animates the shared pickup crate when offline or accepted online state makes it available again.
 - [LocalRaceVfxPresentation.cs](../Assets/Scripts/Presentation/LocalRaceVfxPresentation.cs) — Presents pooled drift smoke, landing dust, impact and grind effects, combat feedback, pickups, and recovery effects.
 - [VfxDensityLevel.cs](../Assets/Scripts/Presentation/VfxDensityLevel.cs) — Defines effect-density settings used to scale presentation.
 - [RcAudioCueData.cs](../Assets/Scripts/Audio/RcAudioCueData.cs) — Defines cue recipes, variants, priority, volume, and split-screen mix policy.
-- [ProceduralAudioBank.cs](../Assets/Scripts/Audio/ProceduralAudioBank.cs) — Synthesizes and caches runtime clips for the cue recipes.
+- [RaceSfxTuning.cs](../Assets/Scripts/Audio/RaceSfxTuning.cs) — Provides editable gain for each cue through [RaceSfxTuning](../Assets/Resources/RaceSfxTuning.asset).
+- [ProceduralAudioBank.cs](../Assets/Scripts/Audio/ProceduralAudioBank.cs) — Synthesizes the four family motor loops, driving and race cues, and deterministic alternate samples.
 - [ClubMusicScore.cs](../Assets/Scripts/Audio/ClubMusicScore.cs) — Synthesizes the original Workbench Break loop for the single music voice.
 - [RcAudioPresentation.cs](../Assets/Scripts/Audio/RcAudioPresentation.cs) — Routes motor telemetry, venue ambience, and race, surface, impact, recovery, and combat cues through a bounded voice mix.
 - [VehicleImpactAudioEmitter.cs](../Assets/Scripts/Audio/VehicleImpactAudioEmitter.cs) — Turns vehicle contacts into directional impact events with collider and surface context.
@@ -195,7 +205,7 @@ The index covers first-party Unity runtime and editor C#, EditMode and PlayMode 
 - [TrackSceneryLibrary.cs](../Assets/Editor/TrackSceneryLibrary.cs) — Provides reusable scenery, track props, and materials used during the Editor bake.
 - [GardenDetailLibrary.cs](../Assets/Editor/GardenDetailLibrary.cs) — Builds and shares garden details such as plants, pots, planters, and their materials.
 - [GardenPropMeshes.cs](../Assets/Editor/GardenPropMeshes.cs) — Generates meshes for reusable garden and rooftop props.
-- [ClubCarArtImport.cs](../Assets/Editor/ClubCarArtImport.cs) — Imports Blender car mesh groups, builds their Unity materials, and writes vehicle art definitions.
+- [ClubCarArtImport.cs](../Assets/Editor/ClubCarArtImport.cs) — Imports Blender car mesh groups, writes welded outline normals, and updates vehicle art definitions. See the [car model guide](art/CLUB_CAR_MODEL_GUIDE.md).
 - [PrototypeBuildCli.cs](../Assets/Editor/PrototypeBuildCli.cs) — Runs scripted macOS and WebGL player builds with the project's configured scenes.
 - [OnlineRelaySmokeCommands.cs](../Assets/Editor/OnlineRelaySmokeCommands.cs) — Provides the Editor-only command for completing an online race during a Relay smoke run.
 
@@ -205,7 +215,8 @@ The index covers first-party Unity runtime and editor C#, EditMode and PlayMode 
 - [build_market_floor.py](../Art/Tooling/build_market_floor.py) — Bakes grocery tile, corner tyre marks, and freezer frost into the Market floor texture from the authored route.
 - [build_club_buggy.py](../Art/Tooling/build_club_buggy.py) — Models and exports the club buggy and reusable wheel meshes from Blender.
 - [build_club_cars.py](../Art/Tooling/build_club_cars.py) — Exports all four club car families using the shared Blender modeling and export helpers.
-- [ReReVoltInkLit.shader](../Assets/Shaders/ReReVoltInkLit.shader) — Applies banded URP lighting to registered materials and supplies shadow and depth passes.
+- [build_club_paint.py](../Art/Tooling/build_club_paint.py) — Draws the four original club liveries and the shared wear masks into one texture atlas.
+- [ReReVoltInkLit.shader](../Assets/Shaders/ReReVoltInkLit.shader) — Applies banded URP lighting, projects the optional club paint atlas, and supplies shadow and depth passes.
 - [ReReVoltInkOutline.shader](../Assets/Shaders/ReReVoltInkOutline.shader) — Renders expanded ink silhouettes for eligible meshes.
 - [PlaytestDebugLines.shader](../Assets/Resources/PlaytestDebugLines.shader) — Draws colored debug geometry for the playtest overlay.
 

@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Reflection;
+using AI;
 using Core;
 using NUnit.Framework;
 using Presentation;
@@ -20,6 +22,7 @@ namespace Tests.PlayMode
         private Keyboard keyboard;
         private string savedPreferences;
         private bool hadPreferences;
+        private string testDraftId;
 
         public override void Setup()
         {
@@ -260,6 +263,44 @@ namespace Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator TrackLabPreparesReverseDriveFromAnUnbakedFinishOnlyDraft()
+        {
+            yield return AwaitMenu("main");
+            yield return TrackLoaded();
+            Assert.That(bootstrap.TrackEditor.Open(), Is.True);
+            InGameTrackDraft draft = InGameTrackDraft.Create("Reverse Test Drive", advanced: true);
+            testDraftId = draft.LocalId;
+            foreach (string piece in new[]
+            {
+                "straight-short", "corner-left-wide", "straight-long", "straight-short",
+                "corner-left-wide", "straight-long", "straight-short", "straight-short",
+                "corner-left-wide", "straight-long", "straight-short", "corner-left-wide", InGameTrackKit.CloseId
+            })
+                Assert.That(draft.Layout.TryAppend(piece, TrackRoadSurface.Standard, out string error), Is.True, error);
+            Assert.That(InGameTrackRouteValidator.Validate(draft), Is.Empty);
+            Assert.That(draft.Layout.CheckpointCount, Is.EqualTo(1));
+
+            const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var editor = bootstrap.TrackEditor;
+            typeof(InGameTrackEditorController).GetMethod("SetDraft", instance).Invoke(editor, new object[] { draft });
+            typeof(InGameTrackEditorController).GetMethod("PrepareTestDrive", instance).Invoke(editor, new object[] { true });
+            Assert.That(editor.IsOpen, Is.False);
+            yield return TrackLoaded();
+            yield return AwaitMenu("local-cars");
+
+            Assert.That(bootstrap.ActiveTrackId, Is.EqualTo(TrackCatalog.LocalDraftTrackId(testDraftId) + "-reverse"));
+            Assert.That(bootstrap.TrackSession.SelectedTrack.IsReversed, Is.True);
+            Assert.That(bootstrap.TrackSession.SelectedTrack.IsSceneAuthored, Is.False);
+            Assert.That(bootstrap.VehicleManager.Players, Has.Count.EqualTo(1));
+            Assert.That(bootstrap.Checkpoints, Has.Length.EqualTo(1));
+            var line = bootstrap.Checkpoints[0].GetComponent<AIBakedRacingLine>();
+            Vector3 outgoing = line.Point(1) - line.Point(0);
+            Assert.That(Vector3.Dot(bootstrap.Grid[^1].position - line.Point(0), outgoing), Is.GreaterThan(0f),
+                "A finish-only reverse grid should start past the line.");
+            Assert.That(Vector3.Dot(bootstrap.Grid[^1].forward, outgoing), Is.GreaterThan(0f));
+        }
+
+        [UnityTest]
         public IEnumerator CreateTrackSharesMainMenuFocusAndReturnsToIt()
         {
             var pad = InputSystem.AddDevice<Gamepad>();
@@ -328,6 +369,7 @@ namespace Tests.PlayMode
             if (hadPreferences) PlayerPrefs.SetString(DemoFlowPreferences.StorageKey, savedPreferences);
             else PlayerPrefs.DeleteKey(DemoFlowPreferences.StorageKey);
             PlayerPrefs.Save();
+            if (testDraftId != null) new InGameTrackDraftStore().TryDelete(testDraftId, out _);
             Time.timeScale = 1f;
         }
     }

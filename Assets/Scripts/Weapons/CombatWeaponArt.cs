@@ -45,15 +45,15 @@ namespace Weapons
             throw new InvalidOperationException($"Missing Blender mesh {name} in Resources/{ResourcePath}.");
         }
 
-        public Transform BuildLive(Transform parent, WeaponKind kind, float oilRadius)
+        public Transform BuildLive(Transform parent, WeaponKind kind, float oilRadius, out Transform detail)
         {
+            detail = null;
             if (kind == WeaponKind.Bolt)
             {
                 BuildFirework(parent, 1f);
                 Part(parent, "Firework wrapper print", "RocketPrint", Vector3.zero, Vector3.one, ink, outline: false);
-                Part(parent, "Firework ember", "FireworkEmber", Vector3.back * .46f,
-                    Vector3.one * .27f, amber).localRotation = Quaternion.Euler(0f, 0f, 20f);
-                return null;
+                return Part(parent, "Firework wick streamer", "FireworkStreamer", Vector3.back * .62f,
+                    new Vector3(.3f, .19f, .78f), amber);
             }
 
             if (kind == WeaponKind.Spinner)
@@ -64,6 +64,8 @@ namespace Weapons
                 Part(rotor, "Press-fit weights", "SpinnerWeights", Vector3.zero, Vector3.one, oilCanMetal);
                 Part(rotor, "Bearing seals and monogram", "SpinnerSeals", Vector3.zero, Vector3.one, ink, outline: false);
                 Part(rotor, "Thumb caps and pad print", "SpinnerCaps", Vector3.zero, Vector3.one, foil, outline: false);
+                detail = Part(parent, "Spinner wake", "RicochetChip", Vector3.back * .46f,
+                    new Vector3(.30f, .11f, .83f), foil, outline: false);
                 return rotor;
             }
 
@@ -98,8 +100,8 @@ namespace Weapons
             if (kind != WeaponKind.Oil) throw new ArgumentOutOfRangeException(nameof(kind), kind, "Missing live weapon art.");
 
             float diameter = oilRadius * 2f;
-            Part(parent, "Oil warning ring", "OilCaution", Vector3.up * .038f,
-                new Vector3(diameter, .08f, diameter), violet, outline: false);
+            detail = Part(parent, "Oil warning ring", "OilCaution", Vector3.up * .038f,
+                new Vector3(diameter, .08f, diameter), foil, outline: false);
             Part(parent, "Oil dark puddle", "OilPool", Vector3.up * .025f,
                 new Vector3(diameter * .93f, .035f, diameter * .93f), ink);
             Transform can = new GameObject("Deployed oil can").transform;
@@ -136,9 +138,25 @@ namespace Weapons
             }
         }
 
-        public static void ShowSpinnerRotation(Transform rotor, float age)
+        public static void AnimateProjectile(Transform motionPart, Transform travelMark, WeaponKind kind,
+            Vector3 direction, float age)
         {
-            if (rotor != null) rotor.localRotation = Quaternion.AngleAxis(age * 810f, Vector3.up);
+            if (motionPart == null) return;
+            if (kind == WeaponKind.Bolt)
+            {
+                float length = Mathf.Lerp(.57f, 1.25f, Mathf.Clamp01(age * 8f)) + .1f * Mathf.Sin(age * 46f);
+                motionPart.localPosition = Vector3.back * (.32f + .39f * length);
+                motionPart.localRotation = Quaternion.Euler(0f, 0f, age * 390f);
+                motionPart.localScale = new Vector3(.3f, .19f, length);
+            }
+            else if (kind == WeaponKind.Spinner && travelMark != null)
+            {
+                motionPart.localRotation = Quaternion.AngleAxis(age * 810f, Vector3.up);
+                Vector3 heading = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
+                if (heading.sqrMagnitude < .001f) heading = Vector3.forward;
+                travelMark.localPosition = -heading * .58f + Vector3.up * .06f;
+                travelMark.localRotation = Quaternion.LookRotation(heading);
+            }
         }
 
         public static Quaternion SmoothFireworkRotation(Quaternion rotation, Vector3 direction, float delta)
@@ -147,9 +165,11 @@ namespace Weapons
             return Quaternion.SlerpUnclamped(rotation, Quaternion.LookRotation(direction), blend);
         }
 
-        public static void ShowOilArming(Transform can, float age, float armingDelay)
+        public static void ShowOilArming(Transform can, Transform warningRing, float age, float armingDelay, float radius)
         {
             float progress = armingDelay > 0f ? Mathf.Clamp01(age / armingDelay) : 1f;
+            float diameter = radius * 2f * Mathf.SmoothStep(.77f, 1f, progress);
+            warningRing.localScale = new Vector3(diameter, .08f, diameter);
             can.SetLocalPositionAndRotation(new Vector3(-.69f, Mathf.Lerp(.72f, .34f, progress), .12f),
                 Quaternion.Euler(0f, -22f, Mathf.Lerp(-24f, -77f, progress)));
         }
@@ -239,6 +259,7 @@ namespace Weapons
         {
             Transform crate = Part(parent, "Pickup box", "PickupShell", Vector3.zero, Vector3.one * .88f, amber);
             Part(crate, "Question marks", "PickupQuestion", Vector3.zero, Vector3.one, ink, outline: false);
+            crate.gameObject.AddComponent<CombatPickupVisual>();
             return crate.gameObject;
         }
 

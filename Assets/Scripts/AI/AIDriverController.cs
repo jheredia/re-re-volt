@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Core;
 using Presentation;
 using UnityEngine;
@@ -21,7 +22,7 @@ namespace AI
         public float Brake { get; }
     }
 
-    /// <summary>Shared neutral driving policy for the Stage 9A test opponents.</summary>
+    /// <summary>Shared steering, throttle, and braking policy for race opponents.</summary>
     public static class AIDrivingPolicy
     {
         private const float LaneOffset = .65f;
@@ -46,9 +47,12 @@ namespace AI
         {
             float angle = Mathf.Atan2(localTarget.x, localTarget.z) * Mathf.Rad2Deg;
             float facing = Mathf.InverseLerp(18f, 85f, Mathf.Abs(angle));
-            float targetSpeed = Mathf.Min(roadLimitKph, Mathf.Lerp(130f, 13f, Mathf.Sqrt(facing)));
+            // The racing line already budgets speed for corners. Reserve the larger lift
+            // for a bot that is pointed well away from its guide and needs to recover.
+            float headingPenalty = Mathf.Lerp(Mathf.Sqrt(facing), facing, .55f);
+            float targetSpeed = Mathf.Min(roadLimitKph, Mathf.Lerp(130f, 13f, headingPenalty));
             float throttle = Mathf.Lerp(1f, .42f, facing) *
-                (1f - Mathf.InverseLerp(targetSpeed - 4f, targetSpeed + 1f, speedKph));
+                (1f - Mathf.InverseLerp(targetSpeed - 2f, targetSpeed + 1f, speedKph));
             float brake = .65f * Mathf.InverseLerp(targetSpeed + 1.5f, targetSpeed + 10f, speedKph);
             return new AIDrivingDecision(throttle, angle / 29f, brake);
         }
@@ -112,8 +116,27 @@ namespace AI
         private const float OffTrackRecoverySeconds = 1.5f;
         private const float ProgressRecoverySeconds = 8f;
         private const float TurnCommitDistance = 5f;
+        private const float JumpBrakingPreview = 40f;
+        private const float JumpRunupDistance = 8f;
+        private const float LandingRunout = 7f;
+        private const float TrafficBrakingAcceleration = 6f;
 
-        private readonly RaycastHit[] surfaceHits = new RaycastHit[8];
+        private readonly Dictionary<int, int> forkChoices = new();
+        private AIBranchCourse branchCourse;
+        private AIBranchTemperament temperament;
+        private ulong? onlineBranchSeed;
+        private uint observedRound;
+        private int observedLap;
+        private int branchTarget = -1;
+        private Rigidbody body;
+        private AIBakedRacingLine currentBranchLine;
+        private AIBakedRacingLine upcomingBranchLine;
+        private AIBranchCourse.Section currentSection;
+        private AIBranchCourse.Section upcomingSection;
+        private AIBranchCourse.Jump activeJump;
+        private AIBranchCourse.Jump lastLandedJump;
+
+        private readonly RaycastHit[] queryHits = new RaycastHit[8];
         private VehicleController vehicle;
         private VehicleRecovery recovery;
         private RaceManager race;
@@ -122,6 +145,7 @@ namespace AI
         private AIBakedRacingLine[] bakedLines;
         private Pose startingPose;
         private LayerMask drivableMask;
+        private int vehicleMask;
         private float laneOffset;
         private float stuckSeconds;
         private float offTrackSeconds;
@@ -140,16 +164,30 @@ namespace AI
         public AIDrivingDecision LastDecision { get; private set; }
         internal Vector3? LastGuidanceTarget { get; private set; }
         public int RecoveryCount { get; private set; }
+        public int ForkDecisionCount { get; private set; }
+
+        public bool TryGetForkChoice(int splitPieceId, out int exitPieceId) =>
+            forkChoices.TryGetValue(splitPieceId, out exitPieceId);
+
+        public static AIBranchTemperament BranchTemperamentForBot(int botIndex) => (botIndex % 3) switch
+        {
+            0 => AIBranchTemperament.Cautious,
+            1 => AIBranchTemperament.Confident,
+            _ => AIBranchTemperament.Balanced
+        };
 
         private void Awake()
         {
             vehicle = GetComponent<VehicleController>();
+            body = GetComponent<Rigidbody>();
             recovery = GetComponent<VehicleRecovery>();
+            vehicleMask = LayerMask.GetMask("VehicleChassis");
             vehicle.SetInputEnabled(false);
         }
 
         public void Initialize(RaceManager raceManager, RacerState racerState, Transform[] orderedCheckpoints,
-            VehicleRecovery vehicleRecovery, LayerMask roadMask, float deterministicLaneOffset)
+            VehicleRecovery vehicleRecovery, LayerMask roadMask, float deterministicLaneOffset,
+            AIBranchTemperament branchTemperament = AIBranchTemperament.Balanced, ulong? branchSeed = null)
         {
             if (raceManager == null) throw new ArgumentNullException(nameof(raceManager));
             if (racerState == null || racerState.IsHuman)
@@ -168,7 +206,19 @@ namespace AI
             bakedLines = new AIBakedRacingLine[checkpoints.Length];
             for (int i = 0; i < checkpoints.Length; i++)
                 bakedLines[i] = checkpoints[i].GetComponent<AIBakedRacingLine>();
+            branchCourse = checkpoints[0].GetComponentInParent<AIBranchCourse>();
+            if (branchCourse != null && !branchCourse.isActiveAndEnabled) branchCourse = null;
+            temperament = branchTemperament;
+            onlineBranchSeed = branchSeed;
+            if (branchCourse != null && currentBranchLine == null)
+            {
+                currentBranchLine = CreateBranchLine("Current AI route");
+                upcomingBranchLine = CreateBranchLine("Upcoming AI route");
+            }
+            ResetForkChoices();
+            if (recovery != null) recovery.Recovered -= OnRecovered;
             recovery = vehicleRecovery != null ? vehicleRecovery : GetComponent<VehicleRecovery>();
+            recovery.Recovered += OnRecovered;
             drivableMask = roadMask;
             laneOffset = Mathf.Clamp(deterministicLaneOffset, -1.1f, 1.1f);
             startingPose = new Pose(transform.position, transform.rotation);
@@ -198,6 +248,12 @@ namespace AI
                 return;
             }
 
+            if (vehicle.IsTraversingLoop)
+            {
+                ResetDecisionState();
+                return;
+            }
+
             int targetIndex = Mathf.Clamp(racer.NextCheckpointIndex, 0, checkpoints.Length - 1);
             Transform target = checkpoints[targetIndex];
             Vector3 targetPosition = target.position + target.right * laneOffset;
@@ -205,14 +261,37 @@ namespace AI
             AIBakedRacingLine baked = bakedLines[targetIndex];
             float segmentProgress;
             Vector3 guide;
+            bool clearingJump = false;
             if (baked != null && baked.Count >= 2)
             {
                 AIBakedRacingLine nextLine = HasNextSegment(targetIndex)
                     ? bakedLines[(targetIndex + 1) % checkpoints.Length] : null;
-                guide = baked.SampleDrivingGuide(transform.position, speed, nextLine,
-                    targetIndex == 0 && racer.LastCheckpointIndex < 0 ? laneOffset : 0f,
-                    out float limit, out segmentProgress);
-                LastDecision = AIDrivingPolicy.EvaluateBaked(transform.InverseTransformPoint(guide), speed, limit);
+                float spawnOffset = targetIndex == 0 && racer.LastCheckpointIndex < 0 ? laneOffset : 0f;
+                if (branchCourse != null) ResolveBranchRoute(targetIndex, speed);
+                float limit;
+                if (currentSection != null)
+                {
+                    int piece = race.TrackedRoadPiece(racer.RacerId);
+                    var (first, last) = currentSection.SegmentsAt(piece);
+                    AIBranchCourse.JumpSpan span = currentSection.Jumps.Count == 0 ? default :
+                        ResolveJump(currentSection.Line.ProjectDistance(transform.position, first, last));
+                    guide = currentSection.Line.SampleDrivingGuide(transform.position, speed,
+                        upcomingSection?.Line ?? nextLine, spawnOffset, out limit, out segmentProgress, first, last,
+                        span.Jump == null ? int.MaxValue : span.TakeoffPoint);
+                    if (span.Jump != null)
+                        clearingJump = GuideJump(span.Jump, ref guide, ref limit);
+                }
+                else
+                {
+                    guide = baked.SampleDrivingGuide(transform.position, speed, nextLine, spawnOffset,
+                        out limit, out segmentProgress);
+                }
+                Vector3 localGuide = transform.InverseTransformPoint(guide);
+                if (activeJump == null && vehicle.GroundedWheelCount >= 2)
+                    limit = LimitSpeedForTraffic(limit);
+                LastDecision = clearingJump
+                    ? new AIDrivingDecision(.18f, Mathf.Clamp(localGuide.x * .14f, -.4f, .4f), 0f)
+                    : AIDrivingPolicy.EvaluateBaked(localGuide, speed, limit);
             }
             else
             {
@@ -227,7 +306,173 @@ namespace AI
             vehicle.SteerInput = LastDecision.Steer;
             vehicle.BrakeInput = LastDecision.Brake;
 
-            UpdateRecovery(deltaTime, LastDecision.Throttle, targetIndex, segmentProgress);
+            UpdateRecovery(deltaTime, LastDecision.Throttle, targetIndex, segmentProgress, clearingJump);
+        }
+
+        private float LimitSpeedForTraffic(float speedLimitKph)
+        {
+            Vector3 travel = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
+            float speed = travel.magnitude;
+            if (speed < 2f) return speedLimitKph;
+
+            Vector3 direction = travel / speed;
+            Vector3 origin = transform.position + direction * .6f + Vector3.up * .1f;
+            int count = Physics.SphereCastNonAlloc(origin, .42f, direction, queryHits, 2f + speed * .8f,
+                vehicleMask, QueryTriggerInteraction.Ignore);
+            float followingGap = .75f + speed * .2f;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = queryHits[i];
+                Rigidbody other = hit.rigidbody;
+                if (other == null || other == body) continue;
+                float leadingSpeed = Mathf.Max(0f, Vector3.Dot(other.linearVelocity, direction));
+                if (leadingSpeed >= speed - .5f) continue;
+
+                float brakingRoom = Mathf.Max(0f, hit.distance - followingGap);
+                float approachSpeed = Mathf.Sqrt(leadingSpeed * leadingSpeed + 2f * TrafficBrakingAcceleration * brakingRoom);
+                speedLimitKph = Mathf.Min(speedLimitKph, approachSpeed * 3.6f);
+            }
+            return speedLimitKph;
+        }
+
+        private AIBranchCourse.JumpSpan ResolveJump(float distance)
+        {
+            foreach (AIBranchCourse.JumpSpan span in currentSection.Jumps)
+            {
+                if (span.Jump.LinkedRamps && span.Jump == lastLandedJump) continue;
+                Vector3 position = transform.position;
+                Vector3 direction = span.Jump.Direction;
+                float beyondLanding = Vector3.Dot(position - span.Jump.Landing.position, direction);
+                bool landed = span.Jump.LinkedRamps
+                    ? beyondLanding >= -1.4f && span.Jump.HasLanded(vehicle)
+                    : beyondLanding >= 0f && vehicle.GroundedWheelCount > 0 && position.y >= span.Jump.Landing.position.y - 1f;
+                if (landed && span.Jump.LinkedRamps) lastLandedJump = span.Jump;
+                if (landed && activeJump == span.Jump) activeJump = null;
+                if (!landed && distance >= span.Start - JumpBrakingPreview && distance <= span.End + LandingRunout &&
+                    beyondLanding < LandingRunout) return span;
+            }
+            return default;
+        }
+
+        private bool GuideJump(AIBranchCourse.Jump jump, ref Vector3 guide, ref float limit)
+        {
+            Vector3 position = transform.position;
+            Vector3 direction = jump.Direction;
+            Vector3 fromLip = position - jump.Takeoff.position;
+            float along = Vector3.Dot(fromLip, direction);
+            float span = Vector3.Dot(jump.Landing.position - jump.Takeoff.position, direction);
+            if (along < -JumpRunupDistance)
+            {
+                // Long straights allow the car to reach full speed before a jump.
+                // Budget braking along the approach without taking over steering early.
+                if (jump.LinkedRamps)
+                {
+                    const float brakingAcceleration = 5f;
+                    float launchSpeed = jump.LaunchKph / 3.6f;
+                    float approachSpeed = Mathf.Sqrt(launchSpeed * launchSpeed + 2f * brakingAcceleration * -along);
+                    limit = Mathf.Min(limit, approachSpeed * 3.6f);
+                }
+                return false;
+            }
+            activeJump = jump;
+            limit = Mathf.Min(limit, jump.LaunchKph + (jump.LinkedRamps ? 0f : 2f));
+            guide = jump.Takeoff.position + direction * (along + 10f);
+            float height = Mathf.Lerp(jump.Takeoff.position.y, jump.Landing.position.y, along / span);
+            return vehicle.GroundedWheelCount == 0 && along > -.4f && along < span + LandingRunout && position.y >= height - .6f;
+        }
+
+        private void OnRecovered()
+        {
+            lastLandedJump = null;
+            if (activeJump != null)
+            {
+                int split = 0;
+                foreach (var choice in forkChoices)
+                    if (choice.Value == activeJump.EntryPieceId) { split = choice.Key; break; }
+                // A failed attempt returns to the last legal gate. Follow the ground continuation from there.
+                if (split != 0) forkChoices[split] = branchCourse.PreferredExit(split);
+                activeJump = null;
+                branchTarget = -1;
+            }
+            ResetDecisionState();
+        }
+
+        private void OnDestroy()
+        {
+            if (recovery != null) recovery.Recovered -= OnRecovered;
+        }
+
+        private AIBakedRacingLine CreateBranchLine(string label)
+        {
+            var line = new GameObject(label);
+            line.transform.SetParent(transform, false);
+            return line.AddComponent<AIBakedRacingLine>();
+        }
+
+        private void ResolveBranchRoute(int targetIndex, float speedKph)
+        {
+            if (race.RoundSequence != observedRound || racer.CurrentLap != observedLap)
+                ResetForkChoices();
+            if (branchTarget != targetIndex)
+                BuildBranchSections(targetIndex);
+            if (currentSection == null) return;
+
+            int piece = race.TrackedRoadPiece(racer.RacerId);
+            var (first, last) = currentSection.SegmentsAt(piece);
+            float travelled = currentSection.Line.ProjectDistance(transform.position, first, last);
+            float horizon = Mathf.Clamp(5f + speedKph / 3.6f * .9f, 7f, 18f);
+            if (!TryCommitFork(currentSection, -travelled, horizon) &&
+                !TryCommitFork(upcomingSection, currentSection.Line.Length - travelled, horizon))
+                return;
+
+            BuildBranchSections(targetIndex);
+            // The new route can have a different distance to the same gate.
+            observedTargetIndex = -1;
+        }
+
+        private bool TryCommitFork(AIBranchCourse.Section section, float offset, float horizon)
+        {
+            if (section == null) return false;
+            foreach (AIBranchCourse.Fork fork in section.Forks)
+            {
+                if (forkChoices.ContainsKey(fork.PieceId)) continue;
+                float distance = offset + fork.Distance;
+                if (distance > horizon) return false;
+                if (distance < -1f || Vector3.Dot(transform.forward, fork.Direction) < .15f) continue;
+                float approachKph = Mathf.Max(0f, Vector3.Dot(body.linearVelocity, fork.Direction)) * 3.6f;
+                if (branchCourse.WaitForJumpApproach(fork.PieceId, temperament, approachKph, distance)) return false;
+                float draw = AIBranchCourse.SeededDraw(onlineBranchSeed ?? race.RoundSequence,
+                    racer.RacerId, fork.PieceId, racer.CurrentLap);
+                forkChoices.Add(fork.PieceId, branchCourse.ChooseExit(fork.PieceId, temperament, approachKph, draw));
+                ForkDecisionCount++;
+                return true;
+            }
+            return false;
+        }
+
+        private void BuildBranchSections(int targetIndex)
+        {
+            branchTarget = targetIndex;
+            currentBranchLine.MaximumSpeedKph = bakedLines[targetIndex].MaximumSpeedKph;
+            currentSection = branchCourse.BuildSection(targetIndex, currentBranchLine, forkChoices);
+            int nextIndex = targetIndex + 1;
+            upcomingSection = null;
+            if (nextIndex >= checkpoints.Length || bakedLines[nextIndex] == null) return;
+            upcomingBranchLine.MaximumSpeedKph = bakedLines[nextIndex].MaximumSpeedKph;
+            upcomingSection = branchCourse.BuildSection(nextIndex, upcomingBranchLine, forkChoices);
+        }
+
+        private void ResetForkChoices()
+        {
+            lastLandedJump = null;
+            if (race != null && observedRound != race.RoundSequence) ForkDecisionCount = 0;
+            observedRound = race?.RoundSequence ?? 0;
+            observedLap = racer?.CurrentLap ?? 0;
+            forkChoices.Clear();
+            activeJump = null;
+            currentSection = null;
+            upcomingSection = null;
+            branchTarget = -1;
         }
 
         private Vector3 ResolveGuidancePosition(int targetIndex, Vector3 targetPosition)
@@ -263,6 +508,8 @@ namespace AI
             recovery.ResetToGrid(gridPose);
             startingPose = gridPose;
             RecoveryCount = 0;
+            ForkDecisionCount = 0;
+            ResetForkChoices();
             ResetDecisionState();
         }
 
@@ -287,15 +534,21 @@ namespace AI
             return new Pose(previous.position + previous.right * laneOffset, previous.rotation);
         }
 
-        private void UpdateRecovery(float deltaTime, float throttle, int targetIndex, float segmentProgress)
+        private void UpdateRecovery(float deltaTime, float throttle, int targetIndex, float segmentProgress,
+            bool clearingJump)
         {
+            if (clearingJump)
+            {
+                offTrackSeconds = progressStallSeconds = stuckSeconds = 0f;
+                return;
+            }
             bool tryingToMove = throttle > .2f;
             stuckSeconds = tryingToMove && vehicle.CurrentSpeed < StuckSpeedKilometresPerHour
                 ? stuckSeconds + Mathf.Max(0f, deltaTime)
                 : 0f;
 
             int hitCount = Physics.RaycastNonAlloc(transform.position + Vector3.up * .7f, Vector3.down,
-                surfaceHits, 3f, drivableMask, QueryTriggerInteraction.Ignore);
+                queryHits, 3f, drivableMask, QueryTriggerInteraction.Ignore);
             offTrackSeconds = hitCount == 0
                 ? offTrackSeconds + Mathf.Max(0f, deltaTime)
                 : 0f;

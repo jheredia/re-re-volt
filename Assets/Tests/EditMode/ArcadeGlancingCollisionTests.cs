@@ -60,16 +60,19 @@ namespace Tests.EditMode
         }
 
         [Test]
-        public void GrindingLimitsCollisionYawAndPreservesPitchAndRoll()
+        public void GrindingPivotsTowardTravelAndPreservesPitchAndRoll()
         {
-            Assert.That(ArcadeGlancingCollision.LimitGrindYaw(new Vector3(0f, .3f, 0f),
-                new Vector3(2f, 4f, -1f)), Is.EqualTo(new Vector3(2f, .46f, -1f)));
+            Vector3 result = ArcadeGlancingCollision.AlignWallYaw(new Vector3(0f, .3f, 0f),
+                new Vector3(2f, 4f, -1f), Vector3.right + Vector3.forward, Vector3.forward, Vector3.up, .02f);
+            Assert.That(result.x, Is.EqualTo(2f));
+            Assert.That(result.y, Is.EqualTo(-.78f).Within(.001f));
+            Assert.That(result.z, Is.EqualTo(-1f));
         }
 
         [Test]
-        public void ExistingAlongWallSpeedIsNeverBoosted()
+        public void AlongWallSpeedAboveTheRetentionFloorIsKept()
         {
-            Vector3 after = new Vector3(0f, 1f, 9f);
+            Vector3 after = new Vector3(0f, 1f, 9.9f);
             Assert.That(ArcadeGlancingCollision.TryRestore(new Vector3(2f, 0f, 10f),
                 after, Vector3.left, out Vector3 result), Is.False);
             Assert.That(result, Is.EqualTo(after));

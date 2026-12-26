@@ -14,6 +14,7 @@ namespace Core
         [SerializeField] private int checkpointIndex;
         [Tooltip("Optional safe recovery anchor on the road, facing along the circuit.")]
         [SerializeField] private Transform recoveryAnchor;
+        private bool reversed;
 
         public int CheckpointIndex => checkpointIndex;
         public Pose RecoveryPose
@@ -38,17 +39,22 @@ namespace Core
             }
         }
 
-        public void Configure(RaceManager manager, int index, Transform safeRecoveryAnchor = null)
+        public void Configure(RaceManager manager, int index, Transform safeRecoveryAnchor = null,
+            bool reverseDirection = false)
         {
             raceManager = manager;
             checkpointIndex = Mathf.Max(0, index);
             recoveryAnchor = safeRecoveryAnchor;
+            reversed = reverseDirection;
         }
 
         private void OnTriggerEnter(Collider other)
         {
             if (raceManager != null)
             {
+                if (reversed && (other.attachedRigidbody == null ||
+                    Vector3.Dot(other.attachedRigidbody.linearVelocity, transform.forward) >= 0f))
+                    return;
                 if (raceManager.ReportCheckpoint(other.gameObject, checkpointIndex))
                 {
                     Vehicle.VehicleRecovery recovery = other.GetComponentInParent<Vehicle.VehicleRecovery>();

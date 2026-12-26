@@ -1,0 +1,101 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec521c736f874a3687420ab2dc2d8de2, type: 3}
+  m_Name: RaceSfxTuning
+  m_EditorClassIdentifier: ReReVolt.Runtime::AudioPresentation.RaceSfxTuning
+  cueTrims:
+  - cue: 0 # Engine
+    gain: 1
+  - cue: 1 # Countdown
+    gain: 1
+  - cue: 2 # Go
+    gain: 1
+  - cue: 3 # Finish
+    gain: 1
+  - cue: 4 # UiConfirm
+    gain: 1
+  - cue: 5 # Pickup
+    gain: 1
+  - cue: 6 # MotorLoad
+    gain: 1
+  - cue: 7 # Impact
+    gain: 1
+  - cue: 8 # TireMat
+    gain: 1
+  - cue: 9 # TireWood
+    gain: 1
+  - cue: 10 # TireFoam
+    gain: 1
+  - cue: 11 # TireCardboard
+    gain: 1
+  - cue: 12 # TireMetal
+    gain: 1
+  - cue: 13 # TireRubber
+    gain: 1
+  - cue: 14 # SkidScrub
+    gain: 1
+  - cue: 15 # HeavyImpact
+    gain: 1
+  - cue: 16 # BoltLaunch
+    gain: 1
+  - cue: 17 # BoltHit
+    gain: 1
+  - cue: 18 # OilDrop
+    gain: 1
+  - cue: 19 # OilHit
+    gain: 1
+  - cue: 20 # Recovery
+    gain: 1
+  - cue: 21 # ClubAmbience
+    gain: 1
+  - cue: 22 # SpinnerLaunch
+    gain: 1
+  - cue: 23 # SpinnerBounce
+    gain: 1
+  - cue: 24 # BatteryActivate
+    gain: 1
+  - cue: 25 # NoodleDeploy
+    gain: 1
+  - cue: 26 # NoodleHit
+    gain: 1
+  - cue: 27 # DecoyDrop
+    gain: 1
+  - cue: 28 # DecoyBurst
+    gain: 1
+  - cue: 29 # Landing
+    gain: 1
+  - cue: 30 # WallScrape
+    gain: 1
+  - cue: 31 # RooftopAmbience
+    gain: 1
+  - cue: 32 # MarketAmbience
+    gain: 1
+  - cue: 33 # PatioAmbience
+    gain: 1
+  - cue: 34 # ForestAmbience
+    gain: 1
+  - cue: 35 # FinalLap
+    gain: 1
+  - cue: 36 # BuggyMotor
+    gain: 1
+  - cue: 37 # TruckMotor
+    gain: 1
+  - cue: 38 # DriftMotor
+    gain: 1
+  - cue: 39 # MotorBrake
+    gain: 1
+  - cue: 40 # BrakeScrub
+    gain: 1
+  - cue: 41 # Suspension
+    gain: 1
+  - cue: 42 # TireNeutral
+    gain: 1

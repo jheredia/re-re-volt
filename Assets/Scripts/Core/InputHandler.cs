@@ -43,6 +43,16 @@ namespace Core
         public Gamepad PairedGamepad => PairedDevice as Gamepad;
         public bool IsConnected => PairedDevice != null;
 
+        public bool IsLookBackHeld() => isActiveAndEnabled && !GameplaySuspended && Time.timeScale > 0f &&
+            race != null && race.RaceRunning && racer != null && !racer.IsFinished && ReadLookBack(PairedDevice);
+
+        public static bool ReadLookBack(InputDevice device) => device switch
+        {
+            Keyboard { added: true, enabled: true } keys => keys.cKey.isPressed,
+            Gamepad { added: true, enabled: true } pad => pad.leftShoulder.isPressed,
+            _ => false
+        };
+
         private void Awake()
         {
             vehicle = GetComponent<VehicleController>();

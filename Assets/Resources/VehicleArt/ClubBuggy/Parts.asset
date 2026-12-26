@@ -37,3 +37,6 @@ MonoBehaviour:
   - Mesh: {fileID: 4300000, guid: 04973d5c3c9af42b29b161aba3aa97be, type: 2}
     Color: {r: 0.79, g: 0.4, b: 0.075, a: 1}
     TintWithDriver: 0
+  - Mesh: {fileID: 4300000, guid: 4e154306ea59437a903ec37fb4aa20b5, type: 2}
+    Color: {r: 0.17, g: 0.2, b: 0.18, a: 1}
+    TintWithDriver: 0

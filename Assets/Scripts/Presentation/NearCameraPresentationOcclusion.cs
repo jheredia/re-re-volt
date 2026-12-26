@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Vehicle;
 
 namespace Presentation
 {
@@ -10,13 +11,6 @@ namespace Presentation
     [DisallowMultipleComponent, RequireComponent(typeof(Camera))]
     public sealed class NearCameraPresentationOcclusion : MonoBehaviour
     {
-        private const float CombatOrPickupDistance = 7f;
-        private const float DecorationDistance = 5f;
-        private const float DecorationHoldSeconds = .10f;
-        private const float MinimumProjectedArea = .022f;
-        private const float MinimumProjectedWidth = .14f;
-        private const float MinimumProjectedHeight = .16f;
-        private static readonly Rect ForwardRoadCorridor = new(.16f, .04f, .68f, .76f);
         private static readonly Vector2[] CarSilhouetteSamples =
         {
             Vector2.zero, new(-.58f, -.21f), new(.58f, -.21f), new(-.4f, .28f), new(.4f, .28f)
@@ -26,6 +20,7 @@ namespace Presentation
         private Dictionary<NearCameraPresentationOccludable, float> blockedSince = new();
         private Dictionary<NearCameraPresentationOccludable, float> blockedThisRender = new();
         private Camera ownedCamera;
+        private CameraFeedbackTuning tuning;
         private Transform target;
 
         private readonly struct RendererState
@@ -46,6 +41,7 @@ namespace Presentation
         {
             target = owningVehicle;
             ownedCamera = GetComponent<Camera>();
+            tuning = CameraFeedbackTuning.Shared;
             blockedSince.Clear();
             blockedThisRender.Clear();
         }
@@ -60,30 +56,32 @@ namespace Presentation
             if (candidate.Kind == NearCameraOcclusionKind.Decoration)
                 return !candidate.HasSolidCollider && CoversCar(candidate, bounds);
 
-            float maximumDistance = CombatOrPickupDistance;
+            CameraFeedbackTuning.OcclusionSettings limits = tuning.occlusion;
+            float maximumDistance = limits.combatAndPickupDistance;
             if (bounds.SqrDistance(ownedCamera.transform.position) > maximumDistance * maximumDistance) return false;
 
-            Vector3 targetViewport = ownedCamera.WorldToViewportPoint(target.position + Vector3.up * .4f);
+            Vector3 targetViewport = ownedCamera.WorldToViewportPoint(target.position + Vector3.up * tuning.follow.aimHeight);
             Vector3 centerViewport = ownedCamera.WorldToViewportPoint(bounds.center);
             if (targetViewport.z <= ownedCamera.nearClipPlane || centerViewport.z <= ownedCamera.nearClipPlane)
                 return false;
 
             // A weapon or hazard centred beyond the owning car is forward information, not foreground clutter.
             // Bounds may extend back toward the car, so classify depth by centre rather than radius.
-            if (centerViewport.z > targetViewport.z + .25f) return false;
+            if (centerViewport.z > targetViewport.z + limits.foregroundDepthAllowance) return false;
 
             if (!TryProjectBounds(bounds, out Rect projected)) return false;
-            if (!projected.Overlaps(ForwardRoadCorridor, true)) return false;
-            return projected.width * projected.height >= MinimumProjectedArea ||
-                   projected.width >= MinimumProjectedWidth || projected.height >= MinimumProjectedHeight;
+            if (!projected.Overlaps(limits.forwardRoadCorridor, true)) return false;
+            return projected.width * projected.height >= limits.minimumForegroundArea ||
+                   projected.width >= limits.minimumForegroundSize.x || projected.height >= limits.minimumForegroundSize.y;
         }
 
         private bool CoversCar(NearCameraPresentationOccludable candidate, Bounds bounds)
         {
             Transform view = ownedCamera.transform;
             Vector3 origin = view.position;
-            if (bounds.SqrDistance(origin) > DecorationDistance * DecorationDistance) return false;
-            Vector3 center = target.position + Vector3.up * .4f;
+            float maximumDistance = tuning.occlusion.decorationDistance;
+            if (bounds.SqrDistance(origin) > maximumDistance * maximumDistance) return false;
+            Vector3 center = target.position + Vector3.up * tuning.follow.aimHeight;
             foreach (Vector2 offset in CarSilhouetteSamples)
             {
                 Vector3 delta = center + view.right * offset.x + view.up * offset.y - origin;
@@ -169,7 +167,7 @@ namespace Presentation
                 {
                     float start = blockedSince.TryGetValue(candidate, out float previous) ? previous : now;
                     blockedThisRender[candidate] = start;
-                    if (now - start < DecorationHoldSeconds) continue;
+                    if (now - start < tuning.occlusion.decorationHoldSeconds) continue;
                 }
                 Renderer[] renderers = candidate.Renderers;
                 for (int i = 0; i < renderers.Length; i++)

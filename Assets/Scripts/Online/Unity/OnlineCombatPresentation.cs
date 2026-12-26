@@ -10,10 +10,14 @@ namespace ReReVolt.Online.Unity
     /// <summary>Snapshot-only pickup and live-weapon visuals; it owns no colliders or combat rules.</summary>
     public sealed class OnlineCombatPresentation : MonoBehaviour
     {
+        private const int ImpactRecipient = int.MinValue;
+        private const int TrackCueRecipient = int.MinValue + 1;
+
         private sealed class WeaponView
         {
             internal GameObject Object;
             internal Transform MotionPart;
+            internal Transform Detail;
             internal Transform Attachment;
             internal WeaponKind Kind;
             internal float Age, FromAge, ToAge;
@@ -28,6 +32,7 @@ namespace ReReVolt.Online.Unity
             internal GameObject Object;
             internal double BornAt;
             internal bool Accepted;
+            internal Transform Target;
         }
 
         private readonly Dictionary<uint, WeaponView> weaponViews = new Dictionary<uint, WeaponView>(16);
@@ -35,6 +40,8 @@ namespace ReReVolt.Online.Unity
         private readonly HashSet<uint> seen = new HashSet<uint>();
         private readonly List<uint> stale = new List<uint>(16);
         private GameObject[] pickups = Array.Empty<GameObject>();
+        private Vector3[] pickupSites = Array.Empty<Vector3>();
+        private bool[] availablePickups = Array.Empty<bool>();
         private readonly GameObject[] wallSparks = new GameObject[8];
         private readonly double[] sparkExpiry = new double[8];
         private int nextSpark;
@@ -42,12 +49,14 @@ namespace ReReVolt.Online.Unity
         private VisualStyleController style;
         private GameObject root;
         private CombatWeaponArt art;
+        private LocalRaceVfxPresentation effects;
         private Material wallSparkMaterial;
         private bool host;
         private uint lastEventId;
+        private bool wasRacing;
 
         public int LiveWeaponViewCount => weaponViews.Count;
-        public int ActivePulseCount => pulses.Count;
+        public int ActivePulseCount => effects != null ? effects.GetActiveRecipientCount(ImpactRecipient) : pulses.Count;
         public int VisiblePickupCount
         {
             get
@@ -60,14 +69,18 @@ namespace ReReVolt.Online.Unity
         }
 
         public void Initialize(IReadOnlyList<Vector3> pickupPositions, bool hostPeer,
-            VisualStyleController visualStyle = null)
+            VisualStyleController visualStyle = null, LocalRaceVfxPresentation pooledEffects = null)
         {
             if (root != null) throw new InvalidOperationException("Combat presentation is already initialized.");
             if (pickupPositions == null)
                 throw new ArgumentException("Authored pickup sites are required.", nameof(pickupPositions));
             pickups = new GameObject[pickupPositions.Count];
+            pickupSites = new Vector3[pickupPositions.Count];
+            availablePickups = new bool[pickupPositions.Count];
+            for (int i = 0; i < pickupSites.Length; i++) pickupSites[i] = pickupPositions[i];
             host = hostPeer;
             style = visualStyle;
+            effects = pooledEffects;
             try
             {
                 root = new GameObject("Online Combat Presentation");
@@ -79,8 +92,10 @@ namespace ReReVolt.Online.Unity
                     {
                         var site = new GameObject("Client pickup " + i);
                         site.transform.SetParent(root.transform, false);
-                        site.transform.position = pickupPositions[i];
+                        site.transform.position = pickupSites[i];
                         pickups[i] = art.BuildPickup(site.transform);
+                        pickups[i].AddComponent<NearCameraPresentationOccludable>()
+                            .Configure(NearCameraOcclusionKind.CombatOrPickup);
                         pickups[i].SetActive(false);
                     }
                 }
@@ -103,12 +118,15 @@ namespace ReReVolt.Online.Unity
             if (root == null || snapshot?.Pickups == null || snapshot.Pickups.Length != pickups.Length ||
                 snapshot.Weapons == null || snapshot.Weapons.Length > 16 ||
                 snapshot.CombatEvents == null || snapshot.CombatEvents.Length > 16) return;
-            if (!host)
-                for (int i = 0; i < pickups.Length; i++)
-                {
-                    DrivingPickupState pickup = snapshot.Pickups[i];
-                    pickups[i].SetActive(pickup.Available);
-                }
+            bool racing = snapshot.Phase == DrivingPhase.Racing;
+            for (int i = 0; i < pickups.Length; i++)
+            {
+                bool available = snapshot.Pickups[i].Available;
+                if (!host) pickups[i].SetActive(available);
+                if (racing && wasRacing && availablePickups[i] && !available)
+                    effects?.TryPresentCombatPickup(WeaponKind.None, pickupSites[i], TrackCueRecipient);
+                availablePickups[i] = available;
+            }
             double now = Time.realtimeSinceStartupAsDouble;
             seen.Clear();
             foreach (DrivingWeaponState weapon in snapshot.Weapons)
@@ -121,15 +139,31 @@ namespace ReReVolt.Online.Unity
                     var visual = new GameObject("Online " + weapon.Kind + " " + weapon.Id);
                     visual.transform.SetParent(root.transform, false);
                     visual.transform.SetPositionAndRotation(position, CombatWeaponArt.LiveRotation(weapon.Kind, direction));
-                    Transform motionPart = art.BuildLive(visual.transform, weapon.Kind, CombatTuning.OilRadius);
+                    Transform motionPart = art.BuildLive(visual.transform, weapon.Kind, CombatTuning.OilRadius,
+                        out Transform detail);
+                    bool projectile = weapon.Kind is WeaponKind.Bolt or WeaponKind.Spinner;
+                    bool attached = WeaponCatalog.AttachesToCar(weapon.Kind);
+                    Transform shooter = projectile || attached ? FindAttachment(weapon.ShooterId) : null;
                     view = new WeaponView { Object = visual, Kind = weapon.Kind, MotionPart = motionPart,
-                        From = position, To = position, Age = weapon.Age };
-                    if (WeaponCatalog.AttachesToCar(weapon.Kind))
-                        view.Attachment = FindAttachment(weapon.ShooterId);
+                        Detail = detail, From = position, To = position, Age = weapon.Age,
+                        Attachment = attached ? shooter : null };
+                    if (projectile || shooter != null)
+                        visual.AddComponent<NearCameraPresentationOccludable>()
+                            .Configure(NearCameraOcclusionKind.CombatOrPickup, shooter);
                     weaponViews.Add(weapon.Id, view);
+                    // A repaired live set can contain older weapons. Only new launches get a transient.
+                    if (effects != null && racing && wasRacing && weapon.Age <= .24f)
+                    {
+                        bool muzzleFlash = projectile && shooter != null;
+                        Vector3 launchPoint = muzzleFlash
+                            ? shooter.TransformPoint(new Vector3(0f, .15f, 1.2f)) : position;
+                        effects.TryPresentCombatLaunch(weapon.Kind, launchPoint,
+                            muzzleFlash ? shooter.forward : direction, TrackCueRecipient);
+                    }
                 }
                 if (view.Kind == WeaponKind.Oil)
-                    CombatWeaponArt.ShowOilArming(view.MotionPart, weapon.Age, CombatTuning.OilArmingDelay);
+                    CombatWeaponArt.ShowOilArming(view.MotionPart, view.Detail, weapon.Age,
+                        CombatTuning.OilArmingDelay, CombatTuning.OilRadius);
                 Advance(view, now);
                 view.From = view.Object.transform.position;
                 view.To = position;
@@ -140,10 +174,6 @@ namespace ReReVolt.Online.Unity
                     ? Mathf.Clamp((float)(now - view.ReceivedAt), .05f, .1f) : .05f;
                 view.ReceivedAt = now;
             }
-            // The host's snapshot is a complete bounded set, so absent IDs expire without a separate RPC.
-            stale.Clear();
-            foreach (uint id in weaponViews.Keys) if (!seen.Contains(id)) stale.Add(id);
-            for (int i = 0; i < stale.Count; i++) RemoveWeapon(stale[i]);
             foreach (DrivingCombatEvent effect in snapshot.CombatEvents)
             {
                 if (effect.Id <= lastEventId) continue;
@@ -151,7 +181,17 @@ namespace ReReVolt.Online.Unity
                 Vector3 point = new Vector3(effect.Position.X, effect.Position.Y, effect.Position.Z);
                 if (effect.Kind == DrivingCombatEventKind.WallGrind)
                 {
-                    ShowWallGrind(snapshot, effect.ShooterId, point, now);
+                    if (effects == null || effects.Density != VfxDensityLevel.Off)
+                        ShowWallGrind(snapshot, effect.ShooterId, point, now);
+                    continue;
+                }
+                bool accepted = effect.Kind == DrivingCombatEventKind.Hit;
+                Transform target = accepted ? FindAttachment(effect.TargetId) : null;
+                if (effects != null)
+                {
+                    Vector3 direction = weaponViews.TryGetValue(effect.WeaponId, out WeaponView weapon)
+                        ? weapon.Direction : Vector3.forward;
+                    effects.TryPresentCombatImpact(effect.Weapon, point, direction, accepted, ImpactRecipient, target);
                     continue;
                 }
                 if (pulses.Count == 16) RemovePulse(0);
@@ -160,9 +200,14 @@ namespace ReReVolt.Online.Unity
                 visual.transform.position = point;
                 visual.transform.localScale = Vector3.one * .35f;
                 art.BuildBurst(visual.transform, effect.Weapon);
-                pulses.Add(new ImpactPulse { Object = visual, BornAt = now,
-                    Accepted = effect.Kind == DrivingCombatEventKind.Hit });
+                pulses.Add(new ImpactPulse { Object = visual, BornAt = now, Accepted = accepted, Target = target });
             }
+
+            // Keep the last heading available through the impact even when the repaired set removes the projectile.
+            stale.Clear();
+            foreach (uint id in weaponViews.Keys) if (!seen.Contains(id)) stale.Add(id);
+            for (int i = 0; i < stale.Count; i++) RemoveWeapon(stale[i]);
+            wasRacing = racing;
         }
 
         private void ShowWallGrind(DrivingWorldSnapshot snapshot, uint racerId, Vector3 point, double now)
@@ -222,13 +267,16 @@ namespace ReReVolt.Online.Unity
                         view.Attachment.TransformPoint(UtilityCombatWeapon.AttachmentOffset(view.Kind)), view.Attachment.rotation);
                 if (view.Kind is WeaponKind.BatteryPack or WeaponKind.PoolNoodle or WeaponKind.DecoyBox)
                     CombatWeaponArt.AnimateUtility(view.MotionPart, view.Kind, view.Age);
-                else if (view.Kind == WeaponKind.Spinner)
-                    CombatWeaponArt.ShowSpinnerRotation(view.MotionPart, view.Age);
-                else if (view.Object != null && view.Kind == WeaponKind.Bolt)
+                else if (view.Kind is WeaponKind.Bolt or WeaponKind.Spinner)
                 {
-                    Transform model = view.Object.transform;
-                    model.rotation = CombatWeaponArt.SmoothFireworkRotation(model.rotation, view.Direction,
-                        Time.unscaledDeltaTime);
+                    if (view.Kind == WeaponKind.Bolt)
+                    {
+                        Transform model = view.Object.transform;
+                        model.rotation = CombatWeaponArt.SmoothFireworkRotation(model.rotation, view.Direction,
+                            Time.unscaledDeltaTime);
+                    }
+                    CombatWeaponArt.AnimateProjectile(view.MotionPart, view.Detail, view.Kind,
+                        view.Direction, view.Age);
                 }
             }
             for (int i = 0; i < wallSparks.Length; i++)
@@ -242,6 +290,8 @@ namespace ReReVolt.Online.Unity
                 {
                     float radius = .35f + age * (pulses[i].Accepted ? 4f : 2f);
                     pulses[i].Object.transform.localScale = Vector3.one * radius;
+                    if (pulses[i].Target != null)
+                        pulses[i].Object.transform.position = pulses[i].Target.position + Vector3.up * .65f;
                 }
             }
         }
@@ -282,16 +332,22 @@ namespace ReReVolt.Online.Unity
             for (int i = pulses.Count - 1; i >= 0; i--) RemovePulse(i);
             Array.Clear(wallSparks, 0, wallSparks.Length);
             Array.Clear(pickups, 0, pickups.Length);
+            pickupSites = Array.Empty<Vector3>();
+            availablePickups = Array.Empty<bool>();
             nextSpark = 0;
             ReleaseVisual(root);
             root = null;
             art = null;
+            effects?.ReleaseRecipient(ImpactRecipient);
+            effects?.ReleaseRecipient(TrackCueRecipient);
+            effects = null;
             if (wallSparkMaterial != null) Release(wallSparkMaterial);
             wallSparkMaterial = null;
             style = null;
             seen.Clear();
             stale.Clear();
             lastEventId = 0;
+            wasRacing = false;
         }
 
         private void ReleaseVisual(GameObject visual)

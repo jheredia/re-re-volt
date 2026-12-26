@@ -6,11 +6,31 @@ using ReReVolt.Online.Unity;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Weapons;
+using TMPro;
 
 namespace ReReVolt.Tests.Online
 {
     public sealed class OnlineRaceHudTests
     {
+        [UnityTest]
+        public IEnumerator CompactHudFitsTheTimingSplitAndPersonalBestDelta()
+        {
+            var canvasObject = new GameObject("Compact timing HUD", typeof(Canvas));
+            try
+            {
+                var view = new RaceHudView(canvasObject.transform, "Driver HUD", 0, 0, 4);
+                view.SetPersonalRecord(30000, 12000);
+                view.SetRace(1, 0, 1, 4, 0, 240f, 240f, null,
+                    hasTimingSplit: true, timingSplitLap: 1, timingSplitSeconds: 239.12f);
+                yield return null;
+                var banner = view.Root.transform.Find("Race Event/Race Event Text").GetComponent<TextMeshProUGUI>();
+                banner.ForceMeshUpdate();
+                Assert.That(banner.text, Does.Contain("+119.12s PB"));
+                Assert.That(banner.isTextTruncated, Is.False);
+            }
+            finally { Object.Destroy(canvasObject); }
+        }
+
         [UnityTest]
         public IEnumerator LocalHudShowsOnlyOwnedRacersFromRoundSnapshotsAndCleansUp()
         {
@@ -18,7 +38,9 @@ namespace ReReVolt.Tests.Online
             var hud = holder.AddComponent<OnlineRaceHud>();
             var roster = new LobbySnapshot
             {
-                Epoch = 71, Round = 2, TrackId = TrackCatalog.Default.Id,
+                Epoch = 71,
+                Round = 2,
+                TrackId = TrackCatalog.Default.Id,
                 Phase = OnlinePhase.Countdown,
                 Racers = new[]
                 {
@@ -29,7 +51,7 @@ namespace ReReVolt.Tests.Online
             };
             try
             {
-                hud.Initialize(roster, "host");
+                hud.Initialize(roster, "host", spectatorTarget: id => id == 11 ? 13u : 0u);
                 Assert.That(hud.LocalLabelCount, Is.EqualTo(2));
                 Assert.That(hud.TryGetLocalStatus(13, out _), Is.False,
                     "A remote peer must not get a local HUD label.");
@@ -38,6 +60,7 @@ namespace ReReVolt.Tests.Online
                 hud.ApplySnapshot(countdown);
                 Transform firstViewport = holder.transform.Find("Online Race HUD/Online Viewport 1");
                 Assert.That(firstViewport.Find("WorkshopLabel").gameObject.activeInHierarchy, Is.True);
+                Assert.That(firstViewport.Find("WorkshopLabel/HudPortrait_P1"), Is.Null);
                 Assert.That(hud.TryGetLocalStatus(11, out string first), Is.True);
                 Assert.That(first, Does.Contain("P1   START IN 3"));
                 Assert.That(first, Does.Contain("LAP 00:00.00"));
@@ -60,6 +83,7 @@ namespace ReReVolt.Tests.Online
                 Assert.That(first, Does.Contain("LAP 00:11.40"));
                 Assert.That(first, Does.Contain("RACE 01:03.40"));
                 Assert.That(first, Does.Contain("FIREWORK"));
+                Assert.That(first, Does.Contain("FIREWORK PICKED UP"));
                 Assert.That(hud.TryGetLocalStatus(12, out second), Is.True);
                 Assert.That(second, Does.Contain("P2"));
                 Assert.That(second, Does.Contain("LAP 01:03.40"));
@@ -91,6 +115,9 @@ namespace ReReVolt.Tests.Online
                 hud.ApplySnapshot(racing);
                 Assert.That(hud.TryGetLocalStatus(11, out first), Is.True);
                 Assert.That(first, Does.Contain("TAB/RB NEXT"));
+                Assert.That(firstViewport.Find("Spectator/Watched Racer").GetComponent<TextMeshProUGUI>().text,
+                    Is.EqualTo("RACER 13"));
+                Assert.That(firstViewport.Find("Race Telemetry").gameObject.activeSelf, Is.False);
                 Assert.That(first, Does.Contain("LAP 00:23.40"));
                 Assert.That(first, Does.Contain("RACE 01:03.40"));
 
@@ -125,7 +152,10 @@ namespace ReReVolt.Tests.Online
             var hud = holder.AddComponent<OnlineRaceHud>();
             var roster = new LobbySnapshot
             {
-                Epoch = 72, Round = 1, TrackId = "rio-claro-descent", Phase = OnlinePhase.Countdown,
+                Epoch = 72,
+                Round = 1,
+                TrackId = "rio-claro-descent",
+                Phase = OnlinePhase.Countdown,
                 Racers = new[] { new LobbyRacer { Id = 11, Peer = "host", Slot = 0 } }
             };
             try
@@ -159,8 +189,11 @@ namespace ReReVolt.Tests.Online
         private static DrivingWorldSnapshot Snapshot(LobbySnapshot roster, DrivingPhase phase) =>
             new DrivingWorldSnapshot
             {
-                Epoch = roster.Epoch, Round = roster.Round, TrackId = roster.TrackId,
-                Phase = phase, Racers = new[]
+                Epoch = roster.Epoch,
+                Round = roster.Round,
+                TrackId = roster.TrackId,
+                Phase = phase,
+                Racers = new[]
                 {
                     new DrivingRacerState { RacerId = 11, PositionInRace = 1 },
                     new DrivingRacerState { RacerId = 12, PositionInRace = 2 },

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using Presentation;
 using Vehicle;
@@ -32,6 +33,26 @@ namespace Tests.EditMode
             public void Seed(string value) => values[DemoFlowPreferences.StorageKey] = value;
 
             public string ReadRaw() => values[DemoFlowPreferences.StorageKey];
+        }
+
+        [Test]
+        public void PersonalBestKeepsTheSplitFromTheFastestCompletedRun()
+        {
+            var store = new MemoryStore();
+            var preferences = new DemoFlowPreferences(store);
+            const BindingFlags method = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo write = typeof(DemoFlowPreferences).GetMethod("SetRaceRecord", method);
+            MethodInfo read = typeof(DemoFlowPreferences).GetMethod("GetRaceRecord", method,
+                null, new[] { typeof(string), typeof(int).MakeByRefType() }, null);
+            write.Invoke(preferences, new object[] { "sprint", 1000, 0 });
+            var arguments = new object[] { "sprint", 0 };
+            Assert.That(read.Invoke(preferences, arguments), Is.EqualTo(1000));
+            Assert.That(arguments[1], Is.Zero);
+            write.Invoke(preferences, new object[] { "sprint", 900, 700 });
+            write.Invoke(preferences, new object[] { "sprint", 950, 600 });
+            var reloaded = new DemoFlowPreferences(store);
+            Assert.That(read.Invoke(reloaded, arguments), Is.EqualTo(900));
+            Assert.That(arguments[1], Is.EqualTo(700));
         }
 
         [Test]
@@ -69,6 +90,43 @@ namespace Tests.EditMode
             Assert.That(reader.GetHandlingModel(3), Is.EqualTo(HandlingModelId.D));
             Assert.That(reader.GetVehicleFamily(3), Is.EqualTo(VehicleFamilyId.RcTruck));
             Assert.That(reader.RecoveryMessage, Is.Empty);
+        }
+
+        [Test]
+        public void LegacyAudioMixKeepsItsLevelsAndDefaultsRaceSfxToFull()
+        {
+            MemoryStore store = new();
+            store.Seed("{\"version\":4,\"visualStyle\":0,\"handlingModels\":[0,0,0,0]," +
+                       "\"vehicleFamilies\":[0,0,0,0],\"cameraMotion\":2,\"vehicleMotion\":2," +
+                       "\"hasPresentationResponseSettings\":true,\"vfxDensity\":2,\"hasVfxDensitySetting\":true," +
+                       $"\"trackId\":\"{TrackCatalog.SelectableDefault.Id}\"," +
+                       "\"hasAudioMix\":true,\"masterVolume\":75,\"musicVolume\":50," +
+                       "\"effectsVolume\":25,\"ambienceVolume\":0}");
+            DemoFlowPreferences preferences = new(store);
+
+            preferences.Load();
+
+            Assert.That((preferences.MasterVolume, preferences.MusicVolume, preferences.EffectsVolume,
+                preferences.AmbienceVolume), Is.EqualTo((75, 50, 25, 0)));
+            Assert.That((preferences.MotorVolume, preferences.TiresVolume, preferences.ImpactsVolume,
+                preferences.WeaponsVolume), Is.EqualTo((100, 100, 100, 100)));
+        }
+
+        [Test]
+        public void RaceSfxMixRoundTripsMutedClampedAndIndependentLevels()
+        {
+            MemoryStore store = new();
+            DemoFlowPreferences writer = new(store);
+            Assert.That(writer.SetAudioMix(75, 50, 50, 25), Is.True);
+            Assert.That(writer.SetRaceSfxMix(0, 25, 50, 101), Is.True);
+
+            DemoFlowPreferences reader = new(store);
+            reader.Load();
+
+            Assert.That((reader.MotorVolume, reader.TiresVolume, reader.ImpactsVolume,
+                reader.WeaponsVolume), Is.EqualTo((0, 25, 50, 100)));
+            Assert.That((reader.MasterVolume, reader.MusicVolume, reader.EffectsVolume,
+                reader.AmbienceVolume), Is.EqualTo((75, 50, 50, 25)));
         }
 
         [Test]

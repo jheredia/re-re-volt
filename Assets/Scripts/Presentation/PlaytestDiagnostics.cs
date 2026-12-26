@@ -22,27 +22,62 @@ namespace Presentation
         private TextMeshProUGUI timingLabel;
         private TextMeshProUGUI geometryLegend;
         private TextMeshProUGUI inputLabel;
+        private TextMeshProUGUI captureLabel;
         private RaceDebugGeometry geometry;
         private GameBootstrap game;
         private Func<StringBuilder, int> onlineInputs;
+        private PlaytestRunCapture.Context? onlineCaptureContext;
+        private PlaytestRunCapture capture;
+        private bool recording;
+        private double hideCaptureStatusAt;
         private bool debugEnabled;
 
         public bool TimingVisible => timingLabel != null && timingLabel.gameObject.activeInHierarchy;
         public bool GeometryVisible => geometry != null && geometry.enabled;
         public bool InputVisible => inputLabel != null && inputLabel.gameObject.activeInHierarchy;
+        public bool IsRecordingOnline => recording && capture.IsOnline;
 
         internal void Configure(GameBootstrap bootstrap) => game = bootstrap;
         public void SetOnlineInputSource(Func<StringBuilder, int> source) => onlineInputs = source;
+
+        public void SetOnlineCaptureContext(bool isHost, string track, int humans, int bots)
+        {
+            if (recording) StopCapture();
+            onlineCaptureContext = new PlaytestRunCapture.Context(isHost ? "host" : "joiner", track, humans, bots);
+        }
+
+        public void ClearOnlineCaptureContext()
+        {
+            if (IsRecordingOnline) StopCapture();
+            onlineCaptureContext = null;
+        }
+
+        public void RecordOnlineSnapshot(double observedAt, ulong sequence, float raceSeconds, ulong rttMs,
+            int payloadBytes, bool reliable, int nextCheckpoint, ulong acknowledgedInput, uint recoveryRevision)
+        {
+            if (IsRecordingOnline)
+                capture.AddSnapshot(observedAt, sequence, raceSeconds, rttMs, payloadBytes, reliable,
+                    nextCheckpoint, acknowledgedInput, recoveryRevision);
+        }
 
         private void Update()
         {
             Keyboard keys = Keyboard.current;
             if (keys != null)
             {
-                if (keys.f10Key.wasPressedThisFrame || keys.pKey.wasPressedThisFrame)
+                if (keys.pKey.wasPressedThisFrame &&
+                    (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed))
+                    ToggleRunCapture();
+                else if (keys.f10Key.wasPressedThisFrame || keys.pKey.wasPressedThisFrame)
                     SetTimingVisible(!TimingVisible);
                 if (keys.backquoteKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame)
                     SetGeometryVisible(!debugEnabled);
+            }
+
+            if (hideCaptureStatusAt > 0 && Time.unscaledTimeAsDouble >= hideCaptureStatusAt)
+            {
+                hideCaptureStatusAt = 0;
+                captureLabel.transform.parent.gameObject.SetActive(false);
             }
 
             if (!TimingVisible) return;
@@ -63,6 +98,16 @@ namespace Presentation
 
         private void LateUpdate()
         {
+            if (recording)
+            {
+                var players = game?.VehicleManager?.Players;
+                int checkpoint = !capture.IsOnline && players != null && players.Count > 0
+                    ? players[0].Racer.NextCheckpointIndex : -1;
+                float raceSeconds = capture.IsOnline ? -1f : game?.RaceManager?.ElapsedTime ?? -1f;
+                capture.AddFrame(raceSeconds, checkpoint);
+                if (capture.AtLimit) StopCapture();
+            }
+
             if (!debugEnabled || inputLabel == null) return;
             inputReadout.Clear().Append("DRIVE INPUT");
             int rows = onlineInputs != null ? onlineInputs(inputReadout) : AppendLocalInputs();
@@ -72,6 +117,56 @@ namespace Presentation
             panel.anchoredPosition = new Vector2(-12, TimingVisible ? -74 : -12);
             panel.sizeDelta = new Vector2(439, 30 + rows * 26);
             inputLabel.SetText(inputReadout);
+        }
+
+        private void ToggleRunCapture()
+        {
+            if (capture != null)
+            {
+                recording = false;
+                try
+                {
+                    string saved = capture.Export();
+                    capture = null;
+                    Debug.Log("[Playtest] Exported run: " + saved);
+                    ShowCaptureStatus("Run exported", 5);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[Playtest] Run export failed: " + exception.Message);
+                    ShowCaptureStatus("Export failed   Shift+P to retry");
+                }
+                return;
+            }
+
+            if (!onlineCaptureContext.HasValue &&
+                game?.RaceManager?.CurrentState is not (RaceManager.RaceState.Countdown or RaceManager.RaceState.Racing))
+            {
+                ShowCaptureStatus("Enter a race to record", 5);
+                return;
+            }
+
+            var context = onlineCaptureContext ?? new PlaytestRunCapture.Context("offline", game.ActiveTrackId,
+                game.VehicleManager.Players.Count, game.AIManager.ActiveBotCount);
+            capture = new PlaytestRunCapture(context, game?.VisualStyle?.Mode.ToString());
+            recording = true;
+            ShowCaptureStatus("Recording run   Shift+P to export");
+        }
+
+        private void StopCapture()
+        {
+            recording = false;
+            ShowCaptureStatus("Run captured   Shift+P to export");
+        }
+
+        private void ShowCaptureStatus(string message, int seconds = 0)
+        {
+            EnsureUi();
+            captureLabel ??= CreatePanel(timingLabel.transform.parent.parent, "Run Capture",
+                new Vector2(.5f, 1f), new Vector2(0f, -12f), new Vector2(390f, 36f));
+            captureLabel.SetText(message);
+            captureLabel.transform.parent.gameObject.SetActive(true);
+            hideCaptureStatusAt = seconds > 0 ? Time.unscaledTimeAsDouble + seconds : 0;
         }
 
         private int AppendLocalInputs()

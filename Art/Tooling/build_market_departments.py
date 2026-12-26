@@ -57,7 +57,7 @@ make_sign("ToySign", "TOYS & RC", 4)
 make_sign("PetSign", "PET SUPPLIES", 6)
 
 
-def make_display(name, colors, packages):
+def make_display(name, trim, colors):
     parts = [
         add_box(name + " base", (0, 0, .18), (5, 1.8, .36), 0),
         add_box(name + " back", (0, .75, 1.5), (4.9, .15, 2.7), 2),
@@ -65,11 +65,28 @@ def make_display(name, colors, packages):
     for row in range(3):
         height = .5 + row * .83
         parts.append(add_box(name + " shelf", (0, 0, height), (5, 1.8, .12), 2))
+        parts.append(add_box(name + " shelf trim", (0, -.885, height + .081), (4.9, .025, .065), trim))
         for index in range(6):
             x = (index - 2.5) * .76
-            width, depth, item_height = packages[row % len(packages)]
-            parts.append(add_box(name + " stock", (x, -.12, height + .08 + item_height / 2),
-                                 (width, depth, item_height), colors[(row + index) % len(colors)]))
+            foot = height + .08
+            color = colors[(row + index) % len(colors)]
+            if name == "ButcherDisplay":
+                parts.append(add_box("Foam tray", (x, -.12, foot + .05), (.66, .74, .10), 3))
+                parts.append(add_box("Wrapped cut", (x, -.12, foot + .14), (.52, .58, .12), color))
+                parts.append(add_box("Weight label", (x - .10, -.26, foot + .206), (.15, .21, .012), 2))
+            elif name == "ToyDisplay":
+                parts.append(add_box("Toy carton", (x, -.12, foot + .24), (.66, .51, .48), color))
+                parts.append(add_box("Window insert", (x, -.38, foot + .28), (.55, .018, .23), 0))
+                parts.append(add_box("Miniature toy car", (x, -.4, foot + .263), (.37, .04, .074), 4))
+                parts.append(add_box("Miniature toy car cab", (x + .025, -.4, foot + .31), (.13, .04, .053), 9))
+                for wheel in [-.122, .122]:
+                    parts.append(add_box("Miniature toy car wheel", (x + wheel, -.428, foot + .224),
+                                         (.083, .021, .069), 1))
+            else:
+                parts.append(add_box("Kibble bag", (x, -.12, foot + .23), (.58, .45, .46), color))
+                parts.append(add_box("Heat-sealed lip", (x, -.12, foot + .483), (.61, .19, .05), color))
+                parts.append(add_box("Brand panel", (x, -.353, foot + .32), (.43, .022, .155), 3))
+                parts.append(add_box("Flavor band", (x, -.353, foot + .13), (.43, .022, .066), trim))
     bpy.ops.object.select_all(action="DESELECT")
     for part in parts:
         part.select_set(True)
@@ -79,9 +96,10 @@ def make_display(name, colors, packages):
     parts[0].data.name = name
 
 
-make_display("ButcherDisplay", [5, 3, 12], [(.64, .75, .2), (.6, .7, .28)])
-make_display("ToyDisplay", [4, 6, 10, 11], [(.66, .5, .55), (.7, .55, .38)])
-make_display("PetDisplay", [7, 9, 3], [(.62, .5, .57), (.62, .5, .42)])
+make_display("ButcherDisplay", 5, [5, 5, 12])
+make_display("ToyDisplay", 4, [4, 6, 10, 11])
+make_display("PetDisplay", 10, [10, 7, 9])
+bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(root / "Art/Source/MarketDepartments.blend"))
 bpy.ops.export_scene.fbx(filepath=str(destination / "MarketDepartments.fbx"),
                          object_types={"MESH"}, add_leaf_bones=False, bake_anim=False,

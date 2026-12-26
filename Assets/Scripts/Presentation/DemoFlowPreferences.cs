@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Core;
 using UnityEngine;
 using Vehicle;
@@ -57,6 +58,11 @@ namespace Presentation
             public int musicVolume;
             public int effectsVolume;
             public int ambienceVolume;
+            public bool hasRaceSfxMix;
+            public int motorVolume;
+            public int tiresVolume;
+            public int impactsVolume;
+            public int weaponsVolume;
             public int vfxDensity;
             public bool hasVfxDensitySetting;
             public string trackId;
@@ -85,6 +91,10 @@ namespace Presentation
         public int MusicVolume { get; private set; }
         public int EffectsVolume { get; private set; }
         public int AmbienceVolume { get; private set; }
+        public int MotorVolume { get; private set; }
+        public int TiresVolume { get; private set; }
+        public int ImpactsVolume { get; private set; }
+        public int WeaponsVolume { get; private set; }
         public string TrackId { get; private set; }
         public string RecoveryMessage { get; private set; } = string.Empty;
 
@@ -173,6 +183,14 @@ namespace Presentation
                 AmbienceVolume = Mathf.Clamp(payload.ambienceVolume, 0, 100);
             }
 
+            if (payload.hasRaceSfxMix)
+            {
+                MotorVolume = Mathf.Clamp(payload.motorVolume, 0, 100);
+                TiresVolume = Mathf.Clamp(payload.tiresVolume, 0, 100);
+                ImpactsVolume = Mathf.Clamp(payload.impactsVolume, 0, 100);
+                WeaponsVolume = Mathf.Clamp(payload.weaponsVolume, 0, 100);
+            }
+
             if (payload.version >= 3 && payload.hasVfxDensitySetting)
             {
                 if (IsVfxDensity(payload.vfxDensity)) VfxDensity = (VfxDensityLevel)payload.vfxDensity;
@@ -253,6 +271,64 @@ namespace Presentation
             return Save();
         }
 
+        public bool SetRaceSfxMix(int motor, int tires, int impacts, int weapons)
+        {
+            motor = Mathf.Clamp(motor, 0, 100);
+            tires = Mathf.Clamp(tires, 0, 100);
+            impacts = Mathf.Clamp(impacts, 0, 100);
+            weapons = Mathf.Clamp(weapons, 0, 100);
+            if (MotorVolume == motor && TiresVolume == tires && ImpactsVolume == impacts &&
+                WeaponsVolume == weapons) return !dirty || Save();
+            MotorVolume = motor;
+            TiresVolume = tires;
+            ImpactsVolume = impacts;
+            WeaponsVolume = weapons;
+            dirty = true;
+            return Save();
+        }
+
+        internal int GetRaceRecord(string courseKey) => GetRaceRecord(courseKey, out _);
+
+        internal int GetRaceRecord(string courseKey, out int splitCentiseconds)
+        {
+            splitCentiseconds = 0;
+            try
+            {
+                if (!store.TryRead("after-hours-rc/race-record/" + courseKey, out string value) ||
+                    string.IsNullOrEmpty(value)) return 0;
+                int separator = value.IndexOf('/');
+                ReadOnlySpan<char> total = separator < 0 ? value.AsSpan() : value.AsSpan(0, separator);
+                if (!int.TryParse(total, NumberStyles.None, CultureInfo.InvariantCulture, out int record) || record <= 0)
+                    return 0;
+                if (separator >= 0 && int.TryParse(value.AsSpan(separator + 1), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out int split) && split > 0 && split < record)
+                    splitCentiseconds = split;
+                return record;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
+        internal void SetRaceRecord(string courseKey, int centiseconds, int splitCentiseconds = 0)
+        {
+            if (centiseconds <= 0) return;
+            int previous = GetRaceRecord(courseKey);
+            if (previous > 0 && centiseconds >= previous) return;
+            try
+            {
+                string value = splitCentiseconds > 0 && splitCentiseconds < centiseconds
+                    ? FormattableString.Invariant($"{centiseconds}/{splitCentiseconds}")
+                    : centiseconds.ToString(CultureInfo.InvariantCulture);
+                store.Write("after-hours-rc/race-record/" + courseKey, value);
+            }
+            catch (Exception)
+            {
+                ReportRecovery("PERSONAL BEST COULD NOT BE SAVED");
+            }
+        }
+
         public bool SetControllerVibration(PresentationResponseLevel level)
         {
             if (!IsPresentationLevel((int)level)) throw new ArgumentOutOfRangeException(nameof(level));
@@ -325,6 +401,11 @@ namespace Presentation
                 musicVolume = MusicVolume,
                 effectsVolume = EffectsVolume,
                 ambienceVolume = AmbienceVolume,
+                hasRaceSfxMix = true,
+                motorVolume = MotorVolume,
+                tiresVolume = TiresVolume,
+                impactsVolume = ImpactsVolume,
+                weaponsVolume = WeaponsVolume,
                 vfxDensity = (int)VfxDensity,
                 hasVfxDensitySetting = true,
                 trackId = TrackId
@@ -358,6 +439,7 @@ namespace Presentation
             ControllerVibration = PresentationResponseLevel.Full;
             VfxDensity = VfxDensityLevel.Full;
             MasterVolume = EffectsVolume = AmbienceVolume = 100;
+            MotorVolume = TiresVolume = ImpactsVolume = WeaponsVolume = 100;
             MusicVolume = 50;
             TrackId = TrackCatalog.SelectableDefault.Id;
             for (int i = 0; i < LocalPlayerRules.MaximumPlayers; i++)

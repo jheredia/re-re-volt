@@ -1,5 +1,6 @@
 using AI;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace Tests.EditMode
@@ -115,6 +116,36 @@ namespace Tests.EditMode
                 line.SampleDrivingGuide(Vector3.forward * 27f, 45f, afterGate, 0f, out float near, out _);
                 Assert.That(far, Is.EqualTo(float.PositiveInfinity));
                 Assert.That(near, Is.LessThan(26f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(checkpoint);
+                Object.DestroyImmediate(next);
+            }
+        }
+
+        [Test]
+        public void BakedGuideBrakesBeforeEnteringAnAuthoredSlowSection()
+        {
+            GameObject checkpoint = new("FastApproachCheckpoint");
+            GameObject next = new("SlowSectionCheckpoint");
+            try
+            {
+                AIBakedRacingLine line = checkpoint.AddComponent<AIBakedRacingLine>();
+                AIBakedRacingLine slowSection = next.AddComponent<AIBakedRacingLine>();
+                line.Configure(new[] { Vector3.zero, Vector3.forward * 40f });
+                slowSection.Configure(new[] { Vector3.forward * 40f, Vector3.forward * 60f });
+                var settings = new SerializedObject(slowSection);
+                settings.FindProperty("maximumSpeedKph").floatValue = 23f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+
+                line.SampleDrivingGuide(Vector3.zero, 50f, slowSection, 0f, out float far, out _);
+                line.SampleDrivingGuide(Vector3.forward * 37f, 50f, slowSection, 0f, out float near, out _);
+                line.SampleDrivingGuide(Vector3.forward * 40f, 50f, slowSection, 0f, out float gate, out _);
+
+                Assert.That(far, Is.EqualTo(float.PositiveInfinity));
+                Assert.That(near, Is.InRange(23f, 35f));
+                Assert.That(gate, Is.EqualTo(23f).Within(.001f));
             }
             finally
             {

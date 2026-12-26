@@ -2,6 +2,7 @@ using AudioPresentation;
 using NUnit.Framework;
 using Presentation;
 using UnityEngine;
+using Vehicle;
 using Weapons;
 
 namespace Tests.EditMode
@@ -32,6 +33,39 @@ namespace Tests.EditMode
             Assert.That(peak, Is.InRange(.03f, .35f));
             Assert.That(samples[0], Is.Zero);
             Assert.That(samples[samples.Length - 1], Is.Zero);
+        }
+
+        [Test]
+        public void VehicleFamiliesHaveTheirOwnLoopWaveformsAndContactsHaveAlternates()
+        {
+            using var bank = new ProceduralAudioBank();
+            AudioClip touring = bank.Get(RcAudioCueData.Motor(VehicleFamilyId.Touring));
+            float[] baseline = new float[touring.samples];
+            Assert.That(touring.GetData(baseline, 0), Is.True);
+            foreach (VehicleFamilyId family in new[] { VehicleFamilyId.Buggy, VehicleFamilyId.RcTruck, VehicleFamilyId.Drift })
+            {
+                AudioClip clip = bank.Get(RcAudioCueData.Motor(family));
+                Assert.That(clip, Is.Not.SameAs(touring));
+                Assert.That(clip.samples, Is.EqualTo(touring.samples));
+                float[] samples = new float[clip.samples];
+                Assert.That(clip.GetData(samples, 0), Is.True);
+                Assert.That(samples, Is.Not.EqualTo(baseline));
+            }
+
+            foreach (AudioCueId cue in new[] { AudioCueId.BrakeScrub, AudioCueId.Landing, AudioCueId.WallScrape,
+                         AudioCueId.Suspension, AudioCueId.HeavyImpact, AudioCueId.TireWood })
+            {
+                AudioClip original = bank.Get(cue);
+                AudioClip alternate = bank.Get(cue, 1);
+                Assert.That(alternate, Is.Not.SameAs(original));
+                float[] samples = new float[alternate.samples];
+                Assert.That(alternate.GetData(samples, 0), Is.True);
+                Assert.That(samples[0], Is.Zero);
+                Assert.That(samples[^1], Is.Zero);
+                float peak = 0f;
+                foreach (float sample in samples) peak = Mathf.Max(peak, Mathf.Abs(sample));
+                Assert.That(peak, Is.InRange(.01f, .5f), cue.ToString());
+            }
         }
 
         [Test]

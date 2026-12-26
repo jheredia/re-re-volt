@@ -20,7 +20,6 @@ namespace ReReVolt.Online.Unity
         private const string InputChannel = "rrv.race-input.v1";
         private const string SnapshotChannel = "rrv.race-snapshot.v1";
         private const int MaximumInputBytes = 2048;
-        private const int MaximumSnapshotBytes = 8192;
         // NGO named-message and transport headers are outside the codec's byte cap.
         // Keep the unreliable path well below the smallest non-fragmented payload;
         // larger bounded snapshots use NGO's explicit fragmentation delivery.
@@ -42,10 +41,13 @@ namespace ReReVolt.Online.Unity
         public SnapshotError LastSnapshotError { get; private set; }
         public bool IsHost => network.IsHost;
         public DrivingWorldSnapshot LatestSnapshot => receiver == null ? null : receiver.Latest;
+        internal int LastSnapshotPayloadBytes { get; private set; }
+        internal bool LastSnapshotUsesReliableDelivery =>
+            LastSnapshotPayloadBytes + sizeof(int) > ConservativeUnreliablePayloadBytes;
 
         /// <param name="lockedRoster">The exact countdown/race roster used to initialize the host world.</param>
         /// <param name="hostWorld">Required only on the NGO host; clients must pass null.</param>
-        public OnlineRaceMessageRouting(NetworkManager network, LobbySnapshot lockedRoster, OnlineRaceHostWorld hostWorld = null, int pickupCount = 4)
+        public OnlineRaceMessageRouting(NetworkManager network, LobbySnapshot lockedRoster, OnlineRaceHostWorld hostWorld = null, int pickupCount = 4, TrackDefinition trackDefinition = null)
         {
             this.network = network != null ? network : throw new ArgumentNullException(nameof(network));
             if (!network.IsConnectedClient || !network.IsListening)
@@ -53,7 +55,7 @@ namespace ReReVolt.Online.Unity
             if (lockedRoster == null || lockedRoster.Phase == OnlinePhase.Lobby ||
                 lockedRoster.Phase == OnlinePhase.Loading)
                 throw new ArgumentException("A locked countdown/race roster is required.", nameof(lockedRoster));
-            if (!TrackCatalog.TryGet(lockedRoster.TrackId, out TrackDefinition track) || !track.IsAvailable)
+            if (!OnlineLobbyProtocol.TryResolveRoundTrack(lockedRoster, trackDefinition, out TrackDefinition track))
                 throw new ArgumentException("The selected track is unavailable.", nameof(lockedRoster));
             if (network.IsHost)
             {
@@ -101,15 +103,15 @@ namespace ReReVolt.Online.Unity
             DrivingWorldSnapshot snapshot = hostWorld.CaptureSnapshot();
             if (!OnlineRaceWireCodec.TryEncodeSnapshot(snapshot, out byte[] bytes))
                 throw new InvalidOperationException("Authoritative driving snapshot exceeded its wire contract.");
+            LastSnapshotPayloadBytes = bytes.Length;
+            NetworkDelivery delivery = LastSnapshotUsesReliableDelivery
+                ? NetworkDelivery.ReliableFragmentedSequenced : NetworkDelivery.UnreliableSequenced;
             HostSnapshotPublished?.Invoke(snapshot);
             recipients.Clear();
             foreach (ulong peer in network.ConnectedClientsIds)
                 if (peer != network.LocalClientId) recipients.Add(peer);
             foreach (ulong peer in recipients)
-                Send(SnapshotChannel, peer, bytes,
-                    bytes.Length + sizeof(int) <= ConservativeUnreliablePayloadBytes
-                        ? NetworkDelivery.UnreliableSequenced
-                        : NetworkDelivery.ReliableFragmentedSequenced);
+                Send(SnapshotChannel, peer, bytes, delivery);
         }
 
         private void ReceiveInput(ulong sender, FastBufferReader reader)
@@ -124,12 +126,15 @@ namespace ReReVolt.Online.Unity
         private void ReceiveSnapshot(ulong sender, FastBufferReader reader)
         {
             if (disposed || network.IsHost || sender != NetworkManager.ServerClientId || receiver == null) return;
-            if (!OnlineRaceWireCodec.TryRead(reader, MaximumSnapshotBytes, out byte[] bytes) ||
+            if (!OnlineRaceWireCodec.TryRead(reader, OnlineRaceWireCodec.MaximumSnapshotBytes, out byte[] bytes) ||
                 !OnlineRaceWireCodec.TryDecodeSnapshot(bytes, out DrivingWorldSnapshot snapshot))
             { LastSnapshotError = SnapshotError.InvalidState; return; }
             LastSnapshotError = receiver.Accept(snapshot);
             if (LastSnapshotError == SnapshotError.None)
+            {
+                LastSnapshotPayloadBytes = bytes.Length;
                 SnapshotAccepted?.Invoke(receiver.Latest);
+            }
         }
 
         private void Send(string channel, ulong recipient, byte[] bytes, NetworkDelivery delivery)
@@ -164,9 +169,9 @@ namespace ReReVolt.Online.Unity
     public static class OnlineRaceWireCodec
     {
         private const int InputVersion = 4;
-        private const int SnapshotVersion = 12;
+        private const int SnapshotVersion = 13;
         private const int MaximumInputBytes = 2048;
-        private const int MaximumSnapshotBytes = 8192;
+        internal const int MaximumSnapshotBytes = 12 * 1024;
 
         [Serializable] private sealed class InputEnvelope { public int Version; public PeerInputFrame Frame; }
         [Serializable] private sealed class SnapshotEnvelope { public int Version; public DrivingWorldSnapshot Snapshot; }

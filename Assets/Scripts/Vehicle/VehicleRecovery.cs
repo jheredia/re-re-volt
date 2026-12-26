@@ -81,12 +81,13 @@ namespace Vehicle
         public bool TryRecover()
         {
             if (!initialized || Time.unscaledTime < nextRecoveryTime) return false;
+            if (race != null && race.TryGetRacer(gameObject, out var racer) && racer.IsFinished) return false;
             nextRecoveryTime = Time.unscaledTime + .5f;
             Physics.SyncTransforms();
             if (!(hasCheckpoint && TryFindClearPose(checkpointPose, out Pose destination)) &&
                 !TryFindClearPose(gridPose, out destination)) return false;
             vehicle.Teleport(destination);
-            if (race != null) race.ReportSegmentProgress(gameObject, 0f);
+            if (race != null) race.ReportRecovery(gameObject, destination.position);
             Recovered?.Invoke();
             try { RecoveredAt?.Invoke(new RecoveryPresentationPayload(destination)); }
             catch (Exception exception) { Debug.LogException(exception, this); }

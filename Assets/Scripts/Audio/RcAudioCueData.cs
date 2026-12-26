@@ -1,11 +1,13 @@
 using System;
 using Presentation;
+using Vehicle;
 using Weapons;
 
 namespace AudioPresentation
 {
-    public enum AudioRecipe { Engine, Tone, HarmonicTone, Noise, Weapon, Ambience }
+    public enum AudioRecipe { Engine, Tone, HarmonicTone, Mechanical, Weapon, Ambience }
     public enum VenueAmbience { Workshop, Rooftop, Market, Patio, Forest }
+    internal enum RaceSfxBus { Other, Motor, Tires, Impacts, Weapons }
 
     /// <summary>Authored immutable recipe and mix bounds. All cues use the accepted central 2D policy.</summary>
     public readonly struct AudioCueDefinition
@@ -51,25 +53,23 @@ namespace AudioPresentation
             D(AudioRecipe.HarmonicTone, .24f, 760, 1260, .22f, 1, 0, 0, .1f, 4, 3), // Go
             D(AudioRecipe.HarmonicTone, .5f, 520, 1040, .2f, 1, 0, 0, .2f, 4, 4), // Finish
             D(AudioRecipe.Tone, .075f, 880, 1320, .12f, .8f, .02f, .03f, 0, 1, 5), // UiConfirm
-            D(AudioRecipe.HarmonicTone, .2f, 540, 1480, .16f, .9f, .03f, .04f, .1f, 2, 6), // Pickup
-            D(AudioRecipe.Noise, .16f, 150, 150, .18f, .8f, .04f, .05f, .08f, 2, 7), // WeaponFire (legacy)
-            D(AudioRecipe.Noise, .12f, 85, 85, .25f, .75f, .05f, .06f, .14f, 2, 8), // Impact (light)
-            D(AudioRecipe.Noise, .1f, 190, 190, .12f, .3f, .06f, .08f, .32f, 1, 11), // TireMat
-            D(AudioRecipe.Noise, .11f, 125, 125, .14f, .3f, .06f, .08f, .32f, 1, 12), // TireWood
-            D(AudioRecipe.Noise, .12f, 65, 65, .1f, .25f, .06f, .08f, .32f, 1, 13), // TireFoam
-            D(AudioRecipe.Noise, .1f, 240, 240, .11f, .28f, .06f, .08f, .32f, 1, 14), // TireCardboard
-            D(AudioRecipe.Tone, .08f, 780, 420, .1f, .25f, .05f, .08f, .32f, 1, 15), // TireMetal
-            D(AudioRecipe.Noise, .11f, 310, 310, .12f, .3f, .06f, .08f, .32f, 1, 16), // TireRubber
-            D(AudioRecipe.Tone, .12f, 580, 960, .13f, .4f, .05f, .06f, .1f, 1, 17), // SkidStart
-            D(AudioRecipe.Noise, .14f, 850, 850, .12f, .35f, .06f, .08f, .22f, 1, 18), // SkidScrub
-            D(AudioRecipe.Tone, .1f, 720, 340, .1f, .3f, .05f, .06f, .1f, 1, 19), // SkidEnd
-            D(AudioRecipe.Noise, .22f, 48, 48, .28f, 1, .04f, .04f, .14f, 3, 20), // HeavyImpact
-            D(AudioRecipe.Weapon, .23f, 600, 2180, .2f, .85f, .04f, .04f, .08f, 2, 21), // BoltLaunch
+            D(AudioRecipe.Weapon, .24f, 712, 1068, .18f, .9f, .02f, .04f, .1f, 2, 6), // Pickup
+            D(AudioRecipe.Mechanical, .16f, 162, 286, .24f, .38f, .04f, .08f, .42f, 1, 7), // MotorLoad
+            D(AudioRecipe.Mechanical, .13f, 208, 122, .3f, .78f, .08f, .08f, .14f, 2, 8), // Impact
+            D(AudioRecipe.Mechanical, .23f, 170, 170, .18f, .33f, .08f, .09f, .22f, 1, 11), // TireMat
+            D(AudioRecipe.Mechanical, .23f, 144, 144, .19f, .34f, .08f, .09f, .22f, 1, 12), // TireWood
+            D(AudioRecipe.Mechanical, .24f, 86, 86, .16f, .31f, .08f, .09f, .22f, 1, 13), // TireFoam
+            D(AudioRecipe.Mechanical, .24f, 285, 285, .17f, .31f, .08f, .09f, .22f, 1, 14), // TireCardboard
+            D(AudioRecipe.Mechanical, .23f, 615, 615, .17f, .32f, .08f, .09f, .22f, 1, 15), // TireMetal
+            D(AudioRecipe.Mechanical, .24f, 231, 231, .17f, .33f, .08f, .09f, .22f, 1, 16), // TireRubber
+            D(AudioRecipe.Mechanical, .24f, 612, 675, .27f, .52f, .06f, .08f, .17f, 1, 18), // SkidScrub
+            D(AudioRecipe.Mechanical, .24f, 165, 72, .3f, 1, .055f, .06f, .14f, 3, 20), // HeavyImpact
+            D(AudioRecipe.Weapon, .26f, 345, 1140, .27f, .87f, .07f, .05f, .08f, 2, 21), // BoltLaunch
             D(AudioRecipe.Weapon, .19f, 430, 115, .22f, .9f, .04f, .04f, .1f, 2, 22), // BoltHit
             D(AudioRecipe.Weapon, .21f, 335, 126, .17f, .75f, .04f, .04f, .1f, 2, 23), // OilDrop
             D(AudioRecipe.Weapon, .27f, 280, 92, .16f, .8f, .05f, .05f, .12f, 2, 24), // OilHit
             D(AudioRecipe.HarmonicTone, .32f, 340, 1020, .18f, .95f, .02f, .03f, .3f, 3, 25), // Recovery
-            D(AudioRecipe.Noise, .32f, 135, 135, .08f, .18f, .08f, .1f, 8f, 0, 26), // ClubAmbience
+            D(AudioRecipe.Ambience, .44f, 0, 0, .2f, .2f, .06f, .08f, 8f, 0, 26), // Workshop ambience
             D(AudioRecipe.Weapon, .16f, 820, 1450, .22f, .85f, .045f, .035f, .08f, 2, 27), // SpinnerLaunch
             D(AudioRecipe.Weapon, .11f, 1480, 660, .28f, .8f, .1f, .05f, .045f, 2, 28), // SpinnerBounce
             D(AudioRecipe.Weapon, .30f, 245, 1920, .23f, .86f, .04f, .04f, .12f, 2, 29), // BatteryActivate
@@ -77,19 +77,56 @@ namespace AudioPresentation
             D(AudioRecipe.Weapon, .16f, 270, 115, .26f, .84f, .05f, .04f, .09f, 2, 31), // NoodleHit
             D(AudioRecipe.Weapon, .13f, 405, 210, .15f, .46f, .05f, .04f, .1f, 2, 32), // DecoyDrop
             D(AudioRecipe.Weapon, .18f, 320, 135, .23f, .87f, .05f, .04f, .1f, 2, 33), // DecoyBurst
-            D(AudioRecipe.Noise, .18f, 95, 95, .21f, .62f, .07f, .06f, .18f, 2, 34), // Landing
-            D(AudioRecipe.Noise, .17f, 1260, 1260, .12f, .5f, .12f, .07f, .16f, 1, 35), // WallScrape
+            D(AudioRecipe.Mechanical, .22f, 161, 82, .3f, .68f, .08f, .07f, .17f, 2, 34), // Landing
+            D(AudioRecipe.Mechanical, .19f, 960, 568, .24f, .51f, .11f, .09f, .14f, 1, 35), // WallScrape
             D(AudioRecipe.Ambience, .5f, 0, 0, .29f, .26f, .03f, .08f, 6f, 0, 36), // Rooftop wind and city rumble
             D(AudioRecipe.Ambience, .5f, 0, 0, .28f, .24f, .02f, .07f, 6f, 0, 37), // Market refrigeration
             D(AudioRecipe.Ambience, .5f, 0, 0, .29f, .27f, .05f, .09f, 6f, 0, 38), // Patio breeze and crockery
             D(AudioRecipe.Ambience, .5f, 0, 0, .26f, .22f, .07f, .08f, 6f, 0, 39), // Forest wind and birds
-            D(AudioRecipe.HarmonicTone, .25f, 750, 1110, .16f, .7f, 0, 0, .2f, 3, 40) // FinalLap
+            D(AudioRecipe.HarmonicTone, .25f, 750, 1110, .16f, .7f, 0, 0, .2f, 3, 40), // FinalLap
+            D(AudioRecipe.Engine, .5f, 94, 94, .12f, 1, 0, 0, 0, 1, 41), // BuggyMotor
+            D(AudioRecipe.Engine, .5f, 62, 62, .12f, 1, 0, 0, 0, 1, 42), // TruckMotor
+            D(AudioRecipe.Engine, .5f, 86, 86, .12f, 1, 0, 0, 0, 1, 43), // DriftMotor
+            D(AudioRecipe.Mechanical, .14f, 257, 174, .25f, .43f, .05f, .07f, .38f, 1, 44), // MotorBrake
+            D(AudioRecipe.Mechanical, .19f, 294, 277, .28f, .50f, .075f, .08f, .14f, 1, 45), // BrakeScrub
+            D(AudioRecipe.Mechanical, .14f, 240, 146, .29f, .38f, .12f, .07f, .21f, 1, 46), // Suspension
+            D(AudioRecipe.Mechanical, .23f, 155, 155, .14f, .3f, .08f, .09f, .22f, 0, 47) // TireNeutral
         };
 
         private static AudioCueDefinition D(AudioRecipe recipe, float duration, float start, float end,
             float amplitude, float gain, float pitch, float gainVariation, float cooldown, int priority, uint seed) =>
             new(recipe, duration, start, end, amplitude, gain, pitch, gainVariation, cooldown, priority,
                 0x51F15EEDu + seed * 7919u);
+
+        public static AudioCueId Motor(VehicleFamilyId family) => family switch
+        {
+            VehicleFamilyId.Buggy => AudioCueId.BuggyMotor,
+            VehicleFamilyId.RcTruck => AudioCueId.TruckMotor,
+            VehicleFamilyId.Drift => AudioCueId.DriftMotor,
+            _ => AudioCueId.Engine
+        };
+
+        internal static RaceSfxBus Bus(AudioCueId cue) => cue switch
+        {
+            AudioCueId.Engine or AudioCueId.BuggyMotor or AudioCueId.TruckMotor or AudioCueId.DriftMotor or
+                AudioCueId.MotorLoad or AudioCueId.MotorBrake => RaceSfxBus.Motor,
+            AudioCueId.TireMat or AudioCueId.TireWood or AudioCueId.TireFoam or AudioCueId.TireCardboard or
+                AudioCueId.TireMetal or AudioCueId.TireRubber or AudioCueId.TireNeutral or
+                AudioCueId.SkidScrub or AudioCueId.BrakeScrub => RaceSfxBus.Tires,
+            AudioCueId.Impact or AudioCueId.HeavyImpact or AudioCueId.Landing or AudioCueId.Suspension or
+                AudioCueId.WallScrape => RaceSfxBus.Impacts,
+            AudioCueId.BoltLaunch or AudioCueId.BoltHit or AudioCueId.OilDrop or AudioCueId.OilHit or
+                AudioCueId.SpinnerLaunch or AudioCueId.SpinnerBounce or AudioCueId.BatteryActivate or
+                AudioCueId.NoodleDeploy or AudioCueId.NoodleHit or AudioCueId.DecoyDrop or AudioCueId.DecoyBurst => RaceSfxBus.Weapons,
+            _ => RaceSfxBus.Other
+        };
+
+        internal static bool HasAlternate(AudioCueId cue) => cue is
+            AudioCueId.Impact or AudioCueId.HeavyImpact or AudioCueId.Landing or AudioCueId.WallScrape or
+            AudioCueId.MotorLoad or AudioCueId.MotorBrake or AudioCueId.BoltLaunch or
+            AudioCueId.SkidScrub or AudioCueId.BrakeScrub or AudioCueId.Suspension or
+            AudioCueId.TireMat or AudioCueId.TireWood or AudioCueId.TireFoam or AudioCueId.TireCardboard or
+            AudioCueId.TireMetal or AudioCueId.TireRubber or AudioCueId.TireNeutral;
 
         public static AudioCueId WeaponLaunch(WeaponKind kind) => kind switch
         {

@@ -9,6 +9,8 @@ namespace Presentation
     [DisallowMultipleComponent]
     public sealed class TrackAtmosphere : MonoBehaviour
     {
+        internal enum InkReflectionStyle { OpenSky, CeilingStrips }
+
         [SerializeField] internal Vector3 sunEuler = new(45f, -30f, 0f);
         [SerializeField] internal Color sunColor = Color.white;
         [SerializeField, Min(0f)] internal float sunIntensity = 1.35f;
@@ -20,6 +22,10 @@ namespace Presentation
         [SerializeField, Min(0f)] internal float hazeEnd = 150f;
         [SerializeField] internal VenueAmbience ambience;
         [SerializeField] private Light[] inkFillFixtures;
+        [Header("Ink Lighting")]
+        [SerializeField, Range(0f, 1f)] internal float inkShadowTintStrength = .4f;
+        [SerializeField, Range(0f, 1f)] internal float inkReflectionStrength = .26f;
+        [SerializeField] internal InkReflectionStyle inkReflectionStyle;
         internal Light[] InkFillFixtures => inkFillFixtures;
     }
 
@@ -30,6 +36,10 @@ namespace Presentation
         private static readonly int HasFill = Shader.PropertyToID("_VenueInkHasFill");
         private static readonly int FillPositions = Shader.PropertyToID("_VenueInkFillPositions");
         private static readonly int FillColors = Shader.PropertyToID("_VenueInkFillColors");
+        private static readonly int SkyTone = Shader.PropertyToID("_VenueInkSkyTone");
+        private static readonly int GroundTone = Shader.PropertyToID("_VenueInkGroundTone");
+        private static readonly int ReflectionTone = Shader.PropertyToID("_VenueInkReflectionTone");
+        private static readonly int ReflectionStyle = Shader.PropertyToID("_VenueInkReflectionStyle");
         private readonly Vector4[] fillPositions = new Vector4[FixtureBudget];
         private readonly Vector4[] fillColors = new Vector4[FixtureBudget];
         private readonly Scene scene;
@@ -92,6 +102,32 @@ namespace Presentation
             RenderSettings.fogStartDistance = atmosphere != null ? atmosphere.hazeStart : fogStart;
             RenderSettings.fogEndDistance = atmosphere != null ? atmosphere.hazeEnd : fogEnd;
             ApplyInkFixtureFill(atmosphere != null ? atmosphere.InkFillFixtures : null);
+            ApplyInkLighting(atmosphere);
+        }
+
+        private static void ApplyInkLighting(TrackAtmosphere atmosphere)
+        {
+            if (atmosphere == null)
+            {
+                Shader.SetGlobalVector(SkyTone, Vector4.zero);
+                Shader.SetGlobalVector(GroundTone, Vector4.zero);
+                Shader.SetGlobalVector(ReflectionTone, Vector4.zero);
+                Shader.SetGlobalFloat(ReflectionStyle, 0f);
+                return;
+            }
+
+            Shader.SetGlobalVector(SkyTone, InkChroma(atmosphere.ambientSky, atmosphere.inkShadowTintStrength));
+            Shader.SetGlobalVector(GroundTone, InkChroma(atmosphere.ambientGround, 0f));
+            Color reflection = Color.Lerp(atmosphere.ambientSky, atmosphere.sunColor, .32f);
+            Shader.SetGlobalVector(ReflectionTone, InkChroma(reflection, atmosphere.inkReflectionStrength));
+            Shader.SetGlobalFloat(ReflectionStyle, (float)atmosphere.inkReflectionStyle);
+        }
+
+        private static Vector4 InkChroma(Color color, float strength)
+        {
+            Color tone = color.linear;
+            float peak = Mathf.Max(.14f, Mathf.Max(tone.r, Mathf.Max(tone.g, tone.b)));
+            return new Vector4(tone.r / peak, tone.g / peak, tone.b / peak, strength);
         }
 
         private void ApplyInkFixtureFill(Light[] fixtures)

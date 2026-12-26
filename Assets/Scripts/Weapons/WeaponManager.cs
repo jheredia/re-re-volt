@@ -335,7 +335,8 @@ namespace Weapons
             LiveCombatWeapon weapon = weaponObject.AddComponent<LiveCombatWeapon>();
             weapon.Initialize(this, player, kind, launch, oilLifetime, oilRadius, oilArmingDelay, oilShooterGrace);
             liveWeapons.Add(weapon);
-            weapon.SetMotionPart(Art.BuildLive(weapon.transform, kind, oilRadius));
+            Transform motionPart = Art.BuildLive(weapon.transform, kind, oilRadius, out Transform detail);
+            weapon.SetMotionParts(motionPart, detail);
             if (launch.Flight != null || weapon.IsAttachment)
                 weaponObject.AddComponent<NearCameraPresentationOccludable>()
                     .Configure(NearCameraOcclusionKind.CombatOrPickup, player.Vehicle.transform);

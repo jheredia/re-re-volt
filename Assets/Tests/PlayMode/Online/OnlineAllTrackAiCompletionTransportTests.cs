@@ -38,7 +38,10 @@ namespace ReReVolt.Tests.Online
         [UnityTest]
         public IEnumerator MarketBotFinishesMixedPeerRace() => ValidateTrack(TrackCatalog.MarketAislesId);
 
-        private IEnumerator ValidateTrack(string trackId)
+        [UnityTest]
+        public IEnumerator ReversePatioBotFinishesMixedPeerRace() => ValidateTrack(TrackCatalog.PatioSweepId + "-reverse", 1);
+
+        private IEnumerator ValidateTrack(string trackId, int lapOverride = 0)
         {
             Time.timeScale = 1f;
             InputSystem.AddDevice<Keyboard>();
@@ -80,6 +83,11 @@ namespace ReReVolt.Tests.Online
 
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.SelectTrack, TrackId = trackId });
             Assert.That(hostLobby.LastError, Is.EqualTo(OnlineError.None));
+            if (lapOverride > 0)
+            {
+                hostLobby.Submit(new LobbyCommand { Action = LobbyAction.SetLaps, LapOverride = lapOverride });
+                Assert.That(hostLobby.LastError, Is.EqualTo(OnlineError.None));
+            }
             hostLobby.Submit(new LobbyCommand { Action = LobbyAction.SetBots, BotCount = 1 });
             Assert.That(hostLobby.LastError, Is.EqualTo(OnlineError.None));
             deadline = Time.realtimeSinceStartup + 5f;
@@ -129,6 +137,7 @@ namespace ReReVolt.Tests.Online
             }
             Assert.That(world, Is.Not.Null);
             Assert.That(world.RacerCount, Is.EqualTo(3));
+            if (lapOverride > 0) Assert.That(world.Race.TotalLaps, Is.EqualTo(lapOverride));
             AIDriverController[] drivers = world.GetComponentsInChildren<AIDriverController>(true);
             Assert.That(drivers, Has.Length.EqualTo(1));
             AIDriverController driver = drivers[0];
@@ -166,15 +175,13 @@ namespace ReReVolt.Tests.Online
 
             // Park finished humans on the venue apron, away from the bot's racing
             // line. Only the bot's progress must come from physical triggers.
-            Collider venue = FindVenueGround(world);
-            Assert.That(venue, Is.Not.Null, trackId + " needs an apron for parked humans.");
-            Bounds bounds = venue.bounds;
             Assert.That(world.TryGetVehicle(hostHuman, out VehicleController hostCar), Is.True);
             Assert.That(world.TryGetVehicle(clientHuman, out VehicleController clientCar), Is.True);
-            hostCar.Teleport(new Pose(new Vector3(bounds.max.x - 2f, bounds.max.y + .65f,
-                bounds.max.z - 2f), Quaternion.identity));
-            clientCar.Teleport(new Pose(new Vector3(bounds.max.x - 5f, bounds.max.y + .65f,
-                bounds.max.z - 2f), Quaternion.identity));
+            hostCar.GetComponent<Rigidbody>().detectCollisions = false;
+            clientCar.GetComponent<Rigidbody>().detectCollisions = false;
+            // Isolate the driven lap from the parked peers without depending on venue scenery.
+            hostCar.GetComponent<Rigidbody>().isKinematic = true;
+            clientCar.GetComponent<Rigidbody>().isKinematic = true;
             Physics.SyncTransforms();
             for (int lap = 0; lap < world.Race.TotalLaps; lap++)
                 for (int checkpoint = 0; checkpoint < world.Race.CheckpointCount; checkpoint++)
@@ -252,14 +259,6 @@ namespace ReReVolt.Tests.Online
             foreach (LobbyRacer racer in snapshot.Racers)
                 if (racer.Id == racerId) return racer.Ready;
             return false;
-        }
-
-        private static Collider FindVenueGround(OnlineRaceHostWorld world)
-        {
-            foreach (Transform child in world.GetComponentsInChildren<Transform>(true))
-                if (child.name == "VenueGround" || child.name == "Workbench Surface")
-                    return child.GetComponent<Collider>();
-            return null;
         }
 
         private static DrivingRacerState FindState(DrivingWorldSnapshot snapshot, uint racerId)

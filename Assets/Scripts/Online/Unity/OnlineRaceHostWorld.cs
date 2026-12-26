@@ -25,17 +25,24 @@ namespace ReReVolt.Online.Unity
             public VehicleRecovery Recovery;
             public AIDriverController Bot;
             public RacerState Progress;
+            public Renderer[] Renderers;
             public ulong AcknowledgedInput;
             public uint RecoveryRevision;
             public Action RecoveryHandler;
         }
         private readonly List<Racer> racers = new List<Racer>(4);
         private OnlineHostPickup[] pickups = Array.Empty<OnlineHostPickup>();
+        private TrackSlalomPole[] slalomPoles = Array.Empty<TrackSlalomPole>();
+        private TrackFoamChicaneBlock[] foamBlocks = Array.Empty<TrackFoamChicaneBlock>();
+        private TrackTeeterBridge[] teeterBridges = Array.Empty<TrackTeeterBridge>();
         private OnlineLobbyAuthority authority;
         private OnlineInputAuthority input;
         private LobbySnapshot roster;
         private ITrackRuntime track;
+        private VisualStyleController visualStyle;
         internal GameObject TrackPresentationRoot => track?.Root;
+        internal LayerMask DrivableMask => track == null ? default : track.DrivableMask;
+        internal CameraCourseGuide CaptureCameraCourse() => CameraCourseGuide.Capture(track, Race.RaceFormat);
         private GameObject content;
         private ulong tick, snapshotSequence;
         private int countdown = 3;
@@ -51,16 +58,18 @@ namespace ReReVolt.Online.Unity
 
         /// <summary>The host must first validate Start and lock the roster in Countdown.</summary>
         public void Initialize(OnlineLobbyAuthority lobby, VisualStyleController style = null,
-            SceneAuthoredTrackPreload preload = null, Func<int, WeaponKind> drawPickup = null)
+            SceneAuthoredTrackPreload preload = null, Func<int, WeaponKind> drawPickup = null,
+            PresentationResponseLevel vehicleMotion = PresentationResponseLevel.Full, TrackDefinition trackDefinition = null)
         {
             if (initialized || content != null) throw new InvalidOperationException("This world already owns a round.");
             if (lobby == null || lobby.Phase != OnlinePhase.Countdown || lobby.Round == 0)
                 throw new ArgumentException("A host-authorized countdown is required.", nameof(lobby));
             authority = lobby;
+            visualStyle = style;
             roster = lobby.Snapshot();
             try
             {
-                if (!TrackCatalog.TryGet(roster.TrackId, out TrackDefinition definition) || !definition.IsAvailable)
+                if (!OnlineLobbyProtocol.TryResolveRoundTrack(roster, trackDefinition, out TrackDefinition definition))
                     throw new InvalidOperationException("The selected track is unavailable.");
                 content = new GameObject("Online Host Round " + roster.Round);
                 content.transform.SetParent(transform, false);
@@ -70,9 +79,19 @@ namespace ReReVolt.Online.Unity
                     throw new InvalidOperationException("Online race rules rejected track configuration.");
                 track = definition.IsSceneAuthored
                     ? (preload ?? throw new InvalidOperationException("Authored online track was not preloaded."))
-                        .Bind(definition.Id, Race, style, SceneTrackMode.Authoritative)
-                    : new TrackSession(TrackCatalog.Entries, roster.TrackId)
+                        .Bind(definition.BaseTrackId ?? definition.Id, Race, style, SceneTrackMode.Authoritative,
+                            definition.IsReversed)
+                    : new TrackSession(new[] { definition }, roster.TrackId)
                         .BuildSelected(Race, content.transform, style);
+                slalomPoles = track.Root.GetComponentsInChildren<TrackSlalomPole>(true);
+                if (slalomPoles.Length > DrivingWorldSnapshot.MaximumSlalomPoles)
+                    throw new InvalidOperationException("The online track exceeds the slalom pole limit.");
+                foamBlocks = track.Root.GetComponentsInChildren<TrackFoamChicaneBlock>(true);
+                if (foamBlocks.Length > DrivingWorldSnapshot.MaximumFoamBlocks)
+                    throw new InvalidOperationException("The online track exceeds the movable foam block limit.");
+                teeterBridges = track.Root.GetComponentsInChildren<TrackTeeterBridge>(true);
+                if (teeterBridges.Length > DrivingWorldSnapshot.MaximumTeeterBridges)
+                    throw new InvalidOperationException("The online track exceeds the teeter bridge limit.");
                 if (track.Grid == null || track.Grid.Length < roster.Racers.Length || track.Checkpoints == null ||
                     track.Checkpoints.Length != definition.OrderedCheckpointCount)
                     throw new InvalidOperationException("Online track runtime is incomplete.");
@@ -80,9 +99,16 @@ namespace ReReVolt.Online.Unity
                     !Race.TryReconfigureIdleRace(roster.LapOverride, definition.OrderedCheckpointCount, definition.RaceFormat))
                     throw new InvalidOperationException("Online race rules rejected the host's lap selection.");
                 VehicleRecovery.ConfigureTrackFallRecovery(Race, track);
+                Race.ConfigureTrackProgress(track.Root);
                 var checkpoints = new Transform[track.Checkpoints.Length];
                 for (int i = 0; i < checkpoints.Length; i++) checkpoints[i] = track.Checkpoints[i].transform;
-                for (int i = 0; i < roster.Racers.Length; i++) CreateRacer(roster.Racers[i], i, checkpoints);
+                int botIndex = 0;
+                for (int i = 0; i < roster.Racers.Length; i++)
+                {
+                    LobbyRacer identity = roster.Racers[i];
+                    CreateRacer(identity, i, checkpoints, vehicleMotion, botIndex);
+                    if (identity.Bot) botIndex++;
+                }
                 if (track.PickupPositions == null)
                     throw new InvalidOperationException("Online track pickup sites are missing.");
                 pickups = new OnlineHostPickup[track.PickupPositions.Count];
@@ -108,7 +134,8 @@ namespace ReReVolt.Online.Unity
             catch { Shutdown(); throw; }
         }
 
-        private void CreateRacer(LobbyRacer identity, int gridIndex, Transform[] checkpoints)
+        private void CreateRacer(LobbyRacer identity, int gridIndex, Transform[] checkpoints,
+            PresentationResponseLevel motion, int botIndex)
         {
             Transform grid = track.Grid[gridIndex];
             Pose pose = new Pose(grid.position, grid.rotation);
@@ -128,11 +155,23 @@ namespace ReReVolt.Online.Unity
             racer.Progress = Race.RegisterRacer("online-" + identity.Id, car,
                 identity.Bot ? "AI " + identity.Id : "RACER " + identity.Id, !identity.Bot, identity.Bot ? -1 : gridIndex);
             if (racer.Progress == null) throw new InvalidOperationException("Online racer registration failed.");
+            VehicleFamilyVisual visual = car.GetComponent<VehicleFamilyVisual>();
+            visual.BindRaceWear(Race, racer.Progress);
+            visual.SetMotionLevel(motion);
+            if (visualStyle != null)
+            {
+                racer.Renderers = car.GetComponentsInChildren<Renderer>(true);
+                foreach (Renderer renderer in racer.Renderers)
+                    visualStyle.RegisterRenderer(renderer, renderer is MeshRenderer,
+                        outlineWidth: PrototypeVehicleFactory.InkOutlineWidth);
+            }
             if (identity.Bot)
             {
                 racer.Bot = car.AddComponent<AIDriverController>();
                 float lane = AIDrivingPolicy.CalculateSpawnLaneOffset(pose.position, checkpoints[0].position, checkpoints[0].right);
-                racer.Bot.Initialize(Race, racer.Progress, checkpoints, racer.Recovery, track.DrivableMask, lane);
+                ulong seed = roster.Epoch ^ ((ulong)roster.Round << 32);
+                racer.Bot.Initialize(Race, racer.Progress, checkpoints, racer.Recovery, track.DrivableMask, lane,
+                    AIDriverController.BranchTemperamentForBot(botIndex), seed);
             }
         }
 
@@ -190,7 +229,7 @@ namespace ReReVolt.Online.Unity
             for (int i = 0; i < racers.Count; i++)
             {
                 var racer = racers[i];
-                Vector3 p = racer.Body.position, v = racer.Body.linearVelocity, a = racer.Body.angularVelocity;
+                Vector3 p = racer.Body.position, v = racer.Vehicle.PresentationVelocity, a = racer.Body.angularVelocity;
                 Quaternion q = racer.Body.rotation;
                 int tireScrubDepth = 0;
                 if (Race.RaceRunning && !racer.Progress.IsFinished && racer.Vehicle.HasTireScrub &&
@@ -207,6 +246,7 @@ namespace ReReVolt.Online.Unity
                     CompletedLaps = racer.Progress.CompletedLaps, NextCheckpoint = racer.Progress.NextCheckpointIndex,
                     PositionInRace = racer.Progress.CurrentPosition, FinishPosition = racer.Progress.FinishPosition,
                     FinishTime = racer.Progress.FinishTime, AcknowledgedInput = racer.AcknowledgedInput,
+                    Split = DrivingRacerState.PackTimingSplit(racer.Progress.TimingSplitLap, racer.Progress.TimingSplitSeconds),
                     RecoveryRevision = racer.RecoveryRevision,
                     HeldWeapon = CombatInventory.HeldWeapon(racer.Id)
                 };
@@ -215,11 +255,20 @@ namespace ReReVolt.Online.Unity
             for (int i = 0; i < pickupStates.Length; i++)
                 pickupStates[i] = new DrivingPickupState { Index = i,
                     Available = Race.RaceRunning && CombatInventory.IsPickupAvailable(i, elapsed) };
+            int[] poleBends = slalomPoles.Length == 0 ? null : new int[slalomPoles.Length];
+            for (int i = 0; i < slalomPoles.Length; i++) poleBends[i] = slalomPoles[i].PackedBend;
+            int[] teeterAngles = teeterBridges.Length == 0 ? null : new int[teeterBridges.Length];
+            for (int i = 0; i < teeterBridges.Length; i++)
+                teeterAngles[i] = Mathf.Clamp(Mathf.RoundToInt(teeterBridges[i].Tilt * 10f),
+                    -DrivingWorldSnapshot.MaximumTeeterAngleTenths, DrivingWorldSnapshot.MaximumTeeterAngleTenths);
             return new DrivingWorldSnapshot
             {
                 Epoch = roster.Epoch, Round = roster.Round, Sequence = ++snapshotSequence, Tick = tick,
                 TrackId = roster.TrackId, Elapsed = elapsed, Racers = states,
                 Pickups = pickupStates, Weapons = Combat.CaptureWeapons(), CombatEvents = Combat.CaptureEvents(),
+                SlalomPoleBends = poleBends,
+                FoamBlockPoses = CaptureFoamBlockPoses(),
+                TeeterAngles = teeterAngles,
                 Phase = Race.CurrentState == RaceManager.RaceState.Countdown ? DrivingPhase.Countdown :
                     Race.CurrentState == RaceManager.RaceState.Finished ? DrivingPhase.Results : DrivingPhase.Racing,
                 Countdown = Race.CurrentState == RaceManager.RaceState.Countdown ? countdown : 0
@@ -295,6 +344,27 @@ namespace ReReVolt.Online.Unity
             return true;
         }
 
+        private int[] CaptureFoamBlockPoses()
+        {
+            if (foamBlocks.Length == 0) return null;
+            var poses = new int[foamBlocks.Length * DrivingWorldSnapshot.FoamBlockPoseSize];
+            for (int i = 0; i < foamBlocks.Length; i++)
+            {
+                int offset = i * DrivingWorldSnapshot.FoamBlockPoseSize;
+                Vector3 displacement = foamBlocks[i].Displacement;
+                Vector3 angles = foamBlocks[i].Rotation.eulerAngles;
+                poses[offset] = PackOffset(displacement.x);
+                poses[offset + 1] = PackOffset(displacement.y);
+                poses[offset + 2] = PackOffset(displacement.z);
+                poses[offset + 3] = PackAngle(angles.x) | (PackAngle(angles.y) << 8) | (PackAngle(angles.z) << 16);
+            }
+            return poses;
+
+            static int PackOffset(float meters) => Mathf.RoundToInt(Mathf.Clamp(meters * 100f,
+                -DrivingWorldSnapshot.MaximumFoamBlockOffsetCm, DrivingWorldSnapshot.MaximumFoamBlockOffsetCm));
+            static int PackAngle(float degrees) => Mathf.RoundToInt(degrees * (256f / 360f)) & 255;
+        }
+
         private static float BoundedTelemetry(float value, float maximum) =>
             float.IsNaN(value) || float.IsInfinity(value) ? 0f : Mathf.Clamp(value, 0f, maximum);
 
@@ -346,8 +416,11 @@ namespace ReReVolt.Online.Unity
             {
                 if (racer.Recovery != null) racer.Recovery.Recovered -= racer.RecoveryHandler;
                 if (racer.Vehicle != null) racer.Vehicle.SetInputEnabled(false);
+                if (visualStyle != null && racer.Renderers != null)
+                    foreach (Renderer renderer in racer.Renderers) visualStyle.UnregisterRenderer(renderer);
             }
             racers.Clear();
+            visualStyle = null;
             for (int i = 0; i < pickups.Length; i++) pickups[i] = null;
             CombatInventory?.Clear();
             CombatInventory = null;
@@ -359,6 +432,9 @@ namespace ReReVolt.Online.Unity
             track?.Dispose();
             bool rootStillOwned = track != null && track.Root != null;
             track = null;
+            slalomPoles = Array.Empty<TrackSlalomPole>();
+            foamBlocks = Array.Empty<TrackFoamChicaneBlock>();
+            teeterBridges = Array.Empty<TrackTeeterBridge>();
             if (rootStillOwned && trackRoot != null) Release(trackRoot);
             if (content != null) { content.SetActive(false); Release(content); }
             content = null; Race = null; input = null;

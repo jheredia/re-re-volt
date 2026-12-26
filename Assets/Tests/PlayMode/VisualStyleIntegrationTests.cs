@@ -138,6 +138,26 @@ namespace Tests.PlayMode
         }
 
         [Test]
+        public void FullInkKeepsCutoutThresholdWithoutAnOpaqueHull()
+        {
+            sourceA.SetFloat("_AlphaClip", 1f);
+            sourceA.SetFloat("_Cutoff", .3f);
+            Renderer renderer = CreateRenderer("Cutout", sourceA);
+            controller.RegisterRenderer(renderer, true);
+            controller.SetMode(VisualStyleMode.FullInk);
+
+            Material ink = renderer.sharedMaterial;
+            Assert.That(ink.shader.name, Is.EqualTo("ReReVolt/InkLit"));
+            Assert.That(ink.GetFloat("_AlphaClip"), Is.EqualTo(1f));
+            Assert.That(ink.GetFloat("_Cutoff"), Is.EqualTo(.3f).Within(.001f));
+            Assert.That(ink.GetTag("RenderType", false), Is.EqualTo("TransparentCutout"));
+            Assert.That(controller.OutlineObjectCount, Is.Zero);
+
+            controller.SetMode(VisualStyleMode.Clean3D);
+            Assert.That(renderer.sharedMaterial, Is.SameAs(sourceA));
+        }
+
+        [Test]
         public void IdenticalUpdatesAreNoOpAndMultiMaterialOrderRemainsExact()
         {
             Renderer renderer = CreateMultiMaterialRenderer("Multi", sourceA, sourceB);

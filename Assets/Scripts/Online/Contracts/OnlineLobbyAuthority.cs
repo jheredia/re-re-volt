@@ -80,6 +80,7 @@ namespace ReReVolt.Online.Contracts
         private readonly Dictionary<uint, int> families = new Dictionary<uint, int>();
         private readonly Queue<LobbyChatLine> chat = new Queue<LobbyChatLine>(MaximumChatLines);
         private string track;
+        private string sharedTrack;
         private int lapOverride;
         // Keep existing wire IDs 2 (C) and 3 (D).
         private int handlingModel = 3;
@@ -192,7 +193,8 @@ namespace ReReVolt.Online.Contracts
                     return OnlineError.None;
                 case LobbyAction.SelectTrack:
                     if (authenticatedPeer != host) return OnlineError.NotHost;
-                    if (!tracks.Contains(command.TrackId ?? string.Empty)) return OnlineError.InvalidCommand;
+                    if (string.IsNullOrEmpty(command.TrackId) ||
+                        (command.TrackId != sharedTrack && !tracks.Contains(command.TrackId))) return OnlineError.InvalidCommand;
                     if (track == command.TrackId) return OnlineError.None;
                     track = command.TrackId;
                     lapOverride = 0;
@@ -235,7 +237,7 @@ namespace ReReVolt.Online.Contracts
                     if (Round == uint.MaxValue) return OnlineError.InvalidCommand;
                     roster.SetLocked(host, true, Epoch, roster.Revision);
                     Round++;
-                    Phase = requiresLoad(track) ? OnlinePhase.Loading : OnlinePhase.Countdown;
+                    Phase = track == sharedTrack || requiresLoad(track) ? OnlinePhase.Loading : OnlinePhase.Countdown;
                     Revision++;
                     return OnlineError.None;
                 default: return OnlineError.InvalidCommand;
@@ -243,6 +245,15 @@ namespace ReReVolt.Online.Contracts
         }
 
         // These are deliberately host-runtime methods, never deserialized client actions.
+        public bool TrySelectSharedTrack(string id)
+        {
+            if (Phase != OnlinePhase.Lobby || string.IsNullOrEmpty(id) || tracks.Contains(id)) return false;
+            sharedTrack = track = id;
+            lapOverride = 0;
+            Changed();
+            return true;
+        }
+
         public bool BeginCountdown()
         {
             if (Phase != OnlinePhase.Loading) return false;

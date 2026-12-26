@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "kitVersion": "kit-3",
   "localId": "7dccd51c7fd64d13b3e4b3810c426f7a",
   "name": "Upper Workshop Sprint",
@@ -247,5 +247,21 @@
       "checkpoint": true
     }
   ],
-  "props": []
+  "props": [
+    {
+      "id": "direction-sign-left",
+      "pieceId": 2,
+      "u": 0.62,
+      "v": -0.91,
+      "yaw": 0
+    },
+    {
+      "id": "direction-sign-straight",
+      "pieceId": 2,
+      "u": 0.62,
+      "v": 0.91,
+      "yaw": 0
+    }
+  ],
+  "timingSplitPieceId": 12
 }

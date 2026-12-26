@@ -19,7 +19,7 @@ namespace Presentation
     /// <summary>Routes the front end into the existing local race and Relay owners.</summary>
     public sealed class ClubMenuPresentation : MonoBehaviour
     {
-        private enum ScreenPage { Main, Multiplayer, Options, LocalLobby, Tracks, Cars }
+        private enum ScreenPage { Main, Multiplayer, Options, RaceSfx, LocalLobby, Tracks, Cars }
 
         private GameBootstrap game;
         private ClubMenuView view;
@@ -73,6 +73,11 @@ namespace Presentation
         {
             if (game == null || game.TrackEditor.IsOpen) return;
             bool online = Online?.IsOpen == true;
+            if (!online && Local.OwnsFinishCameraInput)
+            {
+                view?.Hide();
+                return;
+            }
             bool paused = !online && Local.IsManuallyPaused;
             if (!online && Local.HoldingResults) return;
             view ??= new ClubMenuView(previewStage);
@@ -217,7 +222,7 @@ namespace Presentation
         }
 
         private bool ShowsScreen => game != null && !game.TrackEditor.IsOpen && (Online?.IsOpen == true
-            ? Online.ShowsScreen : Local.IsManuallyPaused || (!Local.HoldingResults &&
+            ? Online.ShowsScreen : Local.IsManuallyPaused || (!Local.HoldingResults && !Local.FinishCameraActive &&
                 Race.CurrentState is RaceManager.RaceState.Idle or RaceManager.RaceState.Finished));
 
         private void OnGUI()
@@ -265,6 +270,8 @@ namespace Presentation
                     Local.SetPresentationResponseSettings(Local.CameraMotionSetting, Next(Local.VehicleMotionSetting)));
                 view.Button("vfx", new Rect(246, 263, 308, 34), "VFX Density  ·  " + Local.VfxDensitySetting, () =>
                     Local.SetVfxDensitySetting((VfxDensityLevel)(((int)Local.VfxDensitySetting + 1) % 3)));
+                view.Text(new Rect(246, 299, 308, 20), "HOLD C / LB   LOOK BACK", 13, Ink,
+                    alignment: TextAnchor.MiddleCenter);
                 view.Button("exit", new Rect(246, 322, 308, 36), exitLabel, device =>
                 {
                     if (OwnsSeat(HostSeat, device)) OpenQuitConfirmation();
@@ -299,6 +306,7 @@ namespace Presentation
                 case ScreenPage.Main: DrawMain(); break;
                 case ScreenPage.Multiplayer: DrawMultiplayer(); break;
                 case ScreenPage.Options: DrawOptions(); break;
+                case ScreenPage.RaceSfx: DrawRaceSfx(); break;
                 case ScreenPage.LocalLobby: DrawLobby(); break;
                 case ScreenPage.Tracks:
                     view.DrawTracks("local-tracks", solo ? "SINGLE PLAYER / TRACK" : "LOCAL SPLIT-SCREEN / TRACK",
@@ -379,13 +387,40 @@ namespace Presentation
                 SetMix(settings.MasterVolume, settings.MusicVolume, NextVolume(settings.EffectsVolume), settings.AmbienceVolume));
             view.Button("ambience", new Rect(414, 271, 308, 37), $"Ambience  ·  {settings.AmbienceVolume}%", () =>
                 SetMix(settings.MasterVolume, settings.MusicVolume, settings.EffectsVolume, NextVolume(settings.AmbienceVolume)));
-            view.Button("back", new Rect(78, 323, 644, 37), "Back", Back);
+            view.Button("back", new Rect(78, 323, 308, 37), "Back", Back);
+            view.Button("race-sfx", new Rect(414, 323, 308, 37), "Race SFX", () => ChangePage(ScreenPage.RaceSfx));
+            view.Footer("Change setting");
+        }
+
+        private void DrawRaceSfx()
+        {
+            view.ScreenPage("race-sfx", "RACE SFX", "OPTIONS");
+            DemoFlowPreferences settings = game.DemoPreferences;
+            view.Card(new Rect(223, 80, 354, 312), Cream);
+            view.Tape(new Rect(246, 73, 83, 14));
+            view.Button("motor", new Rect(246, 102, 308, 37), $"Motor  ·  {settings.MotorVolume}%", () =>
+                SetRaceSfxMix(NextVolume(settings.MotorVolume), settings.TiresVolume, settings.ImpactsVolume, settings.WeaponsVolume));
+            view.Button("tires", new Rect(246, 147, 308, 37), $"Tires  ·  {settings.TiresVolume}%", () =>
+                SetRaceSfxMix(settings.MotorVolume, NextVolume(settings.TiresVolume), settings.ImpactsVolume, settings.WeaponsVolume));
+            view.Button("impacts", new Rect(246, 192, 308, 37), $"Impacts  ·  {settings.ImpactsVolume}%", () =>
+                SetRaceSfxMix(settings.MotorVolume, settings.TiresVolume, NextVolume(settings.ImpactsVolume), settings.WeaponsVolume));
+            view.Button("weapons", new Rect(246, 237, 308, 37), $"Weapons  ·  {settings.WeaponsVolume}%", () =>
+                SetRaceSfxMix(settings.MotorVolume, settings.TiresVolume, settings.ImpactsVolume, NextVolume(settings.WeaponsVolume)));
+            view.Button("back", new Rect(246, 302, 308, 37), "Back", Back);
+            if (!string.IsNullOrEmpty(settings.RecoveryMessage))
+                view.Text(new Rect(246, 343, 308, 40), settings.RecoveryMessage, 12, Ink, wrap: true);
             view.Footer("Change setting");
         }
 
         private void SetMix(int master, int music, int effects, int ambience)
         {
             game.DemoPreferences.SetAudioMix(master, music, effects, ambience);
+            game.ApplyAudioMix();
+        }
+
+        private void SetRaceSfxMix(int motor, int tires, int impacts, int weapons)
+        {
+            game.DemoPreferences.SetRaceSfxMix(motor, tires, impacts, weapons);
             game.ApplyAudioMix();
         }
 
@@ -499,10 +534,19 @@ namespace Presentation
             view.ScreenPage("local-results", "RACE RESULTS", solo ? "SINGLE PLAYER" : "LOCAL SPLIT-SCREEN");
             view.Card(new Rect(151, 73, 498, 324), Cream);
             bool connected = !HasDisconnectedSeat() && Vehicles.Players.Count > 0;
-            view.Text(new Rect(175, 91, 450, 219), Local.ModalBodyText, 18, Ink, wrap: true,
+            if (!string.IsNullOrEmpty(Local.RaceWinner))
+                view.Text(new Rect(175, 87, 449, 34), "CLUB WINNER  ·  " + Local.RaceWinner, 24, Ink, bold: true);
+            view.Text(new Rect(175, 128, 450, 134), Local.ModalBodyText, 18, Ink, wrap: true,
                 alignment: TextAnchor.UpperLeft);
             view.Button("rematch", new Rect(175, 329, 208, 39), "Rematch", Local.StartRematch, connected);
             view.Button("back", new Rect(404, 329, 220, 39), solo ? "Back to Main Menu" : "Back to Lobby", ExitLocalRace, connected);
+            if (Local.CanOpenPhoto)
+            {
+                view.Button("highlight", new Rect(175, 281, 208, 35), "Finish Highlight",
+                    () => Local.StartFinishCamera(true), connected && Local.CanWatchHighlight);
+                view.Button("photo", new Rect(404, 281, 220, 35), "Photo Mode",
+                    () => Local.StartFinishCamera(false), connected);
+            }
             view.Footer();
         }
 
@@ -557,6 +601,7 @@ namespace Presentation
                 case ScreenPage.Main: return;
                 case ScreenPage.Options:
                 case ScreenPage.Multiplayer: ChangePage(ScreenPage.Main); break;
+                case ScreenPage.RaceSfx: ChangePage(ScreenPage.Options); break;
                 case ScreenPage.LocalLobby: LeaveLocal(); break;
                 case ScreenPage.Tracks:
                     if (solo) LeaveLocal();

@@ -21,6 +21,7 @@ PALETTE = {
     "Detail_BuggyChassis": (0.032, 0.034, 0.038),
     "Detail_BuggyMetal": (0.28, 0.31, 0.32),
     "Detail_BuggyShockSprings": (0.65, 0.32, 0.052),
+    "Detail_ReceiverWhip": (0.17, 0.20, 0.18),
     "Detail_BuggyLivery": (0.84, 0.86, 0.77),
     "Tire": (0.033, 0.036, 0.041),
     "WheelHub": (0.14, 0.16, 0.17),
@@ -177,7 +178,7 @@ def create_buggy():
                 coil.append(outer.lerp(inner, .16 + .67*t) +
                             .041 * (lateral*math.cos(angle) + cross*math.sin(angle)))
             tube("Detail_BuggyShockSprings", f"Coil spring {side} {axle}", coil, .007, 5)
-    tube("Detail_BuggyChassis", "Curved receiver antenna", [
+    tube("Detail_ReceiverWhip", "Curved receiver antenna", [
         (.185,.268,-.27), (.191,.401,-.295), (.203,.535,-.318), (.225,.634,-.367),
     ], .007, 6)
 

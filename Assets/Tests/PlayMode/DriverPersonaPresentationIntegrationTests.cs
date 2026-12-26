@@ -89,9 +89,12 @@ namespace Tests.PlayMode
             Assert.That(race.StartRace(), Is.True);
             Assert.That(race.CurrentState, Is.EqualTo(RaceManager.RaceState.Countdown));
             Assert.That(presentation.LobbyVisible, Is.False);
-            Assert.That(presentation.HudPortraitCount, Is.EqualTo(4));
             for (int i = 0; i < 4; i++)
-                Assert.That(FindRawImage($"HudPortrait_P{i + 1}").gameObject.activeInHierarchy, Is.True);
+            {
+                Transform plate = FindRect($"Player_{i + 1}_HUD").Find("WorkshopLabel");
+                Assert.That(plate.Find($"HudPortrait_P{i + 1}"), Is.Null);
+                Assert.That(plate.gameObject.activeInHierarchy, Is.True);
+            }
 
             race.ResetRace();
             yield return null;
@@ -119,7 +122,6 @@ namespace Tests.PlayMode
             Assert.That(atlas.GetTexture(DriverPortraitSheet.Neighbors), Is.SameAs(neighborsAtlas));
             Assert.That(presentation.PortraitAtlasAvailable, Is.False);
             Assert.That(presentation.LobbyPortraitCount, Is.Zero);
-            Assert.That(presentation.HudPortraitCount, Is.Zero);
             Assert.That(FindPortraits(), Is.Empty);
             Assert.That(FindText("PlayersAndControls"), Does.Contain("P1  KEYBOARD  MODEL D  READY  TOURING   MICA"));
             Assert.That(FindHudText(0), Does.Contain("MICA"));
@@ -181,35 +183,28 @@ namespace Tests.PlayMode
         {
             Assert.That(presentation.PortraitAtlasAvailable, Is.True);
             Assert.That(presentation.LobbyPortraitCount, Is.EqualTo(playerCount));
-            Assert.That(presentation.HudPortraitCount, Is.EqualTo(playerCount));
 
             for (int playerIndex = 0; playerIndex < playerCount; playerIndex++)
             {
                 DriverPersonaDefinition persona = DriverPersonaCatalog.GetForPlayerSlot(playerIndex);
                 RawImage lobbyPortrait = FindRawImage($"LobbyPortrait_P{playerIndex + 1}");
-                RawImage hudPortrait = FindRawImage($"HudPortrait_P{playerIndex + 1}");
                 Assert.That(lobbyPortrait.texture, Is.SameAs(foundersAtlas));
-                Assert.That(hudPortrait.texture, Is.SameAs(foundersAtlas));
                 Assert.That(lobbyPortrait.uvRect, Is.EqualTo(persona.PortraitUv));
-                Assert.That(hudPortrait.uvRect, Is.EqualTo(persona.PortraitUv));
                 Assert.That(lobbyPortrait.rectTransform.sizeDelta, Is.EqualTo(new Vector2(32f, 32f)));
-                Vector2 expectedPortraitSize = playerCount >= 3
-                    ? new Vector2(64f, 64f)
-                    : new Vector2(88f, 88f);
-                Assert.That(hudPortrait.rectTransform.sizeDelta, Is.EqualTo(expectedPortraitSize));
                 Assert.That(FindText("PlayersAndControls"), Does.Contain(persona.Callsign));
                 Assert.That(FindHudText(playerIndex), Does.Contain(persona.Callsign));
                 Assert.That(FindHudText(playerIndex), Does.Contain($"P{playerIndex + 1}"));
 
                 RectTransform viewport = FindRect($"Player_{playerIndex + 1}_HUD");
                 RectTransform badge = viewport.Find("WorkshopLabel").GetComponent<RectTransform>();
+                Assert.That(badge.Find($"HudPortrait_P{playerIndex + 1}"), Is.Null);
                 Viewport expected = LocalPlayerRules.GetViewport(playerCount, playerIndex);
                 Assert.That(viewport.anchorMin, Is.EqualTo(new Vector2(expected.X, expected.Y)));
                 Assert.That(viewport.anchorMax,
                     Is.EqualTo(new Vector2(expected.X + expected.Width, expected.Y + expected.Height)));
                 Vector2 expectedBadgeSize = playerCount >= 3
-                    ? new Vector2(420f, 88f)
-                    : new Vector2(540f, 108f);
+                    ? new Vector2(288f, 61f)
+                    : new Vector2(347f, 68f);
                 Assert.That(badge.sizeDelta, Is.EqualTo(expectedBadgeSize));
                 Assert.That(badge.anchoredPosition.x + badge.sizeDelta.x,
                     Is.LessThan(expected.Width * 1920f), "HUD badge must stay inside its viewport width.");
@@ -240,8 +235,8 @@ namespace Tests.PlayMode
 
             Assert.That(hudRootCount, Is.EqualTo(occupiedSlots.Length));
             Assert.That(lobbyPortraitCount, Is.EqualTo(occupiedSlots.Length));
-            Assert.That(hudPortraitCount, Is.EqualTo(occupiedSlots.Length));
-            Assert.That(allPortraits, Has.Length.EqualTo(occupiedSlots.Length * 2));
+            Assert.That(hudPortraitCount, Is.Zero);
+            Assert.That(allPortraits, Has.Length.EqualTo(occupiedSlots.Length));
 
             for (int slot = 0; slot < DriverPersonaCatalog.DefaultPlayerSlotCount; slot++)
             {
@@ -250,13 +245,11 @@ namespace Tests.PlayMode
                     Is.EqualTo(occupied ? 1 : 0));
                 Assert.That(CountNamed(allTransforms, $"LobbyPortrait_P{slot + 1}"),
                     Is.EqualTo(occupied ? 1 : 0));
-                Assert.That(CountNamed(allTransforms, $"HudPortrait_P{slot + 1}"),
-                    Is.EqualTo(occupied ? 1 : 0));
+                Assert.That(CountNamed(allTransforms, $"HudPortrait_P{slot + 1}"), Is.Zero);
                 if (!occupied) continue;
 
                 DriverPersonaDefinition persona = DriverPersonaCatalog.GetForPlayerSlot(slot);
                 Assert.That(FindRawImage($"LobbyPortrait_P{slot + 1}").uvRect, Is.EqualTo(persona.PortraitUv));
-                Assert.That(FindRawImage($"HudPortrait_P{slot + 1}").uvRect, Is.EqualTo(persona.PortraitUv));
                 Assert.That(FindHudText(slot), Does.Contain(persona.Callsign));
             }
         }

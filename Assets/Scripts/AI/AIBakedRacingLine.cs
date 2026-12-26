@@ -11,11 +11,12 @@ namespace AI
     [DisallowMultipleComponent]
     public sealed class AIBakedRacingLine : MonoBehaviour
     {
-        private const float CorneringAcceleration = 8f;
-        private const float BrakingAcceleration = 5f;
+        private const float CorneringAcceleration = 9.5f;
+        private const float BrakingAcceleration = 6f;
         private const float MinimumCornerSpeed = 3.6f;
 
         [SerializeField] private Vector3[] worldPoints = Array.Empty<Vector3>();
+        [SerializeField] private bool[] loopEdges = Array.Empty<bool>();
         [SerializeField, Min(0f), Tooltip("Optional AI speed limit in km/h for this segment. Zero uses the cornering limit.")]
         private float maximumSpeedKph;
         private float[] distances;
@@ -23,19 +24,52 @@ namespace AI
         public int Count => worldPoints?.Length ?? 0;
 
         public Vector3 Point(int index) => worldPoints[index];
+        internal Vector3 PointAlong(float distance) => SampleAhead(0, 0f, distance);
 
-        public void Configure(Vector3[] points)
+        internal float Length => distances[^1];
+        internal float MaximumSpeedKph
+        {
+            get => maximumSpeedKph;
+            set => maximumSpeedKph = value;
+        }
+        internal float DistanceAt(int index) => distances[index];
+
+        internal float ProjectDistance(Vector3 position, int firstSegment, int lastSegment)
+        {
+            FindNearestSegment(position, firstSegment, lastSegment, out int segment, out float t);
+            return Mathf.Lerp(distances[segment], distances[segment + 1], t);
+        }
+
+        public void Configure(Vector3[] points) => Configure(points, null);
+
+        internal void Configure(Vector3[] points, bool[] verticalEdges)
         {
             if (points == null || points.Length < 2)
                 throw new ArgumentException("A racing-line segment needs at least two points.", nameof(points));
             worldPoints = (Vector3[])points.Clone();
+            loopEdges = verticalEdges?.Length == points.Length - 1 ? verticalEdges : Array.Empty<bool>();
             CacheDistances();
         }
 
         private void Awake() => CacheDistances();
 
+        internal (Vector3[] points, bool[] verticalEdges, float speedLimit) ReversedSamples()
+        {
+            var points = (Vector3[])worldPoints.Clone();
+            Array.Reverse(points);
+            var edges = (bool[])(loopEdges ?? Array.Empty<bool>()).Clone();
+            Array.Reverse(edges);
+            return (points, edges, maximumSpeedKph);
+        }
+
         public Vector3 SampleDrivingGuide(Vector3 position, float speedKph, AIBakedRacingLine nextLine,
-            float spawnLaneOffset, out float speedLimitKph, out float progress)
+            float spawnLaneOffset, out float speedLimitKph, out float progress) =>
+            SampleDrivingGuide(position, speedKph, nextLine, spawnLaneOffset,
+                out speedLimitKph, out progress, 0, Count - 2);
+
+        internal Vector3 SampleDrivingGuide(Vector3 position, float speedKph, AIBakedRacingLine nextLine,
+            float spawnLaneOffset, out float speedLimitKph, out float progress, int firstSegment, int lastSegment,
+            int brakeThroughPoint = int.MaxValue)
         {
             if (Count < 2)
             {
@@ -43,12 +77,12 @@ namespace AI
                 progress = 0f;
                 return transform.position;
             }
-            FindNearestSegment(position, out int segment, out float t);
+            FindNearestSegment(position, firstSegment, lastSegment, out int segment, out float t);
             float travelled = Mathf.Lerp(distances[segment], distances[segment + 1], t);
             float toGate = distances[^1] - travelled;
             float speed = speedKph / 3.6f;
             float horizon = Mathf.Min(48f, 6f + speed * speed / (2f * BrakingAcceleration));
-            speedLimitKph = ResolveSpeedLimit(segment, travelled, horizon, nextLine) * 3.6f;
+            speedLimitKph = ResolveSpeedLimit(segment, travelled, horizon, nextLine, brakeThroughPoint) * 3.6f;
             progress = distances[^1] > .001f ? travelled / distances[^1] : 0f;
 
             float preview = Mathf.Clamp(2.6f + Mathf.Min(speedKph, speedLimitKph) * .065f, 2.6f, 6f);
@@ -71,34 +105,44 @@ namespace AI
                 : end;
         }
 
-        private float ResolveSpeedLimit(int segment, float travelled, float horizon, AIBakedRacingLine nextLine)
+        private float ResolveSpeedLimit(int segment, float travelled, float horizon, AIBakedRacingLine nextLine,
+            int brakeThroughPoint)
         {
             Vector3 incoming = worldPoints[segment + 1] - worldPoints[segment];
             float maximumSpeed = maximumSpeedKph / 3.6f;
             float limitSquared = maximumSpeed > 0f ? maximumSpeed * maximumSpeed : float.PositiveInfinity;
-            for (int i = segment + 1; i < Count - 1 && distances[i] - travelled <= horizon; i++)
+            for (int i = segment + 1; i < Count - 1 && i <= brakeThroughPoint && distances[i] - travelled <= horizon; i++)
             {
                 Vector3 outgoing = worldPoints[i + 1] - worldPoints[i];
-                limitSquared = LimitForCorner(incoming, outgoing, distances[i] - travelled, limitSquared);
+                if (!IsLoopEdge(i - 1) && !IsLoopEdge(i))
+                    limitSquared = LimitForCorner(incoming, outgoing, distances[i] - travelled, limitSquared);
                 incoming = outgoing;
             }
 
             float toGate = distances[^1] - travelled;
-            if (toGate <= horizon && nextLine != null && nextLine.Count >= 2 &&
+            if (brakeThroughPoint >= Count - 1 && toGate <= horizon && nextLine != null && nextLine.Count >= 2 &&
                 (nextLine.worldPoints[0] - worldPoints[^1]).sqrMagnitude <= .04f)
             {
+                float nextMaximum = nextLine.MaximumSpeedKph / 3.6f;
+                if (nextMaximum > 0f)
+                    limitSquared = Mathf.Min(limitSquared, nextMaximum * nextMaximum + 2f * BrakingAcceleration * toGate);
+
                 incoming = worldPoints[^1] - worldPoints[^2];
                 for (int i = 0; i < nextLine.Count - 1; i++)
                 {
                     float toCorner = toGate + nextLine.distances[i];
                     if (toCorner > horizon) break;
                     Vector3 outgoing = nextLine.worldPoints[i + 1] - nextLine.worldPoints[i];
-                    limitSquared = LimitForCorner(incoming, outgoing, toCorner, limitSquared);
+                    bool entersFromLoop = i == 0 ? IsLoopEdge(Count - 2) : nextLine.IsLoopEdge(i - 1);
+                    if (!entersFromLoop && !nextLine.IsLoopEdge(i))
+                        limitSquared = LimitForCorner(incoming, outgoing, toCorner, limitSquared);
                     incoming = outgoing;
                 }
             }
             return Mathf.Sqrt(limitSquared);
         }
+
+        private bool IsLoopEdge(int edge) => (uint)edge < (uint)(loopEdges?.Length ?? 0) && loopEdges[edge];
 
         private static float LimitForCorner(Vector3 incoming, Vector3 outgoing, float distance, float limitSquared)
         {
@@ -137,12 +181,13 @@ namespace AI
                 distances[i] = distances[i - 1] + Vector3.Distance(worldPoints[i - 1], worldPoints[i]);
         }
 
-        private void FindNearestSegment(Vector3 position, out int nearestSegment, out float nearestT)
+        private void FindNearestSegment(Vector3 position, int firstSegment, int lastSegment,
+            out int nearestSegment, out float nearestT)
         {
-            nearestSegment = 0;
+            nearestSegment = firstSegment;
             nearestT = 0f;
             float nearestDistance = float.PositiveInfinity;
-            for (int i = 0; i < worldPoints.Length - 1; i++)
+            for (int i = firstSegment; i <= lastSegment; i++)
             {
                 Vector3 edge = worldPoints[i + 1] - worldPoints[i];
                 float lengthSquared = edge.sqrMagnitude;

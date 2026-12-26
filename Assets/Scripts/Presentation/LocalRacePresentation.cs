@@ -33,6 +33,7 @@ namespace Presentation
 
         private readonly Dictionary<int, RaceHudView> raceHuds = new();
         private readonly List<RawImage> lobbyPortraits = new();
+        private readonly List<Vector3> nearbyRacers = new(LocalPlayerRules.MaximumPlayers - 1);
         private readonly Dictionary<int, WeaponKind> heldWeapons = new();
         private readonly string[] combatCallouts = new string[LocalPlayerRules.MaximumPlayers];
         private readonly float[] combatCalloutUntil = new float[LocalPlayerRules.MaximumPlayers];
@@ -46,6 +47,10 @@ namespace Presentation
         private TextMeshProUGUI lobbySubtitle;
         private TextMeshProUGUI lobbyPlayers;
         private GameObject hudRoot;
+        private TextMeshProUGUI finishCameraHelp;
+        private RaceFinishCamera finishCamera;
+        private int finishCameraClosedFrame = -1, captureFrame = -1;
+        private bool hidePhotoHelp;
         private int countdown = -1;
         private GameObject modalPanel;
         private TextMeshProUGUI modalHeading;
@@ -65,6 +70,9 @@ namespace Presentation
         private DemoFlowPreferences preferences;
         private LocalRaceVfxPresentation vfxPresentation;
         private TrackSession tracks;
+        private CameraCourseGuide hudCourse;
+        private string soloRecordKey;
+        private bool hasTimingSplit;
         private Func<int, bool> trackSelectionCommand;
         private Func<bool> trackReady;
         private string trackSelectionMessage;
@@ -72,16 +80,6 @@ namespace Presentation
         private bool useClubMenu;
 
         public int HudCount => raceHuds.Count;
-        public int HudPortraitCount
-        {
-            get
-            {
-                int count = 0;
-                foreach (RaceHudView view in raceHuds.Values)
-                    if (view.HasPortrait) count++;
-                return count;
-            }
-        }
         public int LobbyPortraitCount => lobbyPortraits.Count;
         public bool PortraitAtlasAvailable =>
             portraitAtlas?.GetTexture(DriverPortraitSheet.Founders) != null;
@@ -100,6 +98,11 @@ namespace Presentation
         public string ModalBodyText => modalBody != null ? modalBody.text : string.Empty;
         public string ModalFooterText => modalFooter != null ? modalFooter.text : string.Empty;
         internal bool HoldingResults => showResultsAt > 0f && Time.unscaledTime < showResultsAt;
+        internal bool FinishCameraActive => finishCamera?.Active == true;
+        internal bool OwnsFinishCameraInput => FinishCameraActive || finishCameraClosedFrame == Time.frameCount;
+        internal bool CanWatchHighlight => finishCamera?.CanReplay == true && vehicles.Players.Count == 1;
+        internal bool CanOpenPhoto => finishCamera?.CanFrame == true && vehicles.Players.Count == 1;
+        internal string RaceWinner { get; private set; }
         public string PreferenceRecoveryMessage => preferences?.RecoveryMessage ?? string.Empty;
         public int SelectedBotCount => ai?.SelectedBotCount ?? 0;
         public PresentationResponseLevel ControllerVibrationSetting => preferences?.ControllerVibration ?? PresentationResponseLevel.Full;
@@ -121,6 +124,16 @@ namespace Presentation
         {
             tracks = session ?? throw new ArgumentNullException(nameof(session));
             RefreshLobbyText();
+        }
+
+        internal void SetTracksideReplay(GameObject trackRoot) =>
+            finishCamera.SetTrackside(trackRoot.GetComponentInChildren<TracksideReplay>());
+
+        internal void SetHudCourse(CameraCourseGuide course, bool hasAuthoredTimingSplit = false)
+        {
+            hudCourse = course;
+            hasTimingSplit = hasAuthoredTimingSplit;
+            foreach (RaceHudView view in raceHuds.Values) view.SetCourse(course);
         }
 
         /// <summary>Updates the HUD for a player's single-slot weapon inventory.</summary>
@@ -150,6 +163,7 @@ namespace Presentation
             if (raceManager == null) throw new ArgumentNullException(nameof(raceManager));
             if (vehicleManager == null) throw new ArgumentNullException(nameof(vehicleManager));
             if (configured) Unsubscribe();
+            finishCamera?.Reset();
 
             race = raceManager;
             vehicles = vehicleManager;
@@ -159,6 +173,7 @@ namespace Presentation
             tracks = trackSession;
             trackSelectionCommand = selectTrackCommand;
             trackReady = isTrackReady;
+            finishCamera = new RaceFinishCamera(visualStyleController);
             visualStyleController?.SetMode(VisualStyleMode.FullInk);
             ApplyPresentationResponseSettings();
             BuildInterface();
@@ -213,6 +228,7 @@ namespace Presentation
         {
             if (vehicles == null) return;
             vehicles.SetPresentationResponseLevels(CameraMotionSetting, VehicleMotionSetting);
+            ai?.SetVehicleMotionLevel(VehicleMotionSetting);
             vehicles.SetControllerVibration(ControllerVibrationSetting);
         }
 
@@ -221,6 +237,7 @@ namespace Presentation
             if (subscribed) return;
             race.RaceStateChanged += ApplyRaceState;
             race.CountdownChanged += OnCountdownChanged;
+            race.RacerFinished += RecordFinish;
             race.RaceCompleted += OnRaceCompleted;
             vehicles.PlayerJoined += OnPlayerJoined;
             vehicles.PlayerLeft += OnPlayerLeft;
@@ -241,6 +258,7 @@ namespace Presentation
             {
                 race.RaceStateChanged -= ApplyRaceState;
                 race.CountdownChanged -= OnCountdownChanged;
+                race.RacerFinished -= RecordFinish;
                 race.RaceCompleted -= OnRaceCompleted;
             }
             if (vehicles != null)
@@ -266,11 +284,28 @@ namespace Presentation
             ApplyRaceState(race.CurrentState);
         }
 
-        private void OnDisable() => Unsubscribe();
+        private void OnDisable()
+        {
+            finishCamera?.Reset();
+            if (finishCameraHelp != null) finishCameraHelp.gameObject.SetActive(false);
+            Unsubscribe();
+        }
 
         private void Update()
         {
             if (!configured) return;
+            if (FinishCameraActive)
+            {
+                UpdateFinishCamera();
+                return;
+            }
+
+            if (hudRoot.activeSelf)
+                foreach (RaceHudView view in raceHuds.Values) view.Tick(Time.unscaledTime);
+
+            if (useClubMenu && race.CurrentState == RaceManager.RaceState.Racing && !IsPaused &&
+                vehicles.Players.Count == 1 && finishCamera.ShouldRecord(Time.unscaledTime))
+                RecordRacePositions();
 
             if (!useClubMenu) ReadPausedSettingsInput();
             if (!useClubMenu) ReadTrackSelectionInput();
@@ -293,6 +328,113 @@ namespace Presentation
             }
 
         }
+
+        private void RecordRacePositions()
+        {
+            LocalPlayer player = vehicles.Players[0];
+            if (player.Vehicle != null) finishCamera.Record(player.Racer, player.Vehicle.transform);
+            if (ai != null)
+                foreach (AIDriverController bot in ai.Drivers)
+                    if (bot != null) finishCamera.Record(bot.Racer, bot.transform);
+        }
+
+        private void RecordFinish(RacerState racer)
+        {
+            if (!useClubMenu || vehicles.Players.Count != 1 || racer.FinishPosition != 1) return;
+            LocalPlayer player = vehicles.Players[0];
+            if (player.Racer == racer && player.Vehicle != null)
+                finishCamera.Record(racer, player.Vehicle.transform, true);
+            else if (ai != null)
+                foreach (AIDriverController bot in ai.Drivers)
+                    if (bot != null && bot.Racer == racer)
+                    {
+                        finishCamera.Record(racer, bot.transform, true);
+                        break;
+                    }
+        }
+
+        internal void StartFinishCamera(bool replay)
+        {
+            if (!CanOpenPhoto || race.CurrentState != RaceManager.RaceState.Finished ||
+                !finishCamera.Open(vehicles.Players[0].ChaseCamera, replay)) return;
+            hidePhotoHelp = false;
+            captureFrame = -1;
+            hudRoot.SetActive(false);
+            HideModal();
+            finishCameraHelp.text = finishCamera.InTracksideReplay ? "TRACKSIDE REPLAY    ESC / B   RESULTS" :
+                replay ? "FINISH HIGHLIGHT    ESC / B   RESULTS" : PhotoInstructions;
+            finishCameraHelp.gameObject.SetActive(true);
+        }
+
+        private void UpdateFinishCamera()
+        {
+            if (vehicles.Players.Count != 1 || !vehicles.Players[0].IsConnected)
+            {
+                CloseFinishCamera();
+                return;
+            }
+            InputDevice device = vehicles.Players[0].Input.PairedDevice;
+            Vector2 orbit = Vector2.zero;
+            float zoom = 0f;
+            bool back = false, toggleHelp = false;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            bool capture = false;
+#endif
+            if (device is Keyboard keys)
+            {
+                orbit = new Vector2((keys.rightArrowKey.isPressed ? 1 : 0) - (keys.leftArrowKey.isPressed ? 1 : 0),
+                    (keys.upArrowKey.isPressed ? 1 : 0) - (keys.downArrowKey.isPressed ? 1 : 0));
+                zoom = (keys.eKey.isPressed ? 1 : 0) - (keys.qKey.isPressed ? 1 : 0);
+                back = keys.escapeKey.wasPressedThisFrame;
+                toggleHelp = keys.jKey.wasPressedThisFrame;
+#if !UNITY_WEBGL || UNITY_EDITOR
+                capture = keys.kKey.wasPressedThisFrame;
+#endif
+            }
+            else if (device is Gamepad pad)
+            {
+                orbit = pad.rightStick.ReadValue();
+                zoom = pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
+                back = pad.buttonEast.wasPressedThisFrame;
+                toggleHelp = pad.buttonWest.wasPressedThisFrame;
+#if !UNITY_WEBGL || UNITY_EDITOR
+                capture = pad.buttonNorth.wasPressedThisFrame;
+#endif
+            }
+            bool replay = finishCamera.InReplay;
+            if (back || !finishCamera.Update(replay ? Vector2.zero : orbit, replay ? 0f : zoom))
+            {
+                CloseFinishCamera();
+                return;
+            }
+            if (replay) return;
+            if (toggleHelp) hidePhotoHelp = !hidePhotoHelp;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (capture && Time.frameCount > captureFrame + 1)
+            {
+                captureFrame = Time.frameCount;
+                string path = System.IO.Path.Combine(Application.persistentDataPath,
+                    $"After Hours RC {DateTime.UtcNow:yyyy-MM-dd HH-mm-ss-fff}.png");
+                ScreenCapture.CaptureScreenshot(path);
+            }
+#endif
+            finishCameraHelp.gameObject.SetActive(!hidePhotoHelp && Time.frameCount > captureFrame + 1);
+        }
+
+        private void CloseFinishCamera()
+        {
+            finishCamera.Close();
+            finishCameraClosedFrame = Time.frameCount;
+            finishCameraHelp.gameObject.SetActive(false);
+            hudRoot.SetActive(true);
+            ShowResultsModal();
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        private const string PhotoInstructions = "PHOTO MODE    ARROWS / RIGHT STICK   ORBIT    Q,E / LT,RT   ZOOM    J / X   HIDE    ESC / B   RESULTS";
+#else
+        private const string PhotoInstructions = "PHOTO MODE    ARROWS / RIGHT STICK   ORBIT    Q,E / LT,RT   ZOOM    K / Y   SAVE    J / X   HIDE    ESC / B   RESULTS";
+#endif
 
         private void ReadTrackSelectionInput()
         {
@@ -602,6 +744,10 @@ namespace Presentation
             switch (state)
             {
                 case RaceManager.RaceState.Idle:
+                    soloRecordKey = null;
+                    finishCamera.Reset();
+                    finishCameraHelp.gameObject.SetActive(false);
+                    RaceWinner = null;
                     latestResultsBody = null;
                     showResultsAt = 0f;
                     Array.Clear(combatCallouts, 0, combatCallouts.Length);
@@ -620,6 +766,7 @@ namespace Presentation
                     vehicles.AllowControllerJoining = false;
                     lobbyPanel.SetActive(false);
                     hudRoot.SetActive(true);
+                    BindSoloRecord();
                     HideModal();
                     RefreshHudText();
                     break;
@@ -647,7 +794,8 @@ namespace Presentation
             countdownHideAt = number == 0 ? Time.unscaledTime + .9f : -1f;
             foreach (RaceHudView view in raceHuds.Values)
             {
-                if (number > 0) view.SetVenueTitle(tracks?.SelectedTrack?.DisplayName);
+                if (number > 0) view.SetVenueTitle(tracks?.SelectedTrack?.DisplayName,
+                    race.RaceFormat == TrackRaceFormat.Circuit ? race.TotalLaps : 0);
                 view.SetCountdown(number);
             }
         }
@@ -657,6 +805,7 @@ namespace Presentation
             pauseReason = PauseReason.None;
             CurrentPage = DemoFlowPage.Results;
             RefreshHudText();
+            RaceWinner = standings.Count > 0 ? standings[0].DisplayName : null;
             StringBuilder results = new StringBuilder(216);
             for (int i = 0; i < standings.Count; i++)
             {
@@ -666,6 +815,16 @@ namespace Presentation
                 if (raceHuds.TryGetValue(racer.PlayerIndex, out RaceHudView view) && view.BestLapTime is { } best)
                     results.Append("    BEST ").Append(best);
                 results.AppendLine();
+            }
+            if (soloRecordKey != null && vehicles.Players.Count == 1 &&
+                raceHuds.TryGetValue(vehicles.Players[0].PlayerIndex, out RaceHudView soloHud))
+            {
+                if (soloHud.PersonalBestResult is { } comparison) results.AppendLine().AppendLine(comparison);
+                RacerState racer = vehicles.Players[0].Racer;
+                int record = hasTimingSplit && race.RaceFormat == TrackRaceFormat.Circuit
+                    ? RaceTimingDisplay.Centiseconds(racer.BestLapTime) : soloHud.RecordCandidateCentiseconds;
+                preferences.SetRaceRecord(soloRecordKey, record,
+                    RaceTimingDisplay.Centiseconds(racer.BestLapTimingSplitSeconds));
             }
             latestResultsBody = results.ToString();
             foreach (LocalPlayer player in vehicles.Players)
@@ -679,7 +838,7 @@ namespace Presentation
 
         private void ShowResultsModal()
         {
-            if (string.IsNullOrEmpty(latestResultsBody)) return;
+            if (FinishCameraActive || string.IsNullOrEmpty(latestResultsBody)) return;
             ShowModal("FINAL BOARD", latestResultsBody, "ENTER / A   REMATCH     ESC / B   LOBBY");
         }
 
@@ -697,7 +856,8 @@ namespace Presentation
             for (int index = 0; index < count; index++)
             {
                 int slot = vehicles.Players[index].PlayerIndex;
-                var view = new RaceHudView(hudRoot.transform, $"Player_{slot + 1}_HUD", slot, index, count, portraitAtlas);
+                var view = new RaceHudView(hudRoot.transform, $"Player_{slot + 1}_HUD", slot, index, count);
+                view.SetCourse(hudCourse);
                 view.SetCountdown(countdown);
                 raceHuds.Add(slot, view);
             }
@@ -717,6 +877,7 @@ namespace Presentation
             {
                 int slot = player.PlayerIndex;
                 if (!raceHuds.TryGetValue(slot, out RaceHudView view)) continue;
+                if (player.Vehicle == null || player.ChaseCamera == null) continue;
                 RacerState racer = player.Racer;
                 view.SetDriver(player.FamilyVisual?.FamilyId ?? VehicleFamilyCatalog.DefaultId,
                     player.Vehicle.SelectedHandlingModel, showDrivers);
@@ -724,13 +885,52 @@ namespace Presentation
                     : racer.IsFinished && race.RaceRunning && !LocalRaceSpectator.IsHoldingFinish(race, racer)
                         ? "SPECTATE  ·  TAB/RB NEXT"
                         : null;
+                Transform target = player.ChaseCamera.FollowTarget;
+                RacerState watched = null;
+                if (racer.IsFinished && race.RaceRunning && target != null && target != player.Vehicle.transform)
+                    race.TryGetRacer(target.gameObject, out watched);
+                view.SetSpectator(watched?.DisplayName, watched?.CurrentLap ?? 0, laps, watched?.CurrentPosition ?? 0, total);
                 view.SetRace(racer.CurrentLap, laps, racer.CurrentPosition, total, racer.FinishPosition,
-                    racer.LapElapsedAt(elapsed), racer.IsFinished ? racer.FinishTime : elapsed, status);
+                    racer.LapElapsedAt(elapsed), racer.IsFinished ? racer.FinishTime : elapsed, status,
+                    racer.NextCheckpointIndex, race.CheckpointCount, hasTimingSplit,
+                    racer.TimingSplitLap, racer.TimingSplitSeconds);
                 heldWeapons.TryGetValue(slot, out WeaponKind weapon);
                 view.SetItem(weapon, Time.unscaledTime < combatCalloutUntil[slot] ? combatCallouts[slot] : null,
-                    !racer.IsFinished);
+                    race.RaceRunning && !racer.IsFinished, race.RaceRunning);
                 view.SetTelemetry(player.Vehicle.CurrentSpeed, player.Vehicle.EngineRpm);
+                bool navigate = race.RaceRunning && (!racer.IsFinished || watched != null);
+                Transform focused = watched != null ? target : player.Vehicle.transform;
+                nearbyRacers.Clear();
+                if (navigate) CollectRivalPositions(focused);
+                view.SetNavigation(focused.position, player.Vehicle.PresentationVelocity,
+                    (watched ?? racer).NextCheckpointIndex, nearbyRacers, elapsed, navigate,
+                    !IsPaused && player.IsConnected && !racer.IsFinished);
             }
+        }
+
+        private void CollectRivalPositions(Transform focused)
+        {
+            foreach (LocalPlayer other in vehicles.Players)
+                if (!other.Racer.IsFinished && other.Vehicle != null && other.Vehicle.transform != focused)
+                    nearbyRacers.Add(other.Vehicle.transform.position);
+            if (ai == null) return;
+            foreach (AIDriverController bot in ai.Drivers)
+                if (bot != null && bot.transform != focused && bot.Racer is { IsFinished: false })
+                    nearbyRacers.Add(bot.transform.position);
+        }
+
+        private void BindSoloRecord()
+        {
+            soloRecordKey = null;
+            foreach (RaceHudView view in raceHuds.Values) view.SetPersonalRecord(0);
+            TrackDefinition track = tracks?.SelectedTrack;
+            if (preferences == null || track == null || vehicles.Players.Count != 1) return;
+            LocalPlayer seat = vehicles.Players[0];
+            if (!raceHuds.TryGetValue(seat.PlayerIndex, out RaceHudView hud)) return;
+            VehicleFamilyId family = seat.FamilyVisual?.FamilyId ?? VehicleFamilyCatalog.DefaultId;
+            soloRecordKey = $"{track.Id}/{track.ContentRevision}/{(int)family}/{(int)seat.Vehicle.SelectedHandlingModel}/{(int)track.RaceFormat}";
+            int record = preferences.GetRaceRecord(soloRecordKey, out int splitRecord);
+            hud.SetPersonalRecord(record, splitRecord);
         }
 
         private void RefreshLobbyText()
@@ -903,6 +1103,17 @@ namespace Presentation
 
             hudRoot = CreateUiObject("SplitHUD", canvas.transform);
             Stretch(hudRoot.GetComponent<RectTransform>());
+
+            finishCameraHelp = CreateText("Finish Camera Controls", canvas.transform, 22f, ClubMenuView.Cream,
+                TextAlignmentOptions.Center, FontStyles.Bold);
+            RectTransform help = finishCameraHelp.rectTransform;
+            help.anchorMin = new Vector2(.05f, 0f);
+            help.anchorMax = new Vector2(.95f, .11f);
+            help.offsetMin = help.offsetMax = Vector2.zero;
+            var helpOutline = finishCameraHelp.gameObject.AddComponent<Outline>();
+            helpOutline.effectColor = ClubMenuView.Ink;
+            helpOutline.effectDistance = new Vector2(2f, -2f);
+            finishCameraHelp.gameObject.SetActive(false);
 
             lobbyPanel = CreatePanel("Lobby", canvas.transform, new Color(.035f, .045f, .045f, .92f));
             RectTransform lobbyRect = lobbyPanel.GetComponent<RectTransform>();

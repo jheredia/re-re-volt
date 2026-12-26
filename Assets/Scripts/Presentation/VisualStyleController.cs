@@ -12,6 +12,7 @@ namespace Presentation
     public sealed class VisualStyleController : MonoBehaviour
     {
         private const string InkMaterialResource = "VisualStyles/InkLit";
+        private const string ClubPaintMaterialResource = "VisualStyles/InkClubPaint";
         private const string OutlineMaterialResource = "VisualStyles/InkOutline";
         private const string OutlineSuffix = "_InkOutline";
 
@@ -24,6 +25,7 @@ namespace Presentation
         }
 
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+        internal static readonly int ClubPaintId = Shader.PropertyToID("_ClubPaint");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int LegacyColorId = Shader.PropertyToID("_Color");
         private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
@@ -34,6 +36,9 @@ namespace Presentation
         private static readonly int InkContrastId = Shader.PropertyToID("_InkContrast");
         private static readonly int AmbientFloorId = Shader.PropertyToID("_AmbientFloor");
         private static readonly int SurfaceId = Shader.PropertyToID("_Surface");
+        private static readonly int AlphaClipId = Shader.PropertyToID("_AlphaClip");
+        private static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
+        private static readonly int InkTransparentId = Shader.PropertyToID("_InkTransparent");
         private static readonly int CullId = Shader.PropertyToID("_Cull");
         private static readonly int SourceBlendId = Shader.PropertyToID("_SrcBlend");
         private static readonly int DestinationBlendId = Shader.PropertyToID("_DstBlend");
@@ -45,9 +50,11 @@ namespace Presentation
         [SerializeField] private Material outlineMaterial;
 
         private readonly Dictionary<Renderer, Registration> registrations = new();
-        private readonly Dictionary<Material, Material> inkMaterials = new();
+        private readonly Dictionary<(Material Source, bool ClubPaint), Material> inkMaterials = new();
         private readonly List<Renderer> staleRenderers = new(8);
         private MaterialPropertyBlock outlineProperties;
+        private MaterialPropertyBlock sourceProperties;
+        private Material clubPaintTemplate;
         private VisualStyleMode mode;
 
         public event Action<VisualStyleMode> StyleChanged;
@@ -76,6 +83,7 @@ namespace Presentation
             public Material[] InkMaterials;
             public bool OutlineEligible;
             public bool PreserveSourceMaterial;
+            public bool ClubPaint;
             public GameObject OutlineObject;
             public Renderer OutlineRenderer;
             public LODGroup OutlineLodGroup;
@@ -123,7 +131,7 @@ namespace Presentation
                     existing.PreserveSourceMaterial = preserveSourceMaterial;
                     existing.InkMaterials = preserveSourceMaterial
                         ? existing.SourceMaterials
-                        : GetInkMaterials(existing.SourceMaterials);
+                        : GetInkMaterials(existing.SourceMaterials, existing.ClubPaint);
                 }
                 EnsureOutline(existing);
                 ApplyOutlineProperties(existing);
@@ -137,11 +145,12 @@ namespace Presentation
                 SourceMaterials = renderer.sharedMaterials,
                 OutlineEligible = outlineEligible,
                 PreserveSourceMaterial = preserveSourceMaterial,
+                ClubPaint = UsesClubPaint(renderer),
                 OutlineWidth = outlineWidth
             };
             registration.InkMaterials = preserveSourceMaterial
                 ? registration.SourceMaterials
-                : GetInkMaterials(registration.SourceMaterials);
+                : GetInkMaterials(registration.SourceMaterials, registration.ClubPaint);
             EnsureOutline(registration);
             ApplyOutlineProperties(registration);
             registrations.Add(renderer, registration);
@@ -252,7 +261,7 @@ namespace Presentation
             else
                 registration.Renderer.sharedMaterials = registration.InkMaterials;
 
-            bool showOutline = mode == VisualStyleMode.FullInk && registration.OutlineEligible;
+            bool showOutline = mode == VisualStyleMode.FullInk && CanDrawOutline(registration);
             if (registration.OutlineObject != null)
                 registration.OutlineObject.SetActive(showOutline);
         }
@@ -288,28 +297,41 @@ namespace Presentation
             registration.SourceMaterials = (Material[])sourceMaterials.Clone();
             registration.InkMaterials = registration.PreserveSourceMaterial
                 ? registration.SourceMaterials
-                : GetInkMaterials(registration.SourceMaterials);
+                : GetInkMaterials(registration.SourceMaterials, registration.ClubPaint);
+            EnsureOutline(registration);
+            ApplyOutlineProperties(registration);
             SetOutlineMaterials(registration);
             ApplyRegistration(registration);
         }
 
-        private Material[] GetInkMaterials(Material[] sourceMaterials)
+        private bool UsesClubPaint(Renderer renderer)
+        {
+            if (!renderer.HasPropertyBlock()) return false;
+            sourceProperties ??= new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(sourceProperties);
+            return sourceProperties.GetVector(ClubPaintId).w > .5f;
+        }
+
+        private Material[] GetInkMaterials(Material[] sourceMaterials, bool clubPaint)
         {
             Material[] styled = new Material[sourceMaterials.Length];
             for (int i = 0; i < sourceMaterials.Length; i++)
-                styled[i] = GetOrCreateInkMaterial(sourceMaterials[i]);
+                styled[i] = GetOrCreateInkMaterial(sourceMaterials[i], clubPaint);
             return styled;
         }
 
-        private Material GetOrCreateInkMaterial(Material source)
+        private Material GetOrCreateInkMaterial(Material source, bool clubPaint)
         {
             if (source == null) return null;
-            if (inkMaterials.TryGetValue(source, out Material ink)) return ink;
+            if (inkMaterials.TryGetValue((source, clubPaint), out Material ink)) return ink;
 
             RequireInkTemplate();
-            ink = new Material(inkMaterialTemplate)
+            if (clubPaint && clubPaintTemplate == null)
+                clubPaintTemplate = Resources.Load<Material>(ClubPaintMaterialResource);
+            Material template = clubPaint && clubPaintTemplate != null ? clubPaintTemplate : inkMaterialTemplate;
+            ink = new Material(template)
             {
-                name = source.name + " (Ink)",
+                name = source.name + (clubPaint ? " (Club Ink)" : " (Ink)"),
                 enableInstancing = source.enableInstancing,
                 renderQueue = source.renderQueue,
                 hideFlags = HideFlags.DontSave
@@ -317,7 +339,7 @@ namespace Presentation
             CopySurfaceProperties(source, ink);
             ApplySurfaceRenderState(source, ink);
             ApplyInkProfile(ink);
-            inkMaterials.Add(source, ink);
+            inkMaterials.Add((source, clubPaint), ink);
             return ink;
         }
 
@@ -355,7 +377,16 @@ namespace Presentation
         {
             if (source.HasProperty(CullId) && ink.HasProperty(CullId))
                 ink.SetFloat(CullId, source.GetFloat(CullId));
-            bool transparent = source.HasProperty(SurfaceId) && source.GetFloat(SurfaceId) >= .5f;
+            bool cutout = IsCutout(source);
+            if (ink.HasProperty(AlphaClipId))
+            {
+                ink.SetFloat(AlphaClipId, cutout ? 1f : 0f);
+                ink.SetFloat(CutoffId, source.HasProperty(CutoffId) ? source.GetFloat(CutoffId) : .5f);
+            }
+            if (cutout) ink.SetOverrideTag("RenderType", "TransparentCutout");
+
+            bool transparent = IsTransparent(source);
+            if (ink.HasProperty(InkTransparentId)) ink.SetFloat(InkTransparentId, transparent ? 1f : 0f);
             if (!transparent || !ink.HasProperty(DepthWriteId)) return;
 
             // InkFragment outputs straight alpha, including the authored glazing texture.
@@ -367,6 +398,23 @@ namespace Presentation
             ink.SetShaderPassEnabled("DepthOnly", false);
             ink.SetShaderPassEnabled("DepthNormalsOnly", false);
             ink.SetShaderPassEnabled("DepthNormals", false);
+        }
+
+        private static bool IsCutout(Material material) =>
+            (material.HasProperty(AlphaClipId) && material.GetFloat(AlphaClipId) >= .5f) ||
+            material.GetTag("RenderType", false) == "TransparentCutout";
+
+        private static bool IsTransparent(Material material) =>
+            (material.HasProperty(SurfaceId) && material.GetFloat(SurfaceId) >= .5f) ||
+            material.GetTag("RenderType", false) == "Transparent";
+
+        private static bool CanDrawOutline(Registration registration)
+        {
+            if (!registration.OutlineEligible) return false;
+            // A solid hull around an alpha card draws the card or pane instead of its visible surface.
+            foreach (Material material in registration.SourceMaterials)
+                if (material != null && (IsCutout(material) || IsTransparent(material))) return false;
+            return true;
         }
 
         private void UpdateInkProfile()
@@ -392,7 +440,7 @@ namespace Presentation
 
         private void EnsureOutline(Registration registration)
         {
-            if (!registration.OutlineEligible)
+            if (!CanDrawOutline(registration))
             {
                 if (registration.OutlineObject != null)
                     registration.OutlineObject.SetActive(false);

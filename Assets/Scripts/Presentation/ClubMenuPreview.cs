@@ -69,13 +69,20 @@ namespace Presentation
             return Show(angle, 0);
         }
 
-        internal Texture Course(string id, TextAsset line, bool pointToPoint, float angle, float elapsed)
+        internal Texture Course(string id, TextAsset line, bool pointToPoint, float angle, float elapsed,
+            bool reversed = false)
         {
             if (line == null) return null;
             if (routeId != id || subject == null)
             {
                 Vector3[] authored = JsonUtility.FromJson<RouteData>(line.text)?.points;
                 if (authored == null || authored.Length < 3) return null;
+                // Preserve the first marker on a circuit even if the asset omits the duplicate closing point.
+                if (reversed)
+                {
+                    if (pointToPoint || (authored[0] - authored[^1]).sqrMagnitude < .0001f) Array.Reverse(authored);
+                    else Array.Reverse(authored, 1, authored.Length - 1);
+                }
                 EnsureStage();
                 ReleaseSubject();
                 routeId = id;

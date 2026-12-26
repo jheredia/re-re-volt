@@ -42,7 +42,8 @@ namespace Presentation
 
         internal ClubMenuView(ClubMenuPreview previewStage) => this.previewStage = previewStage;
 
-        private static bool Painting => Event.current?.type == EventType.Repaint;
+        private static bool collectingTargetsOnly;
+        private static bool Painting => !collectingTargetsOnly && Event.current?.type == EventType.Repaint;
         public int LastPaintedFrame { get; private set; } = -2;
 
         public string Focus => page != null && pageFocus.TryGetValue(page, out string id) ? id : firstTarget;
@@ -66,7 +67,7 @@ namespace Presentation
             Matrix4x4 canvas = CanvasMatrix(out origin, out scale);
             UpdatePointer();
             GUI.matrix = canvas;
-            try { Collect(draw); }
+            try { CollectTargets(draw); }
             finally { GUI.matrix = matrix; }
         }
 
@@ -79,6 +80,14 @@ namespace Presentation
 
         // Input stays usable before the first repaint and in players without a visible surface.
         public void Collect(Action draw)
+        {
+            bool previous = collectingTargetsOnly;
+            collectingTargetsOnly = true;
+            try { CollectTargets(draw); }
+            finally { collectingTargetsOnly = previous; }
+        }
+
+        private void CollectTargets(Action draw)
         {
             targets.Clear();
             focusLinks.Clear();
@@ -267,7 +276,8 @@ namespace Presentation
         }
 
         public void DrawTracks(string key, string context, IReadOnlyList<TrackDefinition> tracks, string selectedId,
-            string message, bool readOnly, bool canCommit, Action<string> commit, Action back)
+            string message, bool readOnly, bool canCommit, Action<string> commit, Action back,
+            Action shareDraft = null)
         {
             ScreenPage(key, "CHOOSE TRACK", context);
             const int tracksPerPage = 3;
@@ -286,15 +296,15 @@ namespace Presentation
                 if (Hovered(new Rect(20 + (i - first) * 257, 323, 245, 69))) preview = i;
             }
             TrackDefinition track = tracks[preview];
-            string trackId = track.Id;
+            string assetId = track.BaseTrackId ?? track.Id;
             Card(new Rect(20, 62, 495, 244), Cream);
-            Texture2D still = Texture("track-" + trackId);
+            Texture2D still = Texture("track-" + assetId);
             Rect picture = new Rect(27, 69, 481, 173);
             if (still != null) Tile(picture, still, Green);
             else
             {
                 Tile(picture, Texture("Art/Stage8/CuttingMatRoad", false), Green);
-                Tile(new Rect(105, 71, 326, 170), Texture("route-" + trackId), Color.clear, ScaleMode.ScaleToFit);
+                Tile(new Rect(105, 71, 326, 170), Texture("route-" + assetId), Color.clear, ScaleMode.ScaleToFit);
             }
             Tape(new Rect(28, 62, 70, 12));
             bool pointToPoint = track.RaceFormat == TrackRaceFormat.PointToPoint;
@@ -308,15 +318,30 @@ namespace Presentation
             Tile(map, Texture("Art/Stage8/CuttingMatRoad", false), Green);
             Fill(map, new Color(0, 0, 0, .30f));
             Border(map, Dark, 2);
-            Text(new Rect(542, 69, 222, 30), "RACING LINE", 22, Cream, true);
-            TextAsset courseLine = CourseLine(trackId);
+            Text(new Rect(542, 69, 222, 30), "RACING LINE", 18, Cream, true);
+            if (!readOnly)
+            {
+                string otherDirection = track.BaseTrackId ?? TrackCatalog.ReverseId(track.Id);
+                for (int i = 0; i < tracks.Count; i++)
+                {
+                    if (tracks[i].Id != otherDirection || !tracks[i].IsAvailable) continue;
+                    string previewCard = "track-" + track.Id;
+                    Button("direction", new Rect(663, 70, 104, 27), track.IsReversed ? "View Forward" : "View Reverse",
+                        () => SetFocus(key, "track-" + otherDirection));
+                    focusLinks[(previewCard, ScreenUp)] = "direction";
+                    focusLinks[("direction", ScreenDown)] = previewCard;
+                    break;
+                }
+            }
+            TextAsset courseLine = CourseLine(assetId);
             if (courseLine != null)
             {
                 if (Painting)
                 {
                     float elapsed = RotationTime();
-                    Texture animated = previewStage.Course(trackId, courseLine, pointToPoint, elapsed * 65f, elapsed);
-                    Tile(new Rect(535, 102, 237, 159), animated ?? Texture("route-" + trackId),
+                    Texture animated = previewStage.Course(track.Id, courseLine, pointToPoint, elapsed * 65f, elapsed,
+                        track.IsReversed);
+                    Tile(new Rect(535, 102, 237, 159), animated ?? Texture("route-" + assetId),
                         Color.clear, ScaleMode.ScaleToFit);
                 }
                 if (pointToPoint)
@@ -349,10 +374,11 @@ namespace Presentation
                 Card(rect, focus ? Orange : Cream);
                 if (focus) Border(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), Orange, 2);
                 Fill(new Rect(rect.x + 6, rect.y + 7, 63, 54), Green);
-                Tile(new Rect(rect.x + 7, rect.y + 8, 61, 52), Texture("route-" + entry.Id), Color.clear, ScaleMode.ScaleToFit);
+                Tile(new Rect(rect.x + 7, rect.y + 8, 61, 52), Texture("route-" + (entry.BaseTrackId ?? entry.Id)),
+                    Color.clear, ScaleMode.ScaleToFit);
                 Text(new Rect(rect.x + 76, rect.y + 5, 161, 34), TrackTitle(entry), 14, Ink, true, wrap: true);
                 Text(new Rect(rect.x + 76, rect.y + 37, 161, 22), !entry.IsAvailable ? "Unavailable" :
-                    entry.Id == selectedId ? "Selected" : TrackHint(entry.Id), 12, Ink);
+                    entry.Id == selectedId ? "Selected" : entry.IsReversed ? "Reverse direction" : TrackHint(entry.Id), 12, Ink);
             }
             if (first > 0)
             {
@@ -371,6 +397,14 @@ namespace Presentation
                 focusLinks[(lastTrack, ScreenDown)] = "next";
                 focusLinks[("next", Vector2.right)] = nextTrack;
                 focusLinks[("next", Vector2.left)] = focusLinks[("next", ScreenUp)] = lastTrack;
+            }
+            if (shareDraft != null)
+            {
+                Button("share-draft", new Rect(306, 395, 188, 22), "Share a Saved Draft", shareDraft);
+                int middle = first + (end - first - 1) / 2;
+                string middleTrack = "track-" + tracks[middle].Id;
+                focusLinks[(middleTrack, ScreenDown)] = "share-draft";
+                focusLinks[("share-draft", ScreenUp)] = middleTrack;
             }
             Footer(readOnly ? "View track" : "Choose Track", back: false);
             Button("back", new Rect(556, 416, 128, 28), "B / Esc  Back", back);
@@ -522,13 +556,17 @@ namespace Presentation
             _ => "touring"
         };
 
-        private static string TrackTitle(TrackDefinition track) => track.Id switch
+        private static string TrackTitle(TrackDefinition track)
         {
-            TrackCatalog.GlasshouseRooftopId => "Glasshouse Rooftop",
-            TrackCatalog.MarketAislesId => "Market Aisle Dash",
-            TrackCatalog.PatioSweepId => "Sunset Patio Sweep",
-            _ => track.DisplayName
-        };
+            string title = (track.BaseTrackId ?? track.Id) switch
+            {
+                TrackCatalog.GlasshouseRooftopId => "Glasshouse Rooftop",
+                TrackCatalog.MarketAislesId => "Market Aisle Dash",
+                TrackCatalog.PatioSweepId => "Sunset Patio Sweep",
+                _ => null
+            };
+            return title == null ? track.DisplayName : track.IsReversed ? title + " / Reverse" : title;
+        }
 
         private static string TrackHint(string id) => id switch
         {

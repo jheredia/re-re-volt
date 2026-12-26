@@ -1,0 +1,143 @@
+PATIO_OPENING Unity branch-81 fork shortcut piece=100 startKph=18.0 midKph=18.9 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-81 fork shortcut piece=100 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.62 recovery=False
+PATIO_OPENING Unity branch-81 fork main piece=5 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-81 fork main piece=5 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING Unity branch-81 merge shortcut piece=106 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.33 recovery=False
+PATIO_OPENING Unity branch-81 merge shortcut piece=106 startKph=46.8 midKph=47.8 farthest=60/61 wallContact=0 lineError=0.77 recovery=False
+PATIO_OPENING Unity branch-81 merge main piece=16 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-81 merge main piece=16 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING Unity branch-88 fork shortcut piece=107 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-88 fork shortcut piece=107 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.63 recovery=False
+PATIO_OPENING Unity branch-88 fork main piece=23 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-88 fork main piece=23 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING Unity branch-88 merge shortcut piece=114 startKph=18.0 midKph=19.5 farthest=60/61 wallContact=0 lineError=0.34 recovery=False
+PATIO_OPENING Unity branch-88 merge shortcut piece=114 startKph=46.8 midKph=47.8 farthest=60/61 wallContact=0 lineError=0.72 recovery=False
+PATIO_OPENING Unity branch-88 merge main piece=34 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-88 merge main piece=34 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.61 recovery=False
+PATIO_OPENING Unity branch-96 fork shortcut piece=115 startKph=18.0 midKph=19.0 farthest=60/61 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-96 fork shortcut piece=115 startKph=46.8 midKph=48.1 farthest=60/61 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-96 fork main piece=43 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.40 recovery=False
+PATIO_OPENING Unity branch-96 fork main piece=43 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.42 recovery=False
+PATIO_OPENING Unity branch-96 merge shortcut piece=122 startKph=18.0 midKph=18.9 farthest=60/61 wallContact=0 lineError=0.33 recovery=False
+PATIO_OPENING Unity branch-96 merge shortcut piece=122 startKph=46.8 midKph=47.7 farthest=60/61 wallContact=0 lineError=0.85 recovery=False
+PATIO_OPENING Unity branch-96 merge main piece=55 startKph=18.0 midKph=19.0 farthest=52/53 wallContact=0 lineError=0.60 recovery=False
+PATIO_OPENING Unity branch-96 merge main piece=55 startKph=46.8 midKph=47.7 farthest=52/53 wallContact=0 lineError=0.61 recovery=False
+FLIGHT draft=False id=65 initial=28 lateral=0 steer=0 boost=False bump=False contacts=0 launch=17.8 maxOffset=0.00 peak=1.04 touchdown=13.85 end=21.73 low=-3.18 reset=False
+FLIGHT draft=False id=65 initial=45 lateral=0 steer=0 boost=False bump=False contacts=0 launch=58.3 maxOffset=0.00 peak=1.19 touchdown=17.95 end=28.36 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=35 lateral=0 steer=0 boost=False bump=False contacts=0 launch=50.5 maxOffset=0.00 peak=1.12 touchdown=15.71 end=28.31 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=60 lateral=0 steer=0 boost=False bump=False contacts=0 launch=70.5 maxOffset=0.00 peak=1.22 touchdown=19.88 end=28.01 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=78 lateral=0 steer=0 boost=False bump=False contacts=0 launch=86.4 maxOffset=0.00 peak=1.28 touchdown=23.60 end=28.03 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=78 lateral=0 steer=0 boost=True bump=False contacts=0 launch=109.7 maxOffset=0.00 peak=1.42 touchdown=30.61 end=30.61 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=62 lateral=-4.35 steer=-0.09 boost=False bump=False contacts=0 launch=69.2 maxOffset=5.44 peak=1.16 touchdown=18.76 end=28.38 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=62 lateral=4.35 steer=0.09 boost=False bump=False contacts=0 launch=69.3 maxOffset=5.44 peak=1.06 touchdown=16.46 end=28.12 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=75 lateral=-4.65 steer=-0.15 boost=True bump=False contacts=0 launch=99.3 maxOffset=5.44 peak=1.60 touchdown=31.32 end=31.32 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=75 lateral=4.65 steer=0.15 boost=True bump=False contacts=0 launch=98.8 maxOffset=5.44 peak=1.44 touchdown=28.64 end=28.64 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=65 lateral=2.6 steer=0 boost=False bump=True contacts=30 launch=73.2 maxOffset=2.99 peak=1.23 touchdown=20.66 end=28.24 low=0.00 reset=False
+FLIGHT draft=False id=65 initial=65 lateral=-2.6 steer=0 boost=False bump=True contacts=30 launch=73.2 maxOffset=2.99 peak=1.23 touchdown=20.66 end=28.24 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=28 lateral=0 steer=0 boost=False bump=False contacts=0 launch=17.8 maxOffset=0.00 peak=1.04 touchdown=13.85 end=21.73 low=-3.18 reset=False
+FLIGHT draft=False id=77 initial=45 lateral=0 steer=0 boost=False bump=False contacts=0 launch=58.3 maxOffset=0.00 peak=1.19 touchdown=17.95 end=28.36 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=35 lateral=0 steer=0 boost=False bump=False contacts=0 launch=50.5 maxOffset=0.00 peak=1.12 touchdown=15.71 end=28.31 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=60 lateral=0 steer=0 boost=False bump=False contacts=0 launch=70.5 maxOffset=0.00 peak=1.22 touchdown=19.88 end=28.01 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=78 lateral=0 steer=0 boost=False bump=False contacts=0 launch=86.4 maxOffset=0.00 peak=1.28 touchdown=23.60 end=28.03 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=78 lateral=0 steer=0 boost=True bump=False contacts=0 launch=109.7 maxOffset=0.00 peak=1.42 touchdown=30.61 end=30.61 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=62 lateral=-4.35 steer=-0.09 boost=False bump=False contacts=0 launch=69.2 maxOffset=5.44 peak=1.16 touchdown=18.76 end=28.38 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=62 lateral=4.35 steer=0.09 boost=False bump=False contacts=0 launch=69.3 maxOffset=5.44 peak=1.06 touchdown=16.46 end=28.12 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=75 lateral=-4.65 steer=-0.15 boost=True bump=False contacts=0 launch=99.3 maxOffset=5.44 peak=1.60 touchdown=31.33 end=31.33 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=75 lateral=4.65 steer=0.15 boost=True bump=False contacts=0 launch=98.8 maxOffset=5.44 peak=1.44 touchdown=28.64 end=28.64 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=65 lateral=2.6 steer=0 boost=False bump=True contacts=30 launch=73.2 maxOffset=2.99 peak=1.23 touchdown=20.66 end=28.24 low=0.00 reset=False
+FLIGHT draft=False id=77 initial=65 lateral=-2.6 steer=0 boost=False bump=True contacts=30 launch=73.2 maxOffset=2.99 peak=1.23 touchdown=20.66 end=28.24 low=0.00 reset=False
+PATIO_PERF 2 cull=False median=1.80 p95=1.93 draws=1478 tris=1164614 gpu=Apple M3 Pro
+PATIO_PERF 19 cull=False median=2.09 p95=2.14 draws=1748 tris=1296650 gpu=Apple M3 Pro
+PATIO_PERF 37 cull=False median=2.09 p95=2.23 draws=1429 tris=1458016 gpu=Apple M3 Pro
+PATIO_PERF 64 cull=False median=2.10 p95=2.24 draws=1526 tris=1559322 gpu=Apple M3 Pro
+PATIO_PERF 77 cull=False median=1.42 p95=1.53 draws=1017 tris=891608 gpu=Apple M3 Pro
+PATIO_PERF 90 cull=False median=0.80 p95=0.82 draws=161 tris=342246 gpu=Apple M3 Pro
+PATIO_PERF 25 cull=False median=0.80 p95=0.90 draws=128 tris=454634 gpu=Apple M3 Pro
+PATIO_PERF 51 cull=False median=1.01 p95=1.11 draws=585 tris=696026 gpu=Apple M3 Pro
+PATIO_PERF 68 cull=False median=1.52 p95=1.63 draws=961 tris=1050386 gpu=Apple M3 Pro
+PATIO_PERF 81 cull=False median=1.03 p95=1.20 draws=697 tris=519266 gpu=Apple M3 Pro
+PATIO_PERF 85 cull=False median=0.90 p95=1.03 draws=555 tris=504834 gpu=Apple M3 Pro
+PATIO_PERF 94 cull=False median=2.38 p95=3.14 draws=1650 tris=1508310 gpu=Apple M3 Pro
+PATIO_PERF 4 cull=False median=1.59 p95=1.72 draws=1119 tris=1033272 gpu=Apple M3 Pro
+PATIO_PERF 22 cull=False median=1.70 p95=1.81 draws=1210 tris=1222154 gpu=Apple M3 Pro
+PATIO_PERF 42 cull=False median=2.49 p95=3.10 draws=1788 tris=1382374 gpu=Apple M3 Pro
+PATIO_PERF 100 cull=False median=1.36 p95=1.44 draws=828 tris=930594 gpu=Apple M3 Pro
+PATIO_PERF 107 cull=False median=1.70 p95=2.26 draws=1239 tris=1119858 gpu=Apple M3 Pro
+PATIO_PERF 115 cull=False median=2.00 p95=2.11 draws=1656 tris=1190696 gpu=Apple M3 Pro
+PATIO_PERF 103 cull=False median=1.10 p95=1.21 draws=570 tris=850726 gpu=Apple M3 Pro
+PATIO_PERF 109 cull=False median=1.44 p95=1.52 draws=1053 tris=960812 gpu=Apple M3 Pro
+PATIO_PERF 118 cull=False median=1.50 p95=1.54 draws=1062 tris=945826 gpu=Apple M3 Pro
+PATIO_PERF 2 cull=True median=1.70 p95=1.81 draws=1193 tris=996142 gpu=Apple M3 Pro
+PATIO_PERF 19 cull=True median=1.80 p95=1.89 draws=1105 tris=1005418 gpu=Apple M3 Pro
+PATIO_PERF 37 cull=True median=1.69 p95=1.77 draws=711 tris=1045662 gpu=Apple M3 Pro
+PATIO_PERF 64 cull=True median=1.84 p95=2.38 draws=687 tris=1069344 gpu=Apple M3 Pro
+PATIO_PERF 77 cull=True median=1.21 p95=1.32 draws=521 tris=843984 gpu=Apple M3 Pro
+PATIO_PERF 90 cull=True median=0.80 p95=0.82 draws=145 tris=342054 gpu=Apple M3 Pro
+PATIO_PERF 25 cull=True median=0.80 p95=0.92 draws=128 tris=454634 gpu=Apple M3 Pro
+PATIO_PERF 51 cull=True median=0.90 p95=1.00 draws=271 tris=665066 gpu=Apple M3 Pro
+PATIO_PERF 68 cull=True median=1.19 p95=1.23 draws=444 tris=738836 gpu=Apple M3 Pro
+PATIO_PERF 81 cull=True median=1.09 p95=1.21 draws=681 tris=517746 gpu=Apple M3 Pro
+PATIO_PERF 85 cull=True median=0.93 p95=1.03 draws=555 tris=504834 gpu=Apple M3 Pro
+PATIO_PERF 94 cull=True median=1.90 p95=2.02 draws=1181 tris=1079794 gpu=Apple M3 Pro
+PATIO_PERF 4 cull=True median=1.41 p95=1.54 draws=846 tris=886870 gpu=Apple M3 Pro
+PATIO_PERF 22 cull=True median=1.30 p95=1.42 draws=632 tris=925278 gpu=Apple M3 Pro
+PATIO_PERF 42 cull=True median=1.99 p95=2.40 draws=1190 tris=1141580 gpu=Apple M3 Pro
+PATIO_PERF 100 cull=True median=1.30 p95=1.70 draws=615 tris=786932 gpu=Apple M3 Pro
+PATIO_PERF 107 cull=True median=1.31 p95=1.45 draws=695 tris=873742 gpu=Apple M3 Pro
+PATIO_PERF 115 cull=True median=1.82 p95=1.95 draws=1145 tris=1028414 gpu=Apple M3 Pro
+PATIO_PERF 103 cull=True median=1.01 p95=1.12 draws=441 tris=775176 gpu=Apple M3 Pro
+PATIO_PERF 109 cull=True median=1.19 p95=1.23 draws=597 tris=792988 gpu=Apple M3 Pro
+PATIO_PERF 118 cull=True median=1.10 p95=1.13 draws=471 tris=723258 gpu=Apple M3 Pro
+PATIO_AFTER_HOURS collision tested pavement, track perimeter, off-line vehicle drive, and checkpoint recovery.
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=1 next=2 at=(98.74, 0.55, 11.86) speed=35.3 branch=1
+PATIO_AFTER_HOURS merge driven CPU 2 lap=1 next=2 at=(146.70, 0.54, 11.59) speed=43.1 branch=1
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=1 next=5 at=(196.15, 4.23, 122.44) speed=55.4 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 1 lap=1 next=5 at=(196.14, 4.22, 122.41) speed=54.9 branch=2
+PATIO_AFTER_HOURS merge driven CPU 2 lap=1 next=5 at=(196.31, 0.54, 170.22) speed=40.7 branch=2
+PATIO_AFTER_HOURS merge driven CPU 1 lap=1 next=5 at=(196.29, 0.54, 170.15) speed=39.9 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=1 next=8 at=(76.47, 0.65, 212.31) speed=60.2 branch=3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=1 next=8 at=(12.46, 0.54, 212.33) speed=38.5 branch=3
+PATIO_AFTER_HOURS flight CPU 2 lap=1 next=10 at=(9.79, 4.69, 160.01) speed=59.5 jump=1 height=1.08
+PATIO_AFTER_HOURS flight CPU 3 lap=1 next=10 at=(9.77, 4.69, 160.01) speed=54.8 jump=1 height=1.08
+PATIO_AFTER_HOURS flight CPU 1 lap=1 next=10 at=(9.72, 4.69, 160.00) speed=54.7 jump=1 height=1.08
+PATIO_AFTER_HOURS flight CPU 2 lap=1 next=13 at=(20.23, 4.68, 111.99) speed=64.7 jump=2 height=1.07
+PATIO_AFTER_HOURS flight CPU 3 lap=1 next=13 at=(20.25, 4.69, 111.98) speed=65.5 jump=2 height=1.08
+PATIO_AFTER_HOURS flight CPU 1 lap=1 next=13 at=(20.09, 4.70, 111.99) speed=62.1 jump=2 height=1.09
+PATIO_AFTER_HOURS lap CPU 2 count=1 duration=109.42 elapsed=109.42
+PATIO_AFTER_HOURS lap CPU 3 count=1 duration=110.66 elapsed=110.66
+PATIO_AFTER_HOURS lap CPU 1 count=1 duration=111.24 elapsed=111.24
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=2 next=2 at=(98.64, 0.55, 11.85) speed=35.6 branch=1
+PATIO_AFTER_HOURS merge driven CPU 3 lap=2 next=2 at=(146.82, 0.54, 11.58) speed=43.4 branch=1
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=2 next=5 at=(196.16, 4.23, 122.28) speed=55.6 branch=2
+PATIO_AFTER_HOURS merge driven CPU 2 lap=2 next=5 at=(196.30, 0.54, 170.13) speed=40.1 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=2 next=8 at=(76.28, 0.65, 212.33) speed=60.1 branch=3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=2 next=8 at=(12.65, 0.54, 212.30) speed=38.2 branch=3
+PATIO_AFTER_HOURS flight CPU 3 lap=2 next=10 at=(9.85, 4.70, 160.01) speed=59.0 jump=1 height=1.09
+PATIO_AFTER_HOURS flight CPU 2 lap=2 next=10 at=(9.65, 4.67, 160.01) speed=59.0 jump=1 height=1.06
+PATIO_AFTER_HOURS flight CPU 1 lap=2 next=10 at=(9.89, 4.70, 160.01) speed=58.1 jump=1 height=1.09
+PATIO_AFTER_HOURS flight CPU 3 lap=2 next=13 at=(20.36, 4.67, 112.00) speed=65.9 jump=2 height=1.06
+PATIO_AFTER_HOURS flight CPU 2 lap=2 next=13 at=(20.17, 4.69, 112.00) speed=66.4 jump=2 height=1.08
+PATIO_AFTER_HOURS flight CPU 1 lap=2 next=13 at=(20.20, 4.68, 111.98) speed=65.9 jump=2 height=1.07
+PATIO_AFTER_HOURS lap CPU 3 count=2 duration=105.13 elapsed=215.79
+PATIO_AFTER_HOURS lap CPU 2 count=2 duration=110.35 elapsed=219.77
+PATIO_AFTER_HOURS lap CPU 1 count=2 duration=112.47 elapsed=223.71
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=3 next=5 at=(196.15, 4.23, 122.43) speed=55.4 branch=2
+PATIO_AFTER_HOURS merge driven CPU 2 lap=3 next=5 at=(196.30, 0.54, 170.22) speed=40.8 branch=2
+PATIO_AFTER_HOURS shortcut driven CPU 3 lap=3 next=8 at=(76.27, 0.65, 212.32) speed=60.5 branch=3
+PATIO_AFTER_HOURS merge driven CPU 3 lap=3 next=8 at=(12.49, 0.54, 212.32) speed=38.6 branch=3
+PATIO_AFTER_HOURS shortcut driven CPU 2 lap=3 next=8 at=(76.23, 0.65, 212.31) speed=59.9 branch=3
+PATIO_AFTER_HOURS merge driven CPU 2 lap=3 next=8 at=(12.63, 0.54, 212.31) speed=38.1 branch=3
+PATIO_AFTER_HOURS flight CPU 3 lap=3 next=10 at=(9.88, 4.70, 160.01) speed=58.2 jump=1 height=1.09
+PATIO_AFTER_HOURS flight CPU 2 lap=3 next=10 at=(9.83, 4.69, 160.01) speed=59.6 jump=1 height=1.08
+PATIO_AFTER_HOURS flight CPU 1 lap=3 next=10 at=(9.86, 4.70, 160.01) speed=58.1 jump=1 height=1.09
+PATIO_AFTER_HOURS flight CPU 3 lap=3 next=13 at=(20.05, 4.70, 111.98) speed=65.0 jump=2 height=1.09
+PATIO_AFTER_HOURS flight CPU 2 lap=3 next=13 at=(20.09, 4.70, 111.99) speed=64.9 jump=2 height=1.09
+PATIO_AFTER_HOURS flight CPU 1 lap=3 next=13 at=(20.17, 4.69, 112.00) speed=66.4 jump=2 height=1.08
+PATIO_AFTER_HOURS lap CPU 3 count=3 duration=106.35 elapsed=322.14
+PATIO_AFTER_HOURS lap CPU 2 count=3 duration=106.05 elapsed=325.82
+PATIO_AFTER_HOURS lap CPU 1 count=3 duration=110.83 elapsed=334.54
+PATIO_AFTER_HOURS result CPU 1 lap=3 next=0 at=(-0.47, 0.54, 0.05) speed=64.3 total=334.54 best=110.83 gates=48 recoveries=0
+PATIO_AFTER_HOURS result CPU 2 lap=3 next=0 at=(29.88, 0.56, -0.58) speed=0.0 total=325.82 best=106.05 gates=48 recoveries=0
+PATIO_AFTER_HOURS result CPU 3 lap=3 next=0 at=(30.96, 0.56, -0.60) speed=0.0 total=322.14 best=105.13 gates=48 recoveries=0
+UNDERSPEED draft=False id=65 reset=True end=(-5.99, 4.18, 160.00)
+UNDERSPEED draft=False id=77 reset=True end=(36.00, 4.37, 112.00)

@@ -85,12 +85,12 @@ namespace Presentation
         }
 
         public SceneAuthoredTrackRuntime Bind(string expectedId, RaceManager race,
-            VisualStyleController style, SceneTrackMode mode)
+            VisualStyleController style, SceneTrackMode mode, bool reversed = false)
         {
             if (!IsReady) throw new InvalidOperationException("Authored track preload is not ready.");
             // BindLoadedScene disables every client collider before activating the root.
             SceneAuthoredTrackRuntime runtime = SceneAuthoredTrackRuntime.BindLoadedScene(scene,
-                expectedId, race, style, mode);
+                expectedId, race, style, mode, reversed);
             taken = true;
             root.SetActive(true);
             root = null;
@@ -155,7 +155,7 @@ namespace Presentation
         /// </summary>
         public static async Task<SceneAuthoredTrackRuntime> LoadAsync(string scenePath,
             string expectedId, string expectedRevision, RaceManager race, VisualStyleController style,
-            SceneTrackMode mode, CancellationToken cancellationToken = default)
+            SceneTrackMode mode, CancellationToken cancellationToken = default, bool reversed = false)
         {
             if (string.IsNullOrWhiteSpace(scenePath)) throw new ArgumentException("A track scene path is required.", nameof(scenePath));
             if (string.IsNullOrWhiteSpace(expectedRevision))
@@ -192,7 +192,7 @@ namespace Presentation
                     !string.Equals(authoring.ContentRevision, expectedRevision, StringComparison.Ordinal))
                     throw new InvalidOperationException("Loaded track scene content revision differs from its catalog entry.");
                 cancellationToken.ThrowIfCancellationRequested();
-                return BindLoadedScene(loaded, expectedId, race, style, mode);
+                return BindLoadedScene(loaded, expectedId, race, style, mode, reversed);
             }
             catch
             {
@@ -213,7 +213,8 @@ namespace Presentation
         /// binding leaves scene unloading to the caller; it never starts race authority.
         /// </summary>
         public static SceneAuthoredTrackRuntime BindLoadedScene(Scene loadedScene,
-            string expectedId, RaceManager race, VisualStyleController style, SceneTrackMode mode)
+            string expectedId, RaceManager race, VisualStyleController style, SceneTrackMode mode,
+            bool reversed = false)
         {
             if (!loadedScene.IsValid() || !loadedScene.isLoaded)
                 throw new ArgumentException("A loaded track scene is required.", nameof(loadedScene));
@@ -235,6 +236,8 @@ namespace Presentation
             IReadOnlyList<string> errors = authoring.Validate(out int pickupCount);
             if (errors.Count != 0)
                 throw new InvalidOperationException("Authored track validation failed: " + string.Join("; ", errors));
+            if (reversed && authoring.RaceFormat != TrackRaceFormat.Circuit)
+                throw new InvalidOperationException("Only circuits have a shared start and finish in reverse.");
 
             RaceCheckpoint[] found = authoring.GetComponentsInChildren<RaceCheckpoint>(true);
             if (mode == SceneTrackMode.Authoritative &&
@@ -255,6 +258,11 @@ namespace Presentation
             var registered = new List<Renderer>();
             try
             {
+                if (reversed)
+                {
+                    ReverseCircuit.Apply(authoring.gameObject, ordered, grid, recovery);
+                    authoring.HideForwardDirectionSigns();
+                }
                 if (mode == SceneTrackMode.VisualOnly)
                     foreach (Collider collider in authoring.GetComponentsInChildren<Collider>(true))
                         collider.enabled = false;
@@ -272,17 +280,53 @@ namespace Presentation
                 for (int index = 0; index < ordered.Length; index++)
                 {
                     RaceCheckpoint checkpoint = ordered[index];
-                    checkpoint.Configure(mode == SceneTrackMode.Authoritative ? race : null, index, recovery[index]);
+                    checkpoint.Configure(mode == SceneTrackMode.Authoritative ? race : null, index, recovery[index], reversed);
                     checkpoint.GetComponent<Collider>().enabled = mode == SceneTrackMode.Authoritative;
                 }
+
+                foreach (TrackTimingSplit split in authoring.GetComponentsInChildren<TrackTimingSplit>(true))
+                {
+                    if (reversed) split.Reverse(ordered.Length);
+                    split.Bind(mode == SceneTrackMode.Authoritative ? race : null);
+                }
+
+                foreach (TrackConveyor conveyor in authoring.GetComponentsInChildren<TrackConveyor>(true))
+                    conveyor.Bind(mode == SceneTrackMode.Authoritative ? race : null);
+                foreach (TrackSweeper sweeper in authoring.GetComponentsInChildren<TrackSweeper>(true))
+                    sweeper.Bind(mode == SceneTrackMode.Authoritative ? race : null);
+                foreach (TrackSlalomPole pole in authoring.GetComponentsInChildren<TrackSlalomPole>(true))
+                    pole.Bind(mode == SceneTrackMode.Authoritative ? race : null);
+                foreach (TrackFoamChicaneBlock block in authoring.GetComponentsInChildren<TrackFoamChicaneBlock>(true))
+                    block.Bind(mode == SceneTrackMode.Authoritative ? race : null);
+                foreach (TrackTeeterBridge bridge in authoring.GetComponentsInChildren<TrackTeeterBridge>(true))
+                    bridge.Bind(mode == SceneTrackMode.Authoritative ? race : null);
+                foreach (TrackJumpRecovery jump in authoring.GetComponentsInChildren<TrackJumpRecovery>(true))
+                    jump.Bind(mode == SceneTrackMode.Authoritative && !reversed ? race : null);
+                foreach (TrackVerticalLoop loop in authoring.GetComponentsInChildren<TrackVerticalLoop>(true))
+                    loop.Bind(mode == SceneTrackMode.Authoritative ? race : null);
 
                 return new SceneAuthoredTrackRuntime(loadedScene, authoring, grid, ordered,
                     pickupPositions, style, registered.ToArray(), cameraObstacles);
             }
             catch
             {
+                cameraObstacles?.Dispose();
                 foreach (RaceCheckpoint checkpoint in ordered)
                     if (checkpoint != null) checkpoint.GetComponent<Collider>().enabled = false;
+                foreach (TrackConveyor conveyor in authoring.GetComponentsInChildren<TrackConveyor>(true))
+                    conveyor.Bind(null);
+                foreach (TrackSweeper sweeper in authoring.GetComponentsInChildren<TrackSweeper>(true))
+                    sweeper.Bind(null);
+                foreach (TrackSlalomPole pole in authoring.GetComponentsInChildren<TrackSlalomPole>(true))
+                    pole.Bind(null);
+                foreach (TrackFoamChicaneBlock block in authoring.GetComponentsInChildren<TrackFoamChicaneBlock>(true))
+                    block.Bind(null);
+                foreach (TrackTeeterBridge bridge in authoring.GetComponentsInChildren<TrackTeeterBridge>(true))
+                    bridge.Bind(null);
+                foreach (TrackJumpRecovery jump in authoring.GetComponentsInChildren<TrackJumpRecovery>(true))
+                    jump.Bind(null);
+                foreach (TrackVerticalLoop loop in authoring.GetComponentsInChildren<TrackVerticalLoop>(true))
+                    loop.Bind(null);
                 if (style != null)
                     for (int index = registered.Count - 1; index >= 0; index--)
                         style.UnregisterRenderer(registered[index]);
@@ -302,6 +346,7 @@ namespace Presentation
         {
             if (disposed) return;
             disposed = true;
+            CameraObstacles?.Dispose();
             if (Root != null) Root.SetActive(false);
             for (int index = 0; index < checkpoints.Length; index++)
             {

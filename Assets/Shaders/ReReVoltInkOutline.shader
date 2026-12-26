@@ -4,6 +4,7 @@ Shader "ReReVolt/InkOutline"
     {
         _OutlineColor("Outline Color", Color) = (0.035,0.025,0.02,1)
         _OutlineWidth("World-space Width", Range(0.001,0.15)) = 0.035
+        _OutlineMaxPixels("Maximum Width Per View", Range(1,8)) = 3.5
         [HideInInspector] _BakedOutlineNormals("Use Baked Outline Normals", Float) = 0
     }
 
@@ -37,6 +38,7 @@ Shader "ReReVolt/InkOutline"
             CBUFFER_START(UnityPerMaterial)
                 half4 _OutlineColor;
                 float _OutlineWidth;
+                float _OutlineMaxPixels;
                 float _BakedOutlineNormals;
             CBUFFER_END
 
@@ -63,10 +65,20 @@ Shader "ReReVolt/InkOutline"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                float3 extrusionOS = lerp(input.normalOS, input.contourOS.xyz, _BakedOutlineNormals);
-                float3 normalWS = normalize(TransformObjectToWorldNormal(extrusionOS));
-                positionWS += normalWS * _OutlineWidth;
-                output.positionCS = TransformWorldToHClip(positionWS);
+                float baked = _BakedOutlineNormals * step(0.001, dot(input.contourOS.xyz, input.contourOS.xyz));
+                float3 extrusionOS = lerp(input.normalOS, input.contourOS.xyz, baked);
+                float3 normalWS = SafeNormalize(TransformObjectToWorldNormal(extrusionOS));
+                float4 baseCS = TransformWorldToHClip(positionWS);
+                float4 deltaCS = mul(GetWorldToHClipMatrix(), float4(normalWS * _OutlineWidth, 0.0));
+                float expandedW = baseCS.w + deltaCS.w;
+                float widthScale = 1.0;
+                if (baseCS.w > 0.001 && expandedW > 0.001)
+                {
+                    float2 deltaNDC = (deltaCS.xy * baseCS.w - baseCS.xy * deltaCS.w) / (baseCS.w * expandedW);
+                    float pixels = length(deltaNDC * (0.5 * _ScreenParams.xy));
+                    widthScale = min(1.0, _OutlineMaxPixels / max(0.001, pixels));
+                }
+                output.positionCS = baseCS + widthScale * deltaCS;
                 output.fogFactor = ComputeFogFactor(output.positionCS.z);
                 return output;
             }

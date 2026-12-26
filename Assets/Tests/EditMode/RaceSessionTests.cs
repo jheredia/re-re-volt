@@ -6,6 +6,38 @@ namespace Tests.EditMode
     public sealed class RaceSessionTests
     {
         [Test]
+        public void TimingSplitRecordsOncePerLapWithoutAdvancingTheGate()
+        {
+            var session = new RaceSession(2, 2);
+            Assert.That(session.TryRegisterRacer("driver", "Driver", true, 0, out RacerState racer), Is.True);
+            Assert.That(session.TryRecordTimingSplit("driver", 0), Is.False);
+            Assert.That(session.Begin(), Is.True);
+            session.AdvanceTime(1f);
+            Assert.That(session.TryRecordTimingSplit("driver", 1), Is.False);
+            Assert.That(session.TryPassCheckpoint("driver", 0), Is.True);
+            session.AdvanceTime(2f);
+            Assert.That(session.TryRecordTimingSplit("driver", 1), Is.True);
+            Assert.That(racer.TimingSplitSeconds, Is.EqualTo(3f));
+            Assert.That(racer.NextCheckpointIndex, Is.EqualTo(1));
+            Assert.That(session.TryRecordTimingSplit("driver", 1), Is.False);
+            session.AdvanceTime(1f);
+            Assert.That(session.TryPassCheckpoint("driver", 1), Is.True);
+            Assert.That(racer.BestLapTimingSplitSeconds, Is.EqualTo(3f));
+
+            session.AdvanceTime(1f);
+            Assert.That(session.TryPassCheckpoint("driver", 0), Is.True);
+            Assert.That(session.TryRecordTimingSplit("driver", 1), Is.True);
+            Assert.That(racer.TimingSplitLap, Is.EqualTo(2));
+            Assert.That(racer.TimingSplitSeconds, Is.EqualTo(1f));
+            session.AdvanceTime(4f);
+            Assert.That(session.TryPassCheckpoint("driver", 1), Is.True);
+            Assert.That(racer.BestLapTimingSplitSeconds, Is.EqualTo(3f),
+                "A faster split from a slower lap must not replace the best lap comparison.");
+            session.Reset();
+            Assert.That(racer.TimingSplitLap, Is.Zero);
+        }
+
+        [Test]
         public void RegistersFourHumanRacersWithUniquePlayerSlots()
         {
             RaceSession session = new(3, 4);

@@ -159,12 +159,8 @@ namespace Vehicle
             if (!VehicleFamilyCatalog.IsDefined(familyId))
                 throw new ArgumentOutOfRangeException(nameof(familyId), familyId, "Unknown vehicle family.");
 
-            GameObject prefab = Resources.Load<GameObject>(PhysicsPrefabResource);
-            if (prefab == null)
-                throw new InvalidOperationException($"Missing vehicle physics prefab Resources/{PhysicsPrefabResource}.");
-
             Quaternion rotation = pose.rotation.Equals(default(Quaternion)) ? Quaternion.identity : pose.rotation;
-            GameObject car = UnityEngine.Object.Instantiate(prefab, pose.position, rotation);
+            GameObject car = UnityEngine.Object.Instantiate(LoadPhysicsPrefab(), pose.position, rotation);
             car.name = "PrototypeVehicle";
 
             List<Renderer> sourceRenderers = new(10);
@@ -176,15 +172,16 @@ namespace Vehicle
             var wheelArt = LoadWheelArt(familyId);
             foreach (WheelCollider wheel in car.GetComponentsInChildren<WheelCollider>())
             {
+                wheel.transform.localPosition = VehicleModelPrefab.ScaleAxle(wheel.transform.localPosition,
+                    scale / VehicleModelPrefab.DefaultScale);
                 Transform visual = CreateWheelArt(wheel.transform, wheelArt);
-                visual.position = VehicleModelPrefab.ScaleWheelCenter(car.transform, wheel.transform.position,
-                    wheel.radius, 1f, scale);
+                visual.localPosition = wheel.center + Vector3.up * (wheel.radius * (scale - 1f));
                 visual.localScale = Vector3.one * scale;
             }
 
             VehicleController controller = car.GetComponent<VehicleController>();
             controller.BindWheelVisuals();
-            controller.SetWheelVisualScale(scale);
+            controller.SetWheelVisualGeometry(scale, wheelArt.Tire.bounds.extents);
             car.AddComponent<VehicleFamilyVisual>().Initialize(familyId, sourceRenderers, colorableBodyRenderers,
                 visualPivot, scale);
             return car;
@@ -196,12 +193,13 @@ namespace Vehicle
         /// components: the host is the sole simulation authority for online rounds.
         /// </summary>
         public static GameObject CreatePresentationProxy(Pose pose, VehicleFamilyId familyId = VehicleFamilyId.Touring) =>
-            CreatePresentationVisual(pose, familyId, "OnlineVehiclePresentationProxy");
+            CreatePresentationVisual(pose, familyId, "OnlineVehiclePresentationProxy", true);
 
         internal static GameObject CreateMenuVisual(VehicleFamilyId familyId) =>
             CreatePresentationVisual(new Pose(Vector3.zero, Quaternion.identity), familyId, "Club car preview");
 
-        private static GameObject CreatePresentationVisual(Pose pose, VehicleFamilyId familyId, string objectName)
+        private static GameObject CreatePresentationVisual(Pose pose, VehicleFamilyId familyId, string objectName,
+            bool animateWheels = false)
         {
             if (!VehicleFamilyCatalog.IsDefined(familyId))
                 throw new ArgumentOutOfRangeException(nameof(familyId), familyId, "Unknown vehicle family.");
@@ -214,15 +212,24 @@ namespace Vehicle
             float scale = CreateSilhouette(visualPivot, familyId, sourceRenderers, colorableBodyRenderers,
                 string.Empty, true);
             var wheelArt = LoadWheelArt(familyId);
-            foreach (float x in new[] { -.6f, .6f })
-            foreach (float z in new[] { -.55f, .55f })
+            Transform[] proxyWheels = animateWheels ? new Transform[4] : null;
+            Transform rig = LoadPhysicsPrefab().transform;
+            // The proxy steering calculation expects rear then front for each side.
+            string[] anchors = { "Wheel_RL", "Wheel_FL", "Wheel_RR", "Wheel_FR" };
+            for (int i = 0; i < anchors.Length; i++)
             {
-                Transform wheel = CreateWheelArt(visualPivot, wheelArt);
-                wheel.localPosition = VehicleModelPrefab.ScalePoint(new Vector3(x, -.2f, z), scale);
+                WheelCollider suspension = rig.Find(anchors[i]).GetComponent<WheelCollider>();
+                Vector3 anchor = VehicleModelPrefab.ScaleAxle(suspension.transform.localPosition + suspension.center,
+                    scale / VehicleModelPrefab.DefaultScale);
+                Transform wheel = CreateWheelArt(proxy.transform, wheelArt);
+                wheel.localPosition = anchor + Vector3.up * (suspension.radius * (scale - 1f) -
+                    suspension.suspensionDistance * (1f - suspension.suspensionSpring.targetPosition));
                 wheel.localScale = Vector3.one * scale;
+                if (proxyWheels != null) proxyWheels[i] = wheel;
             }
-            proxy.AddComponent<VehicleFamilyVisual>().Initialize(familyId, sourceRenderers, colorableBodyRenderers,
-                visualPivot, scale);
+            VehicleFamilyVisual visual = proxy.AddComponent<VehicleFamilyVisual>();
+            visual.Initialize(familyId, sourceRenderers, colorableBodyRenderers, visualPivot, scale);
+            if (proxyWheels != null) visual.BindProxyWheels(proxyWheels, wheelArt.Tire.bounds.extents.y);
             return proxy;
         }
 
@@ -269,6 +276,10 @@ namespace Vehicle
             }
         }
 
+        private static GameObject LoadPhysicsPrefab() =>
+            Resources.Load<GameObject>(PhysicsPrefabResource) ??
+            throw new InvalidOperationException($"Missing vehicle physics prefab Resources/{PhysicsPrefabResource}.");
+
         private static Transform CreatePresentationPivot(Transform vehicleRoot)
         {
             GameObject pivot = new GameObject("PresentationVisualPivot");
@@ -310,7 +321,11 @@ namespace Vehicle
                     renderer.transform.localScale = Vector3.one * scale;
                 }
                 sourceRenderers.Add(renderer);
-                if (part.TintWithDriver) colorableBodyRenderers.Add(renderer);
+                if (part.TintWithDriver)
+                {
+                    colorableBodyRenderers.Add(renderer);
+                    VehicleFamilyVisual.ConfigureClubPaint(renderer, part.Mesh, familyId);
+                }
             }
             return scale;
         }
@@ -358,6 +373,10 @@ namespace Vehicle
         internal static void ApplyWheelArt(GameObject vehicle, VehicleFamilyId familyId)
         {
             var wheelArt = LoadWheelArt(familyId);
+            if (vehicle.TryGetComponent(out VehicleFamilyVisual visual))
+                visual.SetProxyTireRadius(wheelArt.Tire.bounds.extents.y);
+            if (vehicle.TryGetComponent(out VehicleController controller) && visual != null)
+                controller.SetWheelVisualGeometry(visual.ModelScale, wheelArt.Tire.bounds.extents);
             foreach (MeshFilter filter in vehicle.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (filter.name == WheelVisualName)
@@ -372,15 +391,17 @@ namespace Vehicle
             float scale = visual.ModelScale;
             if (scale == previousScale) return;
 
-            Transform vehicle = visual.transform;
-            if (visual.TryGetComponent(out VehicleController controller)) controller.SetWheelVisualScale(scale);
+            float ratio = scale / previousScale;
             foreach (MeshFilter filter in visual.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (filter.name != WheelVisualName) continue;
                 Transform wheel = filter.transform;
                 if (wheel.parent.TryGetComponent(out WheelCollider collider))
-                    wheel.position = VehicleModelPrefab.ScaleWheelCenter(vehicle, wheel.position, collider.radius,
-                        previousScale, scale);
+                {
+                    Transform axle = collider.transform;
+                    axle.localPosition = VehicleModelPrefab.ScaleAxle(axle.localPosition, ratio);
+                    wheel.localPosition += Vector3.up * (collider.radius * (scale - previousScale));
+                }
                 else
                     wheel.localPosition = VehicleModelPrefab.ScalePoint(wheel.localPosition, scale / previousScale);
                 wheel.localScale = Vector3.one * scale;

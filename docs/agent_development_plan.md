@@ -498,6 +498,10 @@ previously approved fixed-track local driving/AI group 2 remains incomplete.
 
 ### Stage 11 — Post-development visual-style review
 
+Use [Illustrated Miniature Arcade Racing](art/ART_DIRECTION.md) for the
+vehicle-led visual rules, proposed shared authoring workflow, technique
+catalog and in-game comparisons. These are review inputs, not migration approval.
+
 After the playable game and its core content pipeline are stable, a dedicated
 art-direction stage will review the complete visual language in context. The
 current driver portraits are accepted as-is and remain the approachable,

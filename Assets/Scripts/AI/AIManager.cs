@@ -279,11 +279,15 @@ namespace AI
                 RacerState racer = race.RegisterRacer(racerId, car, $"CPU {botIndex + 1}", false);
                 if (racer == null) throw new InvalidOperationException("The authoritative race rejected the bot.");
                 racerRegistered = true;
+                VehicleFamilyVisual visual = car.GetComponent<VehicleFamilyVisual>();
+                visual.BindRaceWear(race, racer);
+                visual.SetMotionLevel(humans.VehicleMotionLevel);
 
                 AIDriverController driver = car.AddComponent<AIDriverController>();
                 float laneOffset = AIDrivingPolicy.CalculateSpawnLaneOffset(pose.position,
                     checkpoints[0].position, checkpoints[0].right);
-                driver.Initialize(race, racer, checkpoints, recovery, drivableMask, laneOffset);
+                driver.Initialize(race, racer, checkpoints, recovery, drivableMask, laneOffset,
+                    AIDriverController.BranchTemperamentForBot(botIndex));
                 renderers = car.GetComponentsInChildren<Renderer>(true);
                 RegisterRenderers(renderers);
                 ApplyBotColor(car, BotColors[botIndex % BotColors.Length]);
@@ -371,6 +375,13 @@ namespace AI
                 bot.Driver.ResetToGrid(pose);
                 bot.Driver.SetDrivingEnabled(false);
             }
+        }
+
+        internal void SetVehicleMotionLevel(PresentationResponseLevel level)
+        {
+            foreach (BotEntry bot in bots)
+                if (bot.VehicleObject != null && bot.VehicleObject.TryGetComponent(out VehicleFamilyVisual visual))
+                    visual.SetMotionLevel(level);
         }
 
         private void RegisterRenderers(IReadOnlyList<Renderer> renderers)

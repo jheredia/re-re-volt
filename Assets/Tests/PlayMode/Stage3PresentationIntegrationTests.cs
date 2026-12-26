@@ -10,6 +10,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Vehicle;
 
 namespace Tests.PlayMode
@@ -67,22 +68,57 @@ namespace Tests.PlayMode
             var fixture = new GameObject("Race Timing HUD", typeof(RectTransform));
             try
             {
-                var view = new RaceHudView(fixture.transform, "Driver", 0, 0, 1, null);
+                var view = new RaceHudView(fixture.transform, "Driver", 0, 0, 1);
                 view.SetRace(1, 3, 1, 1, 0, 10f, 10f, null);
                 Assert.That(view.BestLapCentiseconds, Is.Zero);
                 view.SetRace(2, 3, 1, 1, 0, .25f, 30.25f, null);
                 Assert.That(view.BestLapCentiseconds, Is.EqualTo(3000));
                 view.SetRace(3, 3, 1, 1, 0, .5f, 58.5f, null);
                 Assert.That(view.BestLapCentiseconds, Is.EqualTo(2800));
+                Transform delta = view.Root.transform.Find("Race Timing/Clocks/Lap Comparison");
+                Assert.That(delta.gameObject.activeSelf, Is.True);
+                Assert.That(delta.GetComponent<TextMeshProUGUI>().text, Is.EqualTo("-2.00s  VS BEST"));
                 view.SetRace(3, 3, 1, 1, 1, 27f, 85f, null);
                 Assert.That(view.BestLapCentiseconds, Is.EqualTo(2700));
                 view.SetRace(1, 3, 1, 1, 0, 0, 0, null);
                 Assert.That(view.BestLapTime, Is.Null);
+                Assert.That(delta.gameObject.activeSelf, Is.False);
             }
             finally
             {
                 Object.DestroyImmediate(fixture);
             }
+        }
+
+        [Test]
+        public void CourseHudDrawsRouteWithRivalMarkersAndDebouncesWrongWayMotion()
+        {
+            var view = new RaceHudView(root.transform, "Course HUD", 0, 0, 4);
+            view.SetCourse(CameraCourseGuide.Capture(circuit, TrackRaceFormat.Circuit));
+            const int gate = 1;
+            Vector3 from = circuit.Checkpoints[gate - 1].transform.position;
+            Vector3 to = circuit.Checkpoints[gate].transform.position;
+            Vector3 position = Vector3.Lerp(from, to, .5f);
+            Vector3 forward = (to - from).normalized;
+            Vector3[] rivals = { position + Vector3.Cross(Vector3.up, forward) * 1.8f };
+            view.SetNavigation(position, forward * 6f, gate, rivals, .1f, true, true);
+            Transform hud = view.Root.transform;
+            Assert.That(hud.Find("Course Map").gameObject.activeSelf, Is.True);
+            Transform route = hud.Find("Course Map/Route");
+            var map = route.GetComponent<RawImage>().texture as Texture2D;
+            Assert.That(map, Is.Not.Null);
+            Assert.That(System.Array.Exists(map.GetPixels32(), pixel => pixel.a == 255 && pixel.g > 170), Is.True,
+                "The minimap needs a visible course line in addition to racer markers.");
+            Assert.That(route.Find("Rival").gameObject.activeSelf, Is.True);
+            Assert.That(hud.Find("Nearby Opponent"), Is.Null);
+
+            view.SetNavigation(position, -forward * 6f, gate, rivals, .3f, true, true);
+            Assert.That(hud.Find("Wrong Way").gameObject.activeSelf, Is.False);
+            for (int i = 2; i <= 5; i++)
+                view.SetNavigation(position, -forward * 6f, gate, rivals, .1f + i * .2f, true, true);
+            Assert.That(hud.Find("Wrong Way").gameObject.activeSelf, Is.True);
+            view.SetNavigation(position, forward * 6f, gate, rivals, 1.3f, true, true);
+            Assert.That(hud.Find("Wrong Way").gameObject.activeSelf, Is.False);
         }
 
         [UnityTest]
@@ -284,7 +320,7 @@ namespace Tests.PlayMode
                 Transform badge = presentation.PresentationCanvas.transform.Find(
                     $"SplitHUD/Player_{playerIndex + 1}_HUD/WorkshopLabel");
                 RectTransform badgeRect = badge.GetComponent<RectTransform>();
-                Assert.That(badgeRect.sizeDelta, Is.EqualTo(new Vector2(420f, 88f)));
+                Assert.That(badgeRect.sizeDelta, Is.EqualTo(new Vector2(288f, 61f)));
                 Assert.That(badge.gameObject.activeSelf, Is.False, "Driver plates belong to countdown and pause.");
 
                 var timing = badge.parent.Find("Race Timing").GetComponent<RectTransform>();
@@ -292,6 +328,8 @@ namespace Tests.PlayMode
                 TextMeshProUGUI progress = HudLabel(playerIndex + 1, "Race Timing/Race Progress");
                 Assert.That(progress.text, Does.Contain($"P{playerIndex + 1}"));
                 Assert.That(progress.text, Does.Contain("LAP 1/3"));
+                Assert.That(HudLabel(playerIndex + 1, "Race Timing/Clocks/Lap Time").gameObject.activeSelf, Is.True);
+                Assert.That(HudLabel(playerIndex + 1, "Race Timing/Clocks/Best Lap").gameObject.activeSelf, Is.True);
                 foreach (TextMeshProUGUI clock in timing.GetComponentsInChildren<TextMeshProUGUI>())
                 {
                     clock.ForceMeshUpdate();

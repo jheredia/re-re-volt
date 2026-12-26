@@ -19,7 +19,7 @@ namespace AudioPresentation
         [Header("Mix")]
         [SerializeField, Range(0f, 1f)] private float masterVolume = .8f;
         [SerializeField, Range(0f, 1f)] private float cueVolume = .72f;
-        [SerializeField, Range(0f, 1f)] private float engineVolume = .18f;
+        [SerializeField, Range(0f, 1f)] private float engineVolume = .23f;
 
         [Header("Vehicle feedback")]
         [SerializeField, Min(0f)] private float minimumImpactImpulse = .75f;
@@ -27,11 +27,29 @@ namespace AudioPresentation
         [SerializeField, Min(0f)] private float impactCooldown = .14f;
         [SerializeField, Min(1f)] private float referenceTopSpeedKph = 90f;
 
+        private enum MotorState { Coasting, Loaded, Braking }
+
+        private struct RoadPlayback
+        {
+            internal float NextSample, NextRoll, NextScrub, Compression;
+            internal bool HasCompression, Drifting;
+        }
+
+        private struct OnlineDrive
+        {
+            internal float Load, Brake, DriftSlip, BrakeSlip;
+            internal float ReceivedAt;
+            internal bool Driving, Grounded;
+            internal TrackSurfaceKind Surface;
+            internal VehicleController HostVehicle;
+        }
+
         private readonly AudioSource[] oneShotSources = new AudioSource[MaximumOneShotVoices];
         private readonly float[] oneShotBusyUntil = new float[MaximumOneShotVoices];
         private readonly float[] oneShotStartedAt = new float[MaximumOneShotVoices];
         private readonly int[] oneShotPriorities = new int[MaximumOneShotVoices];
         private readonly int[] oneShotRecipients = new int[MaximumOneShotVoices];
+        private readonly AudioCueId[] oneShotCues = new AudioCueId[MaximumOneShotVoices];
         private readonly float[] oneShotGains = new float[MaximumOneShotVoices];
         private readonly bool[] oneShotAmbience = new bool[MaximumOneShotVoices];
         private readonly AudioSource[] engineSources = new AudioSource[MaximumEngineVoices];
@@ -40,8 +58,8 @@ namespace AudioPresentation
             new VehicleImpactAudioEmitter[MaximumEngineVoices];
         private readonly bool[] ownsImpactEmitter = new bool[MaximumEngineVoices];
         private readonly float[] nextImpactAt = new float[MaximumEngineVoices];
-        private readonly float[] nextSurfaceAt = new float[MaximumEngineVoices];
-        private readonly bool[] skidding = new bool[MaximumEngineVoices];
+        private readonly RoadPlayback[] roads = new RoadPlayback[MaximumEngineVoices];
+        private readonly MotorState[] motors = new MotorState[MaximumEngineVoices];
         private readonly Action<WheelHit, float>[] landingCallbacks = new Action<WheelHit, float>[MaximumEngineVoices];
         private readonly Action<Vector3, Vector3>[] scrapeCallbacks = new Action<Vector3, Vector3>[MaximumEngineVoices];
         private readonly Action<RecoveryPresentationPayload>[] recoveryCallbacks =
@@ -56,6 +74,7 @@ namespace AudioPresentation
         private LocalRacePresentation presentation;
         private LayerMask? surfaceMask;
         private ProceduralAudioBank bank;
+        private RaceSfxTuning sfxTuning;
         private GameObject audioRoot;
         private AudioSource musicSource;
         private AudioClip musicClip;
@@ -64,6 +83,10 @@ namespace AudioPresentation
         private float musicControl;
         private float effectsControl = 1f;
         private float ambienceControl = 1f;
+        private float motorControl = 1f;
+        private float tireControl = 1f;
+        private float impactControl = 1f;
+        private float weaponControl = 1f;
         private RaceManager.RaceState onlineSoundState;
         private bool onlineFinalLap;
         private bool configured;
@@ -76,6 +99,7 @@ namespace AudioPresentation
         private readonly float[] onlineSpeedKph = new float[MaximumEngineVoices];
         private readonly float[] onlineEngineRpm = new float[MaximumEngineVoices];
         private readonly VehicleFamilyId[] onlineFamilies = new VehicleFamilyId[MaximumEngineVoices];
+        private readonly OnlineDrive[] onlineDrives = new OnlineDrive[MaximumEngineVoices];
         private float nextAmbienceAt;
         private uint ambienceSequence;
 
@@ -113,6 +137,7 @@ namespace AudioPresentation
             Array.Clear(onlineSpeedKph, 0, onlineSpeedKph.Length);
             Array.Clear(onlineEngineRpm, 0, onlineEngineRpm.Length);
             Array.Clear(onlineFamilies, 0, onlineFamilies.Length);
+            Array.Clear(onlineDrives, 0, onlineDrives.Length);
             onlineLocalCount = localHumanCount;
             onlineSoundState = RaceManager.RaceState.Countdown;
             onlineFinalLap = false;
@@ -136,6 +161,18 @@ namespace AudioPresentation
             onlineFamilies[localIndex] = family;
         }
 
+        public void SetOnlineDriveState(int localIndex, bool driving, float load, float brake, bool grounded,
+            TrackSurfaceKind surface, float driftSlip, float brakeSlip, VehicleController hostVehicle = null)
+        {
+            if (!onlineMode || localIndex < 0 || localIndex >= onlineLocalCount) return;
+            onlineDrives[localIndex] = new OnlineDrive
+            {
+                Driving = driving, Load = Mathf.Clamp01(load), Brake = Mathf.Clamp01(brake), Grounded = grounded,
+                Surface = surface, DriftSlip = Mathf.Clamp01(driftSlip), BrakeSlip = Mathf.Clamp01(brakeSlip),
+                ReceivedAt = Time.unscaledTime, HostVehicle = hostVehicle
+            };
+        }
+
         public void EndOnlineRound()
         {
             if (!onlineMode) return;
@@ -145,6 +182,7 @@ namespace AudioPresentation
             Array.Clear(onlineSpeedKph, 0, onlineSpeedKph.Length);
             Array.Clear(onlineEngineRpm, 0, onlineEngineRpm.Length);
             Array.Clear(onlineFamilies, 0, onlineFamilies.Length);
+            Array.Clear(onlineDrives, 0, onlineDrives.Length);
             onlineMode = false;
             onlineLocalCount = 0;
             ActiveEngineVoiceCount = 0;
@@ -169,6 +207,7 @@ namespace AudioPresentation
 
             try
             {
+                sfxTuning = RaceSfxTuning.Load();
                 bank = new ProceduralAudioBank();
                 BuildSources();
                 audioAvailable = true;
@@ -201,6 +240,28 @@ namespace AudioPresentation
                 if (masterControl <= 0f || (oneShotAmbience[voice] ? ambienceControl : effectsControl) <= 0f)
                     ClearVoice(voice);
             RefreshOneShotMix(Time.unscaledTime);
+        }
+
+        public void SetRaceSfxMix(float motor, float tires, float impacts, float weapons)
+        {
+            motorControl = Mathf.Clamp01(motor);
+            tireControl = Mathf.Clamp01(tires);
+            impactControl = Mathf.Clamp01(impacts);
+            weaponControl = Mathf.Clamp01(weapons);
+            RefreshOneShotMix(Time.unscaledTime);
+        }
+
+        private float CueGainScale(AudioCueId cue)
+        {
+            float bus = RcAudioCueData.Bus(cue) switch
+            {
+                RaceSfxBus.Motor => motorControl,
+                RaceSfxBus.Tires => tireControl,
+                RaceSfxBus.Impacts => impactControl,
+                RaceSfxBus.Weapons => weaponControl,
+                _ => 1f
+            };
+            return bus * (sfxTuning != null ? sfxTuning.GainFor(cue) : 1f);
         }
 
         public void SetOnlineSoundState(RaceManager.RaceState state, bool finalLap)
@@ -358,10 +419,10 @@ namespace AudioPresentation
                 }
                 emitter.ImpactObserved += OnVehicleImpact;
                 impactEmitters[slot] = emitter;
-                scrapeCallbacks[slot] = (_, _) => TryPlayPlayerCue(AudioCueId.WallScrape, slot);
+                scrapeCallbacks[slot] = (_, _) => PresentScrape(slot, player.Vehicle.CurrentSpeed);
                 player.Vehicle.WallGrindObserved += scrapeCallbacks[slot];
             }
-            landingCallbacks[slot] = (_, strength) => TryPlayPlayerCue(AudioCueId.Landing, slot, .4f + .6f * strength);
+            landingCallbacks[slot] = (_, strength) => PresentLanding(slot, strength);
             if (player.PresentationResponse != null) player.PresentationResponse.Landed += landingCallbacks[slot];
             recoveryCallbacks[slot] = payload => OnRecovered(slot, payload);
             if (player.Recovery != null) player.Recovery.RecoveredAt += recoveryCallbacks[slot];
@@ -456,7 +517,7 @@ namespace AudioPresentation
             if (onlineMode)
             {
                 UpdateMusic(onlineSoundState, onlineFinalLap, paused);
-                UpdateOnlineEngines(paused);
+                UpdateOnlineEngines(paused, now);
                 if (!paused && now >= nextAmbienceAt)
                 {
                     TryPlayCue(ambienceCue);
@@ -475,11 +536,10 @@ namespace AudioPresentation
                 finalLap |= race.RaceRunning && race.RaceFormat == TrackRaceFormat.Circuit &&
                     race.TotalLaps > 1 && player.Racer.CurrentLap == race.TotalLaps && !player.Racer.IsFinished;
                 VehicleController vehicle = player.Vehicle;
-                float load = Mathf.Abs(vehicle.ThrottleInput) * (vehicle.GroundedWheelCount > 0 ? 1f : .65f);
                 float driverGain = player.IsConnected && !player.Racer.IsFinished ? 1f : .25f;
-                UpdateMotor(source, vehicle.CurrentSpeed, vehicle.EngineRpm, load, vehicle.BrakeInput,
-                    player.FamilyVisual?.FamilyId ?? VehicleFamilyId.Touring, driverGain * mixScale, response, paused);
-                UpdateTires(i, player, now);
+                bool driving = race.RaceRunning && player.IsConnected && !player.Racer.IsFinished && vehicle.isActiveAndEnabled;
+                UpdateSimulatedDrive(i, vehicle, player.FamilyVisual?.FamilyId ?? VehicleFamilyId.Touring,
+                    driverGain * mixScale, response, paused, driving, now);
             }
             UpdateMusic(race.CurrentState, finalLap, paused && race.CurrentState != RaceManager.RaceState.Finished);
             if (!paused && ActiveEngineVoiceCount > 0 && now >= nextAmbienceAt &&
@@ -529,7 +589,7 @@ namespace AudioPresentation
             if (!musicSource.isPlaying) musicSource.Play();
         }
 
-        private void UpdateOnlineEngines(bool paused)
+        private void UpdateOnlineEngines(bool paused, float now)
         {
             float response = 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime);
             float mixScale = RcAudioMixPolicy.PlayerScale(onlineLocalCount);
@@ -537,36 +597,74 @@ namespace AudioPresentation
             {
                 AudioSource source = engineSources[i];
                 if (source == null) continue;
-                if (i >= onlineLocalCount || paused)
+                if (i >= onlineLocalCount || onlineSoundState == RaceManager.RaceState.Finished)
                 {
                     source.volume = 0f;
+                    roads[i] = default;
+                    motors[i] = MotorState.Coasting;
                     continue;
                 }
-                UpdateMotor(source, onlineSpeedKph[i], onlineEngineRpm[i], 0f, 0f, onlineFamilies[i],
-                    mixScale, response, paused);
+                OnlineDrive drive = onlineDrives[i];
+                bool driving = onlineSoundState == RaceManager.RaceState.Racing && drive.Driving && now - drive.ReceivedAt < .4f;
+                if (drive.HostVehicle != null)
+                {
+                    UpdateSimulatedDrive(i, drive.HostVehicle, onlineFamilies[i], mixScale, response, paused, driving, now);
+                    continue;
+                }
+                UpdateMotor(i, onlineSpeedKph[i], onlineEngineRpm[i], driving ? drive.Load : 0f, driving ? drive.Brake : 0f, onlineFamilies[i],
+                    mixScale, response, paused, driving);
+                UpdateRoad(i, onlineSpeedKph[i], driving && !paused && drive.Grounded, drive.Surface,
+                    drive.DriftSlip, drive.BrakeSlip, now);
             }
         }
 
-        private void UpdateMotor(AudioSource source, float speedKph, float engineRpm, float load, float brake,
-            VehicleFamilyId family, float mixScale, float response, bool paused)
+        private void UpdateSimulatedDrive(int slot, VehicleController vehicle, VehicleFamilyId family, float mixScale,
+            float response, bool paused, bool driving, float now)
         {
+            float brake = vehicle.AppliedBrakeFraction;
+            float load = Mathf.Abs(vehicle.ThrottleInput) * (vehicle.GroundedWheelCount > 0 ? 1f : .65f);
+            UpdateMotor(slot, vehicle.CurrentSpeed, vehicle.EngineRpm, load, brake, family, mixScale, response, paused, driving);
+            UpdateTires(slot, vehicle, driving && !paused, now);
+        }
+
+        private void UpdateMotor(int slot, float speedKph, float engineRpm, float load, float brake,
+            VehicleFamilyId family, float mixScale, float response, bool paused, bool driving)
+        {
+            AudioSource source = engineSources[slot];
+            AudioCueId motorCue = RcAudioCueData.Motor(family);
+            AudioClip familyClip = bank.Get(motorCue);
+            if (source.clip != familyClip)
+            {
+                source.Stop();
+                source.clip = familyClip;
+                source.volume = 0f;
+            }
+
             float speed = Mathf.Clamp01(speedKph / referenceTopSpeedKph);
             float rpm = engineRpm > 0f
                 ? Mathf.InverseLerp(ArcadeEngineTachometer.IdleRpm, ArcadeEngineTachometer.RedlineRpm, engineRpm)
                 : speed;
-            float pitchTrim = family switch
-            {
-                VehicleFamilyId.Buggy => 1.12f,
-                VehicleFamilyId.RcTruck => .83f,
-                VehicleFamilyId.Drift => 1.04f,
-                _ => 1f
-            };
-            float pitch = (.68f + rpm * 1.05f + speed * .43f + load * .17f - brake * .11f) * pitchTrim;
-            float volume = masterVolume * masterControl * effectsControl * engineVolume * mixScale * CurrentDuckScale *
-                (.14f + .29f * rpm + .24f * speed + .29f * load + .08f * brake);
-            source.volume = paused ? 0f : Mathf.Lerp(source.volume, volume, response);
+            float power = Mathf.Clamp01(load) * (1f - Mathf.Clamp01(brake));
+            float pitch = .72f + rpm * 1.04f + speed * .36f + power * .24f - brake * .22f;
+            float cueGain = CueGainScale(motorCue);
+            float volume = masterVolume * masterControl * effectsControl * engineVolume * cueGain * mixScale * CurrentDuckScale *
+                (.10f + .23f * rpm + .15f * speed + .48f * power + .08f * brake);
+            source.volume = paused || cueGain <= 0f ? 0f : Mathf.Lerp(source.volume, volume, response);
             source.pitch = Mathf.Lerp(source.pitch, pitch, response);
-            if (!source.isPlaying && source.clip != null) source.Play();
+            if (!paused && !source.isPlaying && source.clip != null) source.Play();
+
+            MotorState previous = motors[slot];
+            MotorState next = MotorState.Coasting;
+            if (driving && !paused)
+            {
+                if (speedKph > 5f && brake >= (previous == MotorState.Braking ? .21f : .39f)) next = MotorState.Braking;
+                else if (power >= (previous == MotorState.Loaded ? .29f : .54f)) next = MotorState.Loaded;
+            }
+            if (next == previous) return;
+            motors[slot] = next;
+            float accentPitch = Mathf.Lerp(.86f, 1.15f, rpm);
+            if (next == MotorState.Loaded) TryPlayPlayerCue(AudioCueId.MotorLoad, slot, .44f + .56f * power, accentPitch);
+            if (next == MotorState.Braking) TryPlayPlayerCue(AudioCueId.MotorBrake, slot, .45f + .55f * brake, accentPitch);
         }
 
         private void OnRacerProgress(RacerState racer)
@@ -612,8 +710,9 @@ namespace AudioPresentation
         private void OnWeaponResolved(WeaponResolvedPresentationPayload payload)
         {
             if (race.RaceRunning && (payload.AcceptedHit || payload.Kind is WeaponKind.Bolt or WeaponKind.Spinner))
-                TryPlayPlayerCue(RcAudioCueData.WeaponContact(payload.Kind),
-                    payload.TargetPlayerIndex >= 0 ? payload.TargetPlayerIndex : payload.SourcePlayerIndex);
+                TryPlayWeaponContact(payload.Kind,
+                    payload.AcceptedHit && payload.TargetPlayerIndex >= 0 ? payload.TargetPlayerIndex : payload.SourcePlayerIndex,
+                    payload.AcceptedHit);
         }
 
         private void OnRecovered(int slot, RecoveryPresentationPayload payload)
@@ -638,62 +737,114 @@ namespace AudioPresentation
             for (int i = 0; i < enginePlayers.Length; i++) ClearRecipient(i);
         }
 
-        private void OnVehicleImpact(VehicleImpactPayload payload)
+        private void OnVehicleImpact(VehicleImpactPayload payload) =>
+            PresentVehicleImpact(payload, surfaceMask ?? (LayerMask)(1 << PrototypeCircuitBuilder.DrivableLayer));
+
+        public void PresentVehicleImpact(VehicleImpactPayload payload, LayerMask drivableMask)
         {
-            if (!race.RaceRunning || IsPaused || !OwnsConnectedPlayer(payload.PlayerIndex)) return;
+            if ((onlineMode ? onlineSoundState != RaceManager.RaceState.Racing : !race.RaceRunning) ||
+                IsPaused || !OwnsConnectedPlayer(payload.PlayerIndex)) return;
             Collider other = payload.OtherCollider;
-            LayerMask drivableMask = surfaceMask ?? (LayerMask)(1 << PrototypeCircuitBuilder.DrivableLayer);
             // A ramp seam can produce a side-facing contact even though it belongs to the road.
             if (other != null && other.attachedRigidbody == null &&
                 ((drivableMask.value & (1 << other.gameObject.layer)) != 0 ||
                  (payload.Normal.y >= .5f && TrackSurfaceMarker.TryResolve(other, out _)))) return;
 
-            if (!TryPlayImpactFeedback(payload.PlayerIndex, payload.Impulse)) return;
-            // Body contact and explicit material texture are separate bounded voices. Unknown surfaces retain
-            // the body cue only; vehicle contact is explicit and never masquerades as a track material.
-            if (other != null && other.GetComponentInParent<VehicleController>() != null) return;
-            if (TrackSurfaceMarker.TryResolve(other, out TrackSurfaceKind surface) &&
-                RcAudioCueData.TrySurfaceCue(surface, out AudioCueId cue))
-                TryPlayPlayerCue(cue, payload.PlayerIndex, .65f);
-            else SurfaceClassificationMissCount++;
+            TrackSurfaceMarker.TryResolve(other, out TrackSurfaceKind surface);
+            if (TryPlayImpactFeedback(payload.PlayerIndex, payload.Impulse, surface) &&
+                surface == TrackSurfaceKind.Unclassified && (other == null || other.attachedRigidbody == null))
+                SurfaceClassificationMissCount++;
         }
 
-        private void UpdateTires(int slot, LocalPlayer player, float now)
+        public void PresentLanding(int slot, float strength)
         {
-            VehicleController vehicle = player.Vehicle;
-            if (IsPaused || !race.RaceRunning || !player.IsConnected || player.Racer.IsFinished ||
-                !vehicle.isActiveAndEnabled || vehicle.GroundedWheelCount == 0 || vehicle.CurrentSpeed < 2f)
+            if (!OwnsConnectedPlayer(slot)) return;
+            float energy = Mathf.Clamp01(strength);
+            roads[slot].HasCompression = false;
+            TryPlayPlayerCue(AudioCueId.Landing, slot, .32f + .68f * energy, Mathf.Lerp(1.1f, .93f, energy));
+        }
+
+        public void PresentScrape(int slot, float speedKph)
+        {
+            float energy = Mathf.InverseLerp(5f, 70f, speedKph);
+            TryPlayPlayerCue(AudioCueId.WallScrape, slot, .26f + .74f * energy, Mathf.Lerp(.8f, 1.15f, energy));
+        }
+
+        public void PresentSuspension(int slot, float strength) =>
+            TryPlayPlayerCue(AudioCueId.Suspension, slot, Mathf.Lerp(.28f, .8f, strength));
+
+        private void UpdateTires(int slot, VehicleController vehicle, bool driving, float now)
+        {
+            float speedKph = vehicle.CurrentSpeed;
+            if (!driving || vehicle.GroundedWheelCount == 0 || speedKph < 2f)
             {
-                if (skidding[slot] && !IsPaused && race.RaceRunning && player.IsConnected &&
-                    !player.Racer.IsFinished && vehicle.GroundedWheelCount > 0)
-                    TryPlayPlayerCue(AudioCueId.SkidEnd, slot);
-                skidding[slot] = false;
+                roads[slot] = default;
                 return;
             }
-            if (now < nextSurfaceAt[slot]) return;
-            nextSurfaceAt[slot] = now + .32f + slot * .015f;
-            bool drift = vehicle.HasTireScrub;
-            float speed = Mathf.Clamp01(vehicle.CurrentSpeed / referenceTopSpeedKph);
-            if (drift != skidding[slot])
-                TryPlayPlayerCue(drift ? AudioCueId.SkidStart : AudioCueId.SkidEnd, slot);
-            skidding[slot] = drift;
-            bool hasContact = vehicle.TryGetRearTireContact(out WheelHit contact);
-            if ((hasContact && TrackSurfaceMarker.TryResolve(contact.collider, out TrackSurfaceKind surface) &&
-                RcAudioCueData.TrySurfaceCue(surface, out AudioCueId tireCue)) ||
-                TryFindSurface(vehicle, out tireCue))
-                TryPlayPlayerCue(tireCue, slot, .4f + speed * .6f);
-            else SurfaceClassificationMissCount++;
-            if (drift && hasContact)
+
+            ref RoadPlayback state = ref roads[slot];
+            if (now < state.NextSample) return;
+            state.NextSample = now + .055f;
+            bool contactFound = vehicle.TryGetRearAudioContact(out WheelHit contact, out float compression);
+            TrackSurfaceKind surface = TrackSurfaceKind.Unclassified;
+            float driftSlip = 0f, brakeSlip = 0f;
+            if (contactFound)
             {
-                float slip = Mathf.Max(Mathf.Abs(contact.sidewaysSlip), Mathf.Abs(contact.forwardSlip));
-                TryPlayPlayerCue(AudioCueId.SkidScrub, slot, (.21f + .79f * Mathf.InverseLerp(.1f, .85f, slip)) *
-                    (.5f + .5f * speed), vehicle.IsDrifting ? 1f : .84f);
+                TrackSurfaceMarker.TryResolve(contact.collider, out surface);
+                driftSlip = Mathf.InverseLerp(.12f, .82f, Mathf.Abs(contact.sidewaysSlip));
+                if (vehicle.AppliedBrakeFraction >= .2f)
+                {
+                    brakeSlip = Mathf.InverseLerp(.10f, .75f, Mathf.Abs(contact.forwardSlip)) * vehicle.AppliedBrakeFraction;
+                }
+                float travel = compression - state.Compression;
+                if (state.HasCompression && travel > .19f && speedKph > 7f)
+                {
+                    float bump = Mathf.InverseLerp(.19f, .65f, travel);
+                    PresentSuspension(slot, bump);
+                }
+                state.Compression = compression;
             }
+            state.HasCompression = contactFound;
+            if (surface == TrackSurfaceKind.Unclassified && now >= state.NextRoll)
+                TryFindSurface(vehicle, out surface);
+            UpdateRoad(slot, speedKph, true, surface, driftSlip, brakeSlip, now);
         }
 
-        private bool TryFindSurface(VehicleController vehicle, out AudioCueId cue)
+        private void UpdateRoad(int slot, float speedKph, bool grounded, TrackSurfaceKind surface,
+            float driftSlip, float brakeSlip, float now)
         {
-            cue = AudioCueId.Count;
+            ref RoadPlayback state = ref roads[slot];
+            if (!grounded || speedKph < 2f)
+            {
+                roads[slot] = default;
+                return;
+            }
+
+            float speed = Mathf.Clamp01(speedKph / referenceTopSpeedKph);
+            bool drifting = speedKph >= 6f && driftSlip > (state.Drifting ? .07f : .17f) && driftSlip > brakeSlip;
+            bool braking = speedKph >= 4f && brakeSlip > .1f && !drifting;
+            state.Drifting = drifting;
+            if ((drifting || braking) && now >= state.NextScrub)
+            {
+                float slip = drifting ? driftSlip : brakeSlip;
+                float gain = Mathf.Lerp(.18f, 1f, slip) * Mathf.Lerp(.42f, 1f, speed);
+                TryPlayPlayerCue(drifting ? AudioCueId.SkidScrub : AudioCueId.BrakeScrub, slot, gain,
+                    Mathf.Lerp(.78f, 1.18f, slip));
+                state.NextScrub = now + .155f + slot * .013f;
+            }
+            if (drifting || braking) return;
+            if (now < state.NextRoll) return;
+            state.NextRoll = now + Mathf.Lerp(.36f, .23f, speed) + slot * .014f;
+            bool classified = RcAudioCueData.TrySurfaceCue(surface, out AudioCueId cue);
+            if (!classified && !onlineMode) SurfaceClassificationMissCount++;
+            float rollGain = Mathf.Lerp(.2f, .78f, speed);
+            TryPlayPlayerCue(classified ? cue : AudioCueId.TireNeutral, slot,
+                rollGain * (classified ? 1f : .5f), Mathf.Lerp(.72f, 1.13f, speed));
+        }
+
+        private bool TryFindSurface(VehicleController vehicle, out TrackSurfaceKind surface)
+        {
+            surface = TrackSurfaceKind.Unclassified;
             int count = Physics.RaycastNonAlloc(vehicle.transform.position + Vector3.up * .5f, Vector3.down,
                 surfaceHits, 2.5f, surfaceMask ?? (LayerMask)~0, QueryTriggerInteraction.Ignore);
             if (count == surfaceHits.Length) return false;
@@ -707,12 +858,11 @@ namespace AudioPresentation
                 nearest = hit.distance;
                 support = hit.collider;
             }
-            return TrackSurfaceMarker.TryResolve(support, out TrackSurfaceKind surface) &&
-                RcAudioCueData.TrySurfaceCue(surface, out cue);
+            return TrackSurfaceMarker.TryResolve(support, out surface);
         }
 
         /// <summary>Bounded presentation seam used by collision and combat adapters.</summary>
-        public bool TryPlayImpactFeedback(int playerIndex, float impulse)
+        public bool TryPlayImpactFeedback(int playerIndex, float impulse, TrackSurfaceKind surface = TrackSurfaceKind.Unclassified)
         {
             if (!OwnsConnectedPlayer(playerIndex) || IsPaused || float.IsNaN(impulse) ||
                 float.IsInfinity(impulse) || impulse < minimumImpactImpulse)
@@ -725,13 +875,31 @@ namespace AudioPresentation
                 CooldownDroppedCueCount++;
                 return false;
             }
-            float intensity = Mathf.Clamp01(impulse / Mathf.Max(.01f, fullImpactImpulse));
-            AudioCueId cue = impulse >= fullImpactImpulse ? AudioCueId.HeavyImpact : AudioCueId.Impact;
-            if (!TryPlayPlayerCue(cue, playerIndex, Mathf.Lerp(.35f, 1f, intensity),
-                    Mathf.Lerp(.82f, 1.12f, intensity)))
+            float ratio = impulse / Mathf.Max(.01f, fullImpactImpulse);
+            bool heavy = ratio >= 1f;
+            float intensity = heavy ? Mathf.Clamp01(Mathf.Log(ratio, 2f) / 6f) : Mathf.Clamp01(ratio);
+            AudioCueId cue = heavy ? AudioCueId.HeavyImpact : AudioCueId.Impact;
+            float materialPitch = surface switch
+            {
+                TrackSurfaceKind.Metal => 1.13f,
+                TrackSurfaceKind.Foam => .83f,
+                TrackSurfaceKind.Cardboard => .94f,
+                _ => 1f
+            };
+            float gain = heavy ? Mathf.Lerp(.64f, 1f, intensity) : Mathf.Lerp(.25f, .7f, intensity);
+            float pitch = heavy ? Mathf.Lerp(1.04f, .87f, intensity) : Mathf.Lerp(1.16f, .99f, intensity);
+            if (!TryPlayPlayerCue(cue, playerIndex, gain, pitch * materialPitch))
                 return false;
             nextImpactAt[playerIndex] = now + impactCooldown;
             return true;
+        }
+
+        public void PresentRemoteImpact(int slot, float severity)
+        {
+            if (severity <= 0f) return;
+            float impulse = severity < .6f ? Mathf.Lerp(minimumImpactImpulse, fullImpactImpulse, severity / .6f) :
+                fullImpactImpulse * Mathf.Pow(2f, 6f * Mathf.InverseLerp(.6f, 1f, severity));
+            TryPlayImpactFeedback(slot, impulse);
         }
 
         /// <summary>Legacy session-cue seam. One-shot capacity stays six; important cues steal only lower tiers.</summary>
@@ -744,6 +912,12 @@ namespace AudioPresentation
             return TryPlayRoutedCue(cue, playerIndex, volumeScale, pitch);
         }
 
+        public bool TryPlayWeaponContact(WeaponKind kind, int playerIndex, bool accepted)
+        {
+            AudioCueId cue = !accepted && kind == WeaponKind.Oil ? AudioCueId.Impact : RcAudioCueData.WeaponContact(kind);
+            return TryPlayPlayerCue(cue, playerIndex, accepted ? 1f : .58f, accepted ? 1f : 1.1f);
+        }
+
         private bool TryPlayRoutedCue(AudioCueId cue, int recipient, float volumeScale, float pitch,
             bool allowWhilePaused = false)
         {
@@ -752,19 +926,21 @@ namespace AudioPresentation
                 float.IsNaN(volumeScale) || float.IsInfinity(volumeScale) || float.IsNaN(pitch) ||
                 float.IsInfinity(pitch))
                 return false;
+            AudioCueDefinition data = RcAudioCueData.Get(cue);
+            if (data.Recipe == AudioRecipe.Engine) return false;
             RequestedCueCount++;
             if (!isActiveAndEnabled || !audioAvailable || (IsPaused && !allowWhilePaused))
             {
                 SuppressedCueCount++;
                 return false;
             }
-            AudioClip clip = bank.Get(cue);
-            if (clip == null) { SuppressedCueCount++; return false; }
             float now = Time.unscaledTime;
             int recipientSlot = recipient >= 0 ? recipient : MaximumEngineVoices;
-            AudioCueDefinition data = RcAudioCueData.Get(cue);
+            uint sequence = cueSequences[cueIndex, recipientSlot];
+            AudioClip clip = bank.Get(cue, sequence);
+            if (clip == null) { SuppressedCueCount++; return false; }
             bool ambience = cue == AudioCueId.ClubAmbience || data.Recipe == AudioRecipe.Ambience;
-            if (masterControl <= 0f || (ambience ? ambienceControl : effectsControl) <= 0f)
+            if (masterControl <= 0f || (ambience ? ambienceControl : effectsControl) <= 0f || CueGainScale(cue) <= 0f)
             {
                 SuppressedCueCount++;
                 return false;
@@ -780,13 +956,15 @@ namespace AudioPresentation
             if (selectedVoice >= 0)
             {
                 AudioSource source = oneShotSources[selectedVoice];
-                RcAudioCueData.Variation(cue, recipient, cueSequences[cueIndex, recipientSlot]++,
+                cueSequences[cueIndex, recipientSlot]++;
+                RcAudioCueData.Variation(cue, recipient, sequence,
                     out float variedPitch, out float variedGain);
                 source.Stop();
                 source.clip = clip;
                 source.pitch = Mathf.Clamp(pitch * variedPitch, .25f, 3f);
                 source.priority = 128 - data.Priority * 24;
                 oneShotGains[selectedVoice] = Mathf.Clamp01(volumeScale) * variedGain;
+                oneShotCues[selectedVoice] = cue;
                 oneShotAmbience[selectedVoice] = ambience;
                 oneShotPriorities[selectedVoice] = data.Priority;
                 oneShotRecipients[selectedVoice] = recipient;
@@ -813,6 +991,11 @@ namespace AudioPresentation
             for (int i = 0; i < oneShotSources.Length; i++)
                 if (now < oneShotBusyUntil[i])
                 {
+                    if (CueGainScale(oneShotCues[i]) <= 0f)
+                    {
+                        ClearVoice(i);
+                        continue;
+                    }
                     active++;
                     priority = Mathf.Max(priority, oneShotPriorities[i]);
                 }
@@ -824,7 +1007,8 @@ namespace AudioPresentation
                 float scale = oneShotPriorities[i] >= 3 ? 1f :
                     RcAudioMixPolicy.PlayerScale(ActiveEngineVoiceCount) * CurrentDuckScale;
                 float bus = oneShotAmbience[i] ? ambienceControl : effectsControl;
-                oneShotSources[i].volume = masterVolume * masterControl * cueVolume * bus * oneShotGains[i] * scale;
+                oneShotSources[i].volume = masterVolume * masterControl * cueVolume * bus * oneShotGains[i] * scale *
+                    CueGainScale(oneShotCues[i]);
             }
         }
 
@@ -841,8 +1025,8 @@ namespace AudioPresentation
             if (slot < 0 || slot >= enginePlayers.Length) return;
             for (int i = 0; i < oneShotSources.Length; i++)
                 if (oneShotRecipients[i] == slot) ClearVoice(i);
-            skidding[slot] = false;
-            nextSurfaceAt[slot] = 0f;
+            roads[slot] = default;
+            motors[slot] = MotorState.Coasting;
             nextImpactAt[slot] = 0f;
             Array.Clear(surfaceHits, 0, surfaceHits.Length);
         }

@@ -32,6 +32,7 @@ namespace Vehicle
         private Vector3 pivotBasePosition;
         private Quaternion pivotBaseRotation;
         private Transform cachedPivot;
+        private VehicleFamilyVisual familyVisual;
         private bool initialized;
         private bool suspended;
 
@@ -48,6 +49,8 @@ namespace Vehicle
             playerIndex = index;
             chaseCamera = chase;
             vehicle = controlledVehicle;
+            familyVisual = vehicle != null ? vehicle.GetComponent<VehicleFamilyVisual>() : null;
+            familyVisual?.SetBodyResponseOwner(this);
             body = vehicle != null ? vehicle.GetComponent<Rigidbody>() : null;
             wheels = vehicle != null ? vehicle.GetComponentsInChildren<WheelCollider>() : Array.Empty<WheelCollider>();
             recovery = vehicleRecovery;
@@ -77,7 +80,7 @@ namespace Vehicle
         public void PresentWeaponHit(Vector3 point)
         {
             if (suspended || chaseCamera == null || vehicle == null || chaseCamera.FollowTarget != vehicle.transform) return;
-            chaseCamera.AddContactImpulse(point, .12f);
+            chaseCamera.PresentWeaponImpact(point);
             rumble?.Pulse(.36f, .44f, .13f);
         }
 
@@ -85,6 +88,7 @@ namespace Vehicle
         {
             cameraLevel = Validate(cameraMotion);
             vehicleLevel = Validate(vehicleMotion);
+            familyVisual?.SetMotionLevel(vehicleLevel);
             chaseCamera?.SetMotionLevel(cameraLevel);
             if (cameraLevel == PresentationResponseLevel.Off && vehicleLevel == PresentationResponseLevel.Off)
                 ClearResponse();
@@ -110,15 +114,9 @@ namespace Vehicle
         {
             if (!initialized || chaseCamera == null || vehicle == null || race == null) return;
             rumble?.Tick();
-            if (chaseCamera.FollowTarget != vehicle.transform)
-            {
-                chaseCamera.SetDynamicFraming(true);
-                RestorePivotBaseline();
-                return;
-            }
-
+            bool followsOwnedCar = chaseCamera.FollowTarget == vehicle.transform;
             bool racing = !suspended && race.CurrentState == RaceManager.RaceState.Racing;
-            chaseCamera.SetDynamicFraming(racing);
+            chaseCamera.SetDynamicFraming(racing || !followsOwnedCar);
             if (!racing)
             {
                 ClearResponse();
@@ -131,7 +129,8 @@ namespace Vehicle
 
             int support = vehicle.GroundedWheelCount;
             landingCompression *= Mathf.Exp(-14f * delta);
-            float load = Mathf.Abs(vehicle.ThrottleInput) * .55f - Mathf.Clamp01(vehicle.BrakeInput);
+            float brake = vehicle.AppliedBrakeFraction;
+            float load = Mathf.Abs(vehicle.ThrottleInput) * .55f * (1f - brake) - brake;
             longitudinalLoad = Mathf.Lerp(longitudinalLoad, load, 1f - Mathf.Exp(-8f * delta));
             if (vehicle.IsConfigured && support == 0 && body != null)
             {
@@ -175,7 +174,7 @@ namespace Vehicle
         {
             CachePivotBaseline();
             if (cachedPivot == null) return;
-            float vehicleScale = Scale(vehicleLevel);
+            float vehicleScale = Scale(vehicleLevel) * (familyVisual != null ? familyVisual.ChassisTravelScale : 1f);
             float drift = isDrifting ? 1f : 0f;
             float airborne = groundedWheelCount == 0 ? 1f : 0f;
             float lean = (-steer * (2f + 4f * speed01) - drift * steer * 2f) * vehicleScale;
@@ -196,8 +195,7 @@ namespace Vehicle
             float intensity = Mathf.InverseLerp(.75f, 16f, payload.Impulse);
             Vector3 kick = new Vector3(-localNormal.x, .25f, -localNormal.z) * (FullImpulseDistance * intensity);
             impulse += kick;
-            chaseCamera?.AddImpulse(-Vector3.ProjectOnPlane(payload.Normal, Vector3.up) *
-                (FullImpulseDistance * intensity) + Vector3.up * (.045f * intensity));
+            chaseCamera.PresentLocalCollision(payload.Normal, payload.Impulse);
             impulse = Vector3.ClampMagnitude(impulse, FullImpulseDistance);
             if (intensity > .05f) rumble?.Pulse(intensity * .65f, intensity * .35f, .13f);
         }
@@ -215,8 +213,7 @@ namespace Vehicle
             ClearResponse();
             if (chaseCamera != null && chaseCamera.FollowTarget == vehicle.transform)
             {
-                chaseCamera.SnapToTarget();
-                chaseCamera.AddImpulse(Vector3.up * .038f);
+                chaseCamera.ReframeAfterRecovery();
                 if (!suspended && race != null && race.RaceRunning) rumble?.Pulse(.18f, .11f, .11f);
             }
         }
@@ -230,8 +227,7 @@ namespace Vehicle
 
         private void CachePivotBaseline()
         {
-            VehicleFamilyVisual visual = vehicle != null ? vehicle.GetComponent<VehicleFamilyVisual>() : null;
-            Transform pivot = visual != null ? visual.PresentationPivot : null;
+            Transform pivot = familyVisual != null ? familyVisual.PresentationPivot : null;
             if (pivot == cachedPivot || pivot == null) return;
             RestorePivotBaseline();
             cachedPivot = pivot;
@@ -256,6 +252,7 @@ namespace Vehicle
 
         private void Unsubscribe()
         {
+            familyVisual?.SetBodyResponseOwner(null);
             if (impactEmitter != null) impactEmitter.ImpactObserved -= OnImpactObserved;
             if (recovery != null) recovery.Recovered -= OnRecovered;
             if (vehicle != null) vehicle.WallGrindObserved -= OnWallGrind;

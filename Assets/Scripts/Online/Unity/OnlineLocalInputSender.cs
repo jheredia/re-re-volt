@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Core;
 using Presentation;
 using ReReVolt.Online.Contracts;
 using UnityEngine;
@@ -202,6 +203,27 @@ namespace ReReVolt.Online.Unity
             }
             user = default;
             return false;
+        }
+
+        internal bool IsLookBackHeld(uint racerId)
+        {
+            if (!isActiveAndEnabled || controlsSuspended || protocol?.Snapshot?.Phase != OnlinePhase.Racing ||
+                !TryGetPairedUser(racerId, out InputUser user)) return false;
+            foreach (InputDevice device in user.pairedDevices)
+                if (InputHandler.ReadLookBack(device)) return true;
+            return false;
+        }
+
+        internal void ReadAudioIntent(uint racerId, out float throttle, out float brake)
+        {
+            if (!controlsSuspended && protocol?.Snapshot?.Phase == OnlinePhase.Racing)
+                foreach (Binding binding in bindings)
+                    if (binding.RacerId == racerId)
+                    {
+                        ReadAxes(binding, out throttle, out _, out brake);
+                        return;
+                    }
+            throttle = brake = 0f;
         }
 
         internal static short QuantizeSigned(float value) => (short)Mathf.RoundToInt(Mathf.Clamp(value, -1f, 1f) * 1000f);

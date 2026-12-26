@@ -17,6 +17,7 @@ namespace Weapons
         private float previousAge;
         private float oilAge, oilLifetime, oilRadius, armingDelay, shooterGrace;
         private Transform motionPart;
+        private Transform detail;
 
         public WeaponKind Kind { get; private set; }
         public LocalPlayer Shooter { get; private set; }
@@ -81,17 +82,20 @@ namespace Weapons
             if (projectile == null) return;
             float t = Mathf.Clamp01((float)((Time.timeAsDouble - Time.fixedTimeAsDouble) / Time.fixedDeltaTime));
             transform.position = Vector3.LerpUnclamped(previousPosition, Position, t);
-            if (Kind == WeaponKind.Spinner)
-                CombatWeaponArt.ShowSpinnerRotation(motionPart, Mathf.LerpUnclamped(previousAge, Age, t));
-            else
+            if (Kind == WeaponKind.Bolt)
                 transform.rotation = CombatWeaponArt.SmoothFireworkRotation(transform.rotation, Direction, Time.deltaTime);
+            CombatWeaponArt.AnimateProjectile(motionPart, detail, Kind, Direction,
+                Mathf.LerpUnclamped(previousAge, Age, t));
         }
 
-        internal void SetMotionPart(Transform marker)
+        internal void SetMotionParts(Transform marker, Transform weaponDetail)
         {
             motionPart = marker;
-            if (Kind == WeaponKind.Oil && motionPart != null) CombatWeaponArt.ShowOilArming(motionPart, Age, armingDelay);
+            detail = weaponDetail;
+            if (Kind == WeaponKind.Oil)
+                CombatWeaponArt.ShowOilArming(motionPart, detail, Age, armingDelay, oilRadius);
             else if (utility != null) CombatWeaponArt.AnimateUtility(motionPart, Kind, Age);
+            else CombatWeaponArt.AnimateProjectile(motionPart, detail, Kind, Direction, Age);
         }
 
         private bool IsShooter(Collider collider) => Shooter.Vehicle != null && collider.transform.IsChildOf(Shooter.Vehicle.transform);
@@ -111,7 +115,7 @@ namespace Weapons
         {
             if (motionPart != null)
             {
-                CombatWeaponArt.ShowOilArming(motionPart, Age, armingDelay);
+                CombatWeaponArt.ShowOilArming(motionPart, detail, Age, armingDelay, oilRadius);
                 if (IsArmed) motionPart = null;
             }
             if (!IsArmed) return true;

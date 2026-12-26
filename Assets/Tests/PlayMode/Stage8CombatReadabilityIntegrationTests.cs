@@ -94,7 +94,7 @@ namespace Tests.PlayMode
                 yield return Collect(players[i], i, expected);
                 AssertHudIdentity(i, expected);
             }
-            AssertPortraitBackedFourPlayerHudBounds();
+            AssertFourPlayerHudBounds();
 
             foreach (VisualStyleMode mode in StyleModes)
             {
@@ -366,15 +366,15 @@ namespace Tests.PlayMode
             Assert.That(combat.LiveWeapons.Count, Is.Zero);
         }
 
-        private void AssertPortraitBackedFourPlayerHudBounds()
+        private void AssertFourPlayerHudBounds()
         {
             Canvas.ForceUpdateCanvases();
             Assert.That(hud.PortraitAtlasAvailable, Is.True);
-            Assert.That(hud.HudPortraitCount, Is.EqualTo(4));
             for (int playerIndex = 0; playerIndex < players.Length; playerIndex++)
             {
                 Transform viewport = hud.PresentationCanvas.transform.Find($"SplitHUD/Player_{playerIndex + 1}_HUD");
                 Assert.That(viewport, Is.Not.Null);
+                Assert.That(viewport.Find($"WorkshopLabel/HudPortrait_P{playerIndex + 1}"), Is.Null);
                 RectTransform badge = viewport.Find("Race Timing").GetComponent<RectTransform>();
                 TextMeshProUGUI progress = badge.Find("Race Progress").GetComponent<TextMeshProUGUI>();
                 Viewport expected = LocalPlayerRules.GetViewport(players.Length, playerIndex);
